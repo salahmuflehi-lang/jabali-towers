@@ -1,0 +1,367 @@
+// Jabali Towers: page logic. Scroll position drives the film: the photoreal one in photo.js, or the 3D model in scene.js.
+import { createScene, TOWERS } from "./scene.js";
+import { createPhoto } from "./photo.js";
+import { createSection } from "./section.js";
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (v, a, b) => clamp((v - a) / (b - a));
+const ease = (t) => t * t * (3 - 2 * t);
+
+// ---------------------------------------------------------------------------
+// Content. Edit text here. Every fact comes from the brochure, the investor
+// presentation or jabalitowers.com.
+// ---------------------------------------------------------------------------
+const HOMES = [
+  { id: "studio", total: 49.25, apt: 39.25, bal: 10, plan: "media/plan-studio.png", range: "41 to 74" },
+  { id: "1br", total: 83.7, apt: 64.7, bal: 19, plan: "media/plan-1br.png", range: "66 to 84" },
+  { id: "2br", total: 126.5, apt: 104.5, bal: 22, plan: "media/plan-2br.png", range: "107 to 147" },
+  { id: "3br", total: 168.3, apt: 132.3, bal: 36, plan: "media/plan-3br.png", range: "163 to 207", parking: true },
+];
+// bearing: rough compass direction from Tatu City; dist: length of the arc on screen, not kilometres.
+const PLACES = [
+  { id: "kasarani", min: 10, bearing: 188, dist: 95 },
+  { id: "un", min: 30, bearing: 246, dist: 165 },
+  { id: "westlands", min: 30, bearing: 224, dist: 215 },
+  { id: "cbd", min: 35, bearing: 203, dist: 245 },
+  { id: "jkia", min: 40, bearing: 160, dist: 255 },
+];
+const RAIL = ["rPlot", "rBlue", "rStruct", "rFacade", "rHome", "rInside", "rWhere"];
+
+const T = {
+  en: {
+    loading: "Raising floor", navHomes: "Homes", navInside: "Step inside", navAmen: "Amenities", navTatu: "Tatu City", navInvest: "Ownership",
+    book: "Book a call", choose: "Choose your home", hint: "Scroll to build", floorLbl: "Floor", of: "of",
+    h0eyebrow: "Tatu City · Kenya", h0: "Live above <em>the ordinary.</em>",
+    h0p: "Two towers of 31 and 20 storeys in the heart of Tatu City. Scroll, and watch this plot become your home.",
+    h1eyebrow: "02 · Blueprint", h1: "Drawn for light, views and air.",
+    h1p: "Designed by Spectrum, with expansive balconies, panoramic views and light-filled interiors on every floor.",
+    h2eyebrow: "03 · Structure", h2: "Rising, floor by floor.",
+    h2p: "Work is under way on site in Tatu Central. Estimated completion: December 2028.",
+    h3eyebrow: "04 · Facade", h3: "Warm terracotta, lit at dusk.",
+    h3p: "A lattice crown marks both towers on the Tatu City skyline, above shops, restaurants and gardens at street level.",
+    fTitle: "Choose your home.", fSub: "Four home types, from studios to three bedrooms.",
+    fTotalL: "Total area, m²", fAptL: "Apartment, m²", fBalL: "Balcony, m²", enlarge: "Tap to enlarge",
+    premium: "Higher floors are priced at a premium.", price: "Ask for today's price",
+    studio: "Studio", "1br": "One bedroom", "2br": "Two bedrooms", "3br": "Three bedrooms",
+    noteRange: "This type ranges from {r} m².", notePark: " One parking space included.", notePark0: " Parking can be bought separately.",
+    tower31: "31-storey tower", tower20: "20-storey tower",
+    h5eyebrow: "06 · Step inside", h5: "Through the window.", h5p: "Keep scrolling to fly into a lit home on the 18th floor.",
+    inEyebrow: "Filmed in the show apartments", inTitle: "Walk the real thing.",
+    inP: "These are the finished show apartments in Tatu City, filmed room by room. Four interior finishing styles are available.",
+    t1: "One-bedroom apartment", t1s: "84 m² in total · 19 m² balcony", t2: "Two-bedroom apartment", t2s: "127 m² in total · 22 m² balcony",
+    wTitle: "On Nairobi's doorstep.", wSub: "Reached by Thika Road, the Eastern and Northern Bypasses and Kamiti Road.",
+    wNote: "Within Tatu City: international schools, the Tatu Wildlife Sanctuary, offices, shops and restaurants.",
+    min: "MIN", kasarani: "Kasarani Stadium", kasaraniS: "Sport", un: "United Nations", unS: "Gigiri", westlands: "Westlands", westlandsS: "Business district",
+    cbd: "Nairobi CBD", cbdS: "City centre", jkia: "Jomo Kenyatta Airport", jkiaS: "International flights",
+    rPlot: "Plot", rBlue: "Blueprint", rStruct: "Structure", rFacade: "Facade", rHome: "Your home", rInside: "Inside", rWhere: "Location",
+    dEyebrow: "The architecture", dTitle: "Two towers, <em>every side.</em>", dP: "Scroll to turn the model. This is the architect's own render of Jabali Towers.",
+    aEyebrow: "Lifestyle and amenities", aTitle: "Live, work and unwind <em>without leaving home.</em>", aP: "Every amenity is reserved for residents and their guests.",
+    a1: "Infinity pool and sun deck", a2: "Fully equipped gym", a3: "Business lounge and co-working", a4: "Lobby and concierge", a5: "Shops and restaurants below",
+    amen: ["Infinity pool with a sun deck", "Fully equipped gym", "Steam rooms, sauna and wellness rooms", "Gardens and outdoor space for residents", "Children's play area and indoor games room", "Multi-purpose hall, barbecue and gathering areas", "Concierge for home, travel and leisure", "Valet parking", "Business lounge and co-working space", "24/7 security patrols and CCTV across Tatu City"],
+    n1: "retail shops and restaurants", n2: "of office space", n3: "hotel in the same development", n4: "parking bays for residents and guests",
+    cEyebrow: "Tatu City", cTitle: "A new city, grown on <em>coffee land.</em>",
+    cP: "Tatu City is a 5,000-acre city and Kenya's first operational Special Economic Zone: homes, schools, offices and nature in one place, with coffee estates still growing around it.",
+    c1: "acres, master-planned", c2: "businesses based here", c3: "students in school every day", c4: "acre wildlife sanctuary", c5: "renewable energy",
+    cFine: "Footage: coffee fields at Tatu City, filmed by our team.",
+    pTag: "Real drone footage of the Jabali Towers site.", pEyebrow: "On site today", pTitle: "The plot is real. <em>So is the progress.</em>",
+    pP: "This is the actual site in Tatu Central, with piling under way. Mabani is the main contractor.", pDateL: "Estimated completion", pDate: "December 2028",
+    iEyebrow: "Ownership", iTitle: "Yours to own, <em>from anywhere.</em>", iP: "Buyers from around the world can own a home at Jabali Towers in their own name.",
+    i1s: "Title", i1: "99-year leasehold", i1p: "Foreigners can own property in Kenya under leasehold tenure of up to 99 years, with no local shareholder.",
+    i2s: "Paperwork", i2: "A passport and a KRA PIN", i2p: "The Kenya Revenue Authority PIN certificate is obtained for you within three days.",
+    i3s: "After handover", i3: "Managed for you", i3p: "Rental and maintenance management: marketing, tenant screening, rent collection and repairs.",
+    i4s: "Developer's projection", i4: "5–15% rental return", i4p: "Expected rental return, with 15–25% projected annual price appreciation, from the Jabali Towers investor presentation.",
+    iFine: "Projections are not guarantees. Property values and rental income can fall as well as rise, and buying property abroad carries currency, legal and market risks. Take independent advice before you buy.",
+    tEyebrow: "Who is behind it", tTitle: "Built by people who <em>build cities.</em>",
+    r1s: "Developer", r1p: "Africa's new city builder, and the owner and developer of Tatu City.",
+    r2s: "Design", r2p: "Architecture, interior design and master planning.",
+    r3s: "Main contractor", r3p: "Design-build contractor, from engineering to construction and fit-out.",
+    r4s: "Export and logistics", r4p: "Saudi export platform supplying construction materials to the project.",
+    r5s: "Investment partner", r5p: "Part of Mabani Aljazeera Group, which has taken an equity stake in Jabali Towers.",
+    kEyebrow: "Talk to us", kTitle: "Find the floor that is <em>yours.</em>", kP: "Swan Properties will walk you through availability, prices and payment plans.",
+    foot1: "Pictures of the finished towers are artist's impressions placed on real drone photographs of the site. Areas shown are for the plan types pictured. The floor layout in the section model is indicative.", cutHint: "Drag to rotate · indicative floor layout", to3d: "Show the 3D model", toPhoto: "Show the photoreal film", langBtn: "العربية",
+  },
+  ar: {
+    loading: "نرفع الطابق", navHomes: "الوحدات", navInside: "من الداخل", navAmen: "المرافق", navTatu: "تاتو سيتي", navInvest: "التملّك",
+    book: "احجز مكالمة", choose: "اختر وحدتك", hint: "مرّر للأسفل لتبني البرج", floorLbl: "الطابق", of: "من",
+    h0eyebrow: "تاتو سيتي · كينيا", h0: "سكنٌ راقٍ <em>في أحضان الطبيعة.</em>",
+    h0p: "برجان من 31 و20 طابقًا في قلب تاتو سيتي. مرّر للأسفل وشاهد هذه الأرض تتحوّل إلى بيتك.",
+    h1eyebrow: "02 · المخطط", h1: "تصميمٌ للضوء والإطلالة والهواء.",
+    h1p: "من تصميم «سبكتروم»: شرفات واسعة وإطلالات مفتوحة ومساحات يغمرها الضوء في كل طابق.",
+    h2eyebrow: "03 · الهيكل", h2: "يرتفع طابقًا بعد طابق.",
+    h2p: "العمل جارٍ في الموقع في تاتو سنترال. الإنجاز المتوقع: ديسمبر 2028.",
+    h3eyebrow: "04 · الواجهة", h3: "دفء التيراكوتا في ضوء الغروب.",
+    h3p: "تاجٌ معدني مشبّك يميّز البرجين في أفق تاتو سيتي، وتحتهما متاجر ومطاعم وحدائق على مستوى الشارع.",
+    fTitle: "اختر وحدتك.", fSub: "أربعة أنواع من الوحدات، من الاستوديو إلى ثلاث غرف نوم.",
+    fTotalL: "المساحة الإجمالية م²", fAptL: "مساحة الشقة م²", fBalL: "مساحة البلكونة م²", enlarge: "اضغط للتكبير",
+    premium: "الطوابق العليا أعلى سعرًا.", price: "اسأل عن السعر اليوم",
+    studio: "استوديو", "1br": "غرفة نوم واحدة", "2br": "غرفتا نوم", "3br": "ثلاث غرف نوم",
+    noteRange: "تتراوح مساحة هذا النوع بين {r} م².", notePark: " يشمل موقف سيارة واحدًا.", notePark0: " يمكن شراء موقف السيارة بشكل مستقل.",
+    tower31: "برج الـ31 طابقًا", tower20: "برج الـ20 طابقًا",
+    h5eyebrow: "06 · من الداخل", h5: "عبر النافذة.", h5p: "واصل التمرير لتدخل شقة مضاءة في الطابق الثامن عشر.",
+    inEyebrow: "مصوَّر في الشقق النموذجية", inTitle: "تجوّل في الشقة الحقيقية.",
+    inP: "هذه هي الشقق النموذجية الجاهزة في تاتو سيتي، مصوّرة غرفةً غرفة. تتوفر أربعة أنماط للتشطيب الداخلي.",
+    t1: "شقة بغرفة نوم واحدة", t1s: "84 م² إجمالًا · بلكونة 19 م²", t2: "شقة بغرفتي نوم", t2s: "127 م² إجمالًا · بلكونة 22 م²",
+    wTitle: "على أعتاب نيروبي.", wSub: "يصلها طريق ثيكا والطريقان الدائريان الشرقي والشمالي وطريق كاميتي.",
+    wNote: "داخل تاتو سيتي: مدارس عالمية، ومحمية تاتو للحياة البرية، ومكاتب ومتاجر ومطاعم.",
+    min: "دقيقة", kasarani: "استاد كاساراني", kasaraniS: "رياضة", un: "مقر الأمم المتحدة", unS: "غيغيري", westlands: "ويستلاندز", westlandsS: "حي الأعمال",
+    cbd: "وسط نيروبي", cbdS: "مركز المدينة", jkia: "مطار جومو كينياتا", jkiaS: "رحلات دولية",
+    rPlot: "الأرض", rBlue: "المخطط", rStruct: "الهيكل", rFacade: "الواجهة", rHome: "وحدتك", rInside: "الداخل", rWhere: "الموقع",
+    dEyebrow: "العمارة", dTitle: "برجان، <em>من كل الجهات.</em>", dP: "مرّر للأسفل لتدوير المجسّم. هذا تصوّر المعماري لأبراج جبالي.",
+    aEyebrow: "أسلوب الحياة والمرافق", aTitle: "عِش واعمل واسترخِ <em>دون أن تغادر بيتك.</em>", aP: "جميع المرافق خاصة بالسكان وضيوفهم.",
+    a1: "مسبح إنفينيتي ومنطقة للتشمّس", a2: "نادٍ رياضي مجهّز بالكامل", a3: "صالة أعمال ومساحات عمل مشتركة", a4: "الردهة وخدمات الكونسيرج", a5: "متاجر ومطاعم في الأسفل",
+    amen: ["مسبح إنفينيتي مع منطقة للتشمّس", "نادٍ رياضي متكامل ومجهّز بالكامل", "غرف بخار وساونا ومرافق للعافية", "حدائق ومساحات خارجية خاصة بالسكان", "منطقة ألعاب للأطفال وغرفة ألعاب داخلية", "صالة متعددة الاستخدامات ومناطق للشواء والتجمعات", "خدمات كونسيرج للسكن والسفر والترفيه", "خدمة صفّ السيارات", "صالة أعمال ومساحات عمل مشتركة", "دوريات أمنية وكاميرات مراقبة على مدار الساعة في تاتو سيتي"],
+    n1: "متجرًا ومطعمًا", n2: "مساحات مكتبية", n3: "فندق ضمن المشروع نفسه", n4: "موقف سيارات للسكان والضيوف",
+    cEyebrow: "تاتو سيتي", cTitle: "مدينة جديدة، نبتت على <em>أرض القهوة.</em>",
+    cP: "تاتو سيتي مدينة متكاملة على مساحة 5,000 فدان، وأول منطقة اقتصادية خاصة عاملة في كينيا: سكن ومدارس وأعمال وطبيعة في مكان واحد، وما زالت مزارع القهوة تحيط بها.",
+    c1: "فدان بتخطيط متكامل", c2: "شركة تعمل هنا", c3: "طالب في مدارسها كل يوم", c4: "فدانًا لمحمية الحياة البرية", c5: "طاقة متجددة",
+    cFine: "اللقطات: حقول القهوة في تاتو سيتي، من تصوير فريقنا.",
+    pTag: "تصوير جوي حقيقي لموقع أبراج جبالي.", pEyebrow: "الموقع اليوم", pTitle: "الأرض حقيقية. <em>والتقدّم كذلك.</em>",
+    pP: "هذا هو الموقع الفعلي في تاتو سنترال، وأعمال الخوازيق جارية. «مباني» هي المقاول الرئيسي.", pDateL: "الإنجاز المتوقع", pDate: "ديسمبر 2028",
+    iEyebrow: "التملّك", iTitle: "ملكٌ لك، <em>أينما كنت.</em>", iP: "يستطيع المشترون من أنحاء العالم تملّك وحدة في أبراج جبالي بأسمائهم.",
+    i1s: "الملكية", i1: "حق انتفاع 99 عامًا", i1p: "يحق للأجانب تملّك العقار في كينيا بنظام حق الانتفاع لمدة تصل إلى 99 عامًا، دون شريك محلي.",
+    i2s: "الأوراق", i2: "جواز سفر ورقم ضريبي كيني", i2p: "تُستخرج لك شهادة الرقم الضريبي من هيئة الإيرادات الكينية خلال ثلاثة أيام.",
+    i3s: "بعد التسليم", i3: "نديرها عنك", i3p: "إدارة التأجير والصيانة: التسويق، اختيار المستأجرين، تحصيل الإيجار والإصلاحات.",
+    i4s: "توقعات المطوّر", i4: "عائد إيجاري 5–15%", i4p: "العائد الإيجاري المتوقع، مع ارتفاع سنوي متوقع في الأسعار 15–25%، بحسب العرض الاستثماري لأبراج جبالي.",
+    iFine: "التوقعات ليست ضمانًا. قد تنخفض قيمة العقار ودخل الإيجار كما قد ترتفع، وشراء عقار في الخارج ينطوي على مخاطر العملة والأنظمة والسوق. استشر جهة مستقلة قبل الشراء.",
+    tEyebrow: "من يقف وراء المشروع", tTitle: "يبنيه من <em>يبنون المدن.</em>",
+    r1s: "المطوّر", r1p: "باني المدن الجديدة في أفريقيا، ومالك ومطوّر تاتو سيتي.",
+    r2s: "التصميم", r2p: "العمارة والتصميم الداخلي والتخطيط العام.",
+    r3s: "المقاول الرئيسي", r3p: "مقاول تصميم وتنفيذ، من الهندسة إلى البناء والتجهيز.",
+    r4s: "التصدير والخدمات اللوجستية", r4p: "منصة تصدير سعودية تورّد مواد البناء للمشروع.",
+    r5s: "الشريك المستثمر", r5p: "إحدى شركات مجموعة مباني الجزيرة التي استثمرت في أبراج جبالي.",
+    kEyebrow: "تواصل معنا", kTitle: "اختر الطابق الذي <em>يناسبك.</em>", kP: "فريق «سوان العقارية» يشرح لك المتاح والأسعار وخطط الدفع.",
+    foot1: "صور الأبراج المكتملة تصوّرات فنية مركّبة على صور جوية حقيقية للموقع. المساحات المذكورة تخص نماذج المخططات المعروضة. مخطط الطابق في المجسّم المقطعي استرشادي.", cutHint: "اسحب للتدوير · مخطط الطابق استرشادي", to3d: "عرض المجسّم الثلاثي الأبعاد", toPhoto: "عرض الفيلم الواقعي", langBtn: "English",
+  },
+};
+
+let lang = localStorage.getItem("jabali-lang") || "en";
+const t = (k) => T[lang][k] ?? T.en[k] ?? k;
+const pad2 = (n) => String(n).padStart(2, "0");
+
+// ---------------------------------------------------------------------------
+// Home finder
+// ---------------------------------------------------------------------------
+let home = 1, tower = 0, floor = 18;
+function drawFinder() {
+  $("#tabs").innerHTML = HOMES.map((h, i) => `<button class="${i === home ? "on" : ""}" data-i="${i}">${t(h.id)}</button>`).join("");
+  $("#towerTabs").innerHTML = ["tower31", "tower20"].map((k, i) => `<button class="${i === tower ? "on" : ""}" data-i="${i}">${t(k)}</button>`).join("");
+  const h = HOMES[home];
+  $("#fTotal").textContent = h.total; $("#fApt").textContent = h.apt; $("#fBal").textContent = h.bal;
+  $("#planImg").src = h.plan;
+  $("#fNote").textContent = t("noteRange").replace("{r}", lang === "ar" ? h.range.replace(" to ", " و") : h.range) + t(h.parking ? "notePark" : "notePark0");
+  const max = TOWERS[tower].floors;
+  floor = Math.min(floor, max);
+  const rg = $("#pickRange"); rg.max = max; rg.value = floor;
+  $("#pickN").textContent = floor; $("#pickOf").textContent = `${t("of")} ${max}`;
+}
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { home = +b.dataset.i; drawFinder(); } });
+$("#towerTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { tower = +b.dataset.i; drawFinder(); } });
+$("#pickRange").addEventListener("input", (e) => { floor = +e.target.value; $("#pickN").textContent = floor; });
+
+// ---------------------------------------------------------------------------
+// Language
+// ---------------------------------------------------------------------------
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  $$("[data-t]").forEach((el) => (el.innerHTML = t(el.dataset.t)));
+  $("#lang").textContent = t("langBtn");
+  $("#amenList").innerHTML = t("amen").map((a) => `<li>${a}</li>`).join("");
+  $("#places").innerHTML = PLACES.map((p) => `<li><div>${t(p.id)}<span>${t(p.id + "S")}</span></div><b>${p.min} ${t("min")}</b></li>`).join("");
+  $("#labels").innerHTML = PLACES.map((p) => `<div data-id="${p.id}">${t(p.id)}<b>${p.min} ${t("min")}</b></div>`).join("");
+  $("#rail").innerHTML = RAIL.map((k, i) => `<button data-go="${i === 0 ? 0 : i + 0.45}"><span>${t(k)}</span><i>${pad2(i + 1)}</i></button>`).join("");
+  $("#toggle3d").textContent = t(document.body.classList.contains("photo") ? "to3d" : "toPhoto");
+  photo.setText([t("tower31"), t("tower20")]);
+  sect?.setText({ studio: t("studio"), "1br": t("1br"), "2br": t("2br"), "3br": t("3br") });
+  drawFinder();
+  measure();
+}
+$("#lang").addEventListener("click", () => { lang = lang === "en" ? "ar" : "en"; localStorage.setItem("jabali-lang", lang); applyLang(); });
+
+// ---------------------------------------------------------------------------
+// Scroll timeline. u runs 0..7 across the seven chapters of the film.
+// ---------------------------------------------------------------------------
+const chapters = $$(".ch"), film = $("#film");
+let tops = [], heights = [], filmEnd = 0, vh = innerHeight;
+function measure() {
+  vh = innerHeight;
+  chapters.forEach((c, i) => { tops[i] = c.offsetTop; heights[i] = c.offsetHeight; });
+  filmEnd = film.offsetTop + film.offsetHeight;
+}
+function goTo(u) {
+  const i = Math.min(chapters.length - 1, Math.floor(u));
+  scrollTo({ top: tops[i] + heights[i] * (u - i), behavior: "smooth" });
+}
+document.addEventListener("click", (e) => {
+  const g = e.target.closest("[data-go]");
+  if (g) { e.preventDefault(); goTo(+g.dataset.go); }
+});
+
+// What is on screen when, in units of u. [fade-in start, fully in, start fading, gone]
+const SHOW = { 0: [-1, -1, 0.42, 0.6], 1: [1.08, 1.22, 1.82, 1.96], 2: [2.08, 2.22, 2.84, 2.97], 3: [3.08, 3.22, 3.86, 3.99], 4: [4.06, 4.2, 4.84, 4.97], 5: [5.0, 5.08, 5.26, 5.38], 6: [6.18, 6.3, 9, 9] };
+const vis = (u, [a, b, c, d]) => Math.min(seg(u, a, b), 1 - seg(u, c, d));
+
+// ---------------------------------------------------------------------------
+// The two films. The photoreal one is the default; the 3D model is kept as an alternative.
+// ---------------------------------------------------------------------------
+const canvas = $("#gl");
+const photo = createPhoto($("#photo"));
+photo.setPlaces(PLACES);
+// The section model: a live 3D cut through the towers, shown over the photographs while the towers rise and in the home finder.
+let sect = null;
+try { sect = createSection($("#cut"), $("#cutShade")); }
+catch (err) { console.warn("Section model unavailable, using the photographs only.", err); }
+let scene = null;
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function start3d() {
+  try { scene = createScene(canvas); scene.setPlaces(PLACES); return true; }
+  catch (err) { console.warn("3D unavailable, staying on the photoreal film.", err); scene = null; return false; }
+}
+function setView(v) {
+  if (v === "3d" && !scene && !start3d()) v = "photo";
+  document.body.classList.toggle("photo", v === "photo");
+  $("#toggle3d").textContent = t(v === "photo" ? "to3d" : "toPhoto");
+  localStorage.setItem("jabali-view", v);
+  scene?.resize();
+}
+$("#toggle3d").addEventListener("click", () => setView(document.body.classList.contains("photo") ? "3d" : "photo"));
+
+let sy = scrollY, mx = 0, my = 0, tmx = 0, tmy = 0;
+addEventListener("pointermove", (e) => { tmx = e.clientX / innerWidth - 0.5; tmy = e.clientY / innerHeight - 0.5; });
+addEventListener("resize", () => { measure(); scene?.resize(); photo.resize(); sect?.resize(); });
+
+const els = {
+  copies: $$("#stage [data-ch]").map((el) => ({ el, ch: +el.dataset.ch })),
+  inside: $("#inside"), flash: $("#flash"), floor: $("#floor"), floorN: $("#floorN"), floorOf: $("#floorOf"),
+  cutHint: $("#cutHint"), rail: $("#rail"), top: $("#top"), turn: $("#turn"), design: $("#design"), turnBar: $("#turnBar"),
+};
+const lab = {};
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  sy += (scrollY - sy) * (reduce ? 1 : 0.11);
+  if (Math.abs(scrollY - sy) < 0.3) sy = scrollY;
+  mx += (tmx - mx) * 0.05; my += (tmy - my) * 0.05;
+
+  let u = 0, uCam = 0;
+  for (let i = 0; i < chapters.length; i++) {
+    const p = clamp((sy - tops[i]) / heights[i]);
+    u += p;
+    // the camera eases inside each chapter, so every chapter starts and ends on a held shot
+    uCam += i === 5 ? ease(seg(p, 0.1, 0.78)) : i === 6 ? ease(seg(p, 0, 0.34)) : i === 4 ? ease(seg(p, 0, 0.3)) : ease(p);
+  }
+  const inFilm = sy < filmEnd - 2;
+
+  // text layers
+  let shift = 0;
+  for (const { el, ch } of els.copies) {
+    const o = vis(u, SHOW[ch]);
+    el.style.opacity = o;
+    el.classList.toggle("on", o > 0.02);
+    if (el.classList.contains("panel")) shift = Math.max(shift, ease(o));
+    else el.style.transform = `translateY(${(1 - o) * 18}px)`;
+  }
+  const flash = Math.min(seg(u, 5.6, 5.76), 1 - seg(u, 6.02, 6.14));
+  els.flash.style.opacity = flash;
+  const ins = Math.min(seg(u, 5.72, 5.82), 1 - seg(u, 5.99, 6.1));
+  els.inside.style.opacity = ins; els.inside.classList.toggle("on", ins > 0.05);
+
+  const struct = seg(u, 2.05, 2.9);
+  const showFloor = u > 2.03 && u < 2.98;
+  els.floor.style.opacity = showFloor ? 1 : 0;
+  const isPhoto = document.body.classList.contains("photo");
+  if (showFloor) els.floorN.textContent = pad2(isPhoto ? (sect || photo).floorAt(struct) : Math.min(31, Math.floor(struct * 31.6)));
+
+  const step = Math.min(6, Math.floor(u + 0.02));
+  $$("button", els.rail).forEach((b, i) => b.classList.toggle("on", i === step));
+  els.rail.classList.toggle("off", !inFilm || flash > 0.4 || (innerWidth < 820 && shift > 0.05));
+  els.top.classList.toggle("solid", !inFilm ? onPaper() : flash > 0.6);
+
+  // the film behind the text
+  const narrow = innerWidth < 820, dir = lang === "ar" ? -1 : 1;
+  const pick = u > 4.12 && u < 4.9 ? { tower, floor, label: `${t("floorLbl")} ${floor}` } : null;
+  const view = isPhoto ? photo : scene;
+  // the section model takes over while the towers rise (chapter 3) and while a home is being chosen (chapter 5)
+  const cutOn = isPhoto && sect && inFilm ? Math.max(Math.min(seg(u, 2.0, 2.1), 1 - seg(u, 2.9, 3.0)), u > 4 && u < 5 ? shift : 0) : 0;
+  sect?.set({
+    vis: cutOn, struct, dir, mx,
+    pick: u > 4 && u < 5 ? { tower, floor, type: HOMES[home].id } : null,
+    shift: narrow ? 0 : (0.08 + shift * 0.11) * dir,              // keeps the model clear of the words beside it
+    lift: narrow ? 0.07 + shift * 0.13 : 0,
+  });
+  els.cutHint.style.opacity = cutOn > 0.7 && !(narrow && shift > 0.05) ? 1 : 0;
+  els.cutHint.style.left = narrow ? "" : 50 + (8 + shift * 11) * dir + "%";   // sits above the model, clear of the panel
+  if (view && inFilm) {
+    if (isPhoto) {
+      photo.set({ u, cam: uCam, mx, my, dir, shift, struct, pick: sect ? null : pick, sect: !!sect, blue: seg(u, 1.05, 1.85), dusk: seg(u, 3.05, 3.72), arcs: seg(u, 6.3, 6.58) });
+    } else {
+      scene.set({
+        u: uCam, time: now / 1000, mx, my,
+        grid: seg(u, 0.25, 0.92),
+        blue: seg(u, 1.05, 1.85),
+        struct,
+        facade: seg(u, 3.05, 3.72),
+        crown: seg(u, 3.66, 3.84),
+        lit: seg(u, 3.7, 3.95),
+        shift: narrow ? 0 : shift * 0.19 * dir,
+        lift: narrow ? shift * 0.2 : 0,
+        pick,
+        arcs: seg(u, 6.3, 6.58),
+      });
+    }
+    view.arcScreen(lab);
+    $$("#labels div").forEach((d) => {
+      const p = lab[d.dataset.id];
+      if (!p) return;
+      d.style.opacity = p.on && u > 6.3 ? 1 : 0;
+      d.style.left = p.x + "px"; d.style.top = p.y + "px";
+    });
+  }
+
+  // turntable: scrub the architect's 360 render
+  const r = els.design.getBoundingClientRect();
+  if (r.top < vh && r.bottom > 0 && els.turn.duration) {
+    const p = clamp(-r.top / (r.height - vh));
+    const want = p * (els.turn.duration - 0.05);
+    if (Math.abs(els.turn.currentTime - want) > 0.02) els.turn.currentTime = want;
+    els.turnBar.style.width = p * 100 + "%";
+  }
+}
+// After the film, the top bar goes solid over the cream sections.
+const papers = $$("section.paper");
+function onPaper() {
+  return papers.some((p) => { const r = p.getBoundingClientRect(); return r.top <= 40 && r.bottom > 40; });
+}
+
+// Background clips play only while they are on screen.
+const io = new IntersectionObserver((entries) => entries.forEach((e) => (e.isIntersecting ? e.target.play().catch(() => {}) : e.target.pause())), { threshold: 0.2 });
+$$("video[data-auto]").forEach((v) => io.observe(v));
+
+// Apartment tours and floor plan viewer
+const player = $("#player"), pv = $("video", player), planView = $("#planView");
+$$(".tour").forEach((b) => b.addEventListener("click", () => { pv.src = b.dataset.video; player.classList.add("on"); pv.play().catch(() => {}); }));
+const openPlan = () => { $("img", planView).src = HOMES[home].plan.replace(".png", "-full.png"); planView.classList.add("on"); };
+$("#plan").addEventListener("click", openPlan);
+$("#plan").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlan(); } });
+function closeModals() { player.classList.remove("on"); planView.classList.remove("on"); pv.pause(); pv.removeAttribute("src"); pv.load(); }
+$$(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m || e.target.closest(".x")) closeModals(); }));
+addEventListener("keydown", (e) => e.key === "Escape" && closeModals());
+
+// ---------------------------------------------------------------------------
+// Start
+// ---------------------------------------------------------------------------
+applyLang();
+setView(localStorage.getItem("jabali-view") === "3d" && !reduce ? "3d" : "photo");
+measure();
+requestAnimationFrame(frame);
+{
+  let n = 0;
+  const el = $("#loadN"), tick = setInterval(() => {
+    n += 1; el.textContent = pad2(n);
+    if (n >= 31) { clearInterval(tick); setTimeout(() => $("#loader").classList.add("done"), 250); }
+  }, 42);
+}
+addEventListener("load", measure);
+window.jabali = { goTo, state: () => ({ sy, tops, heights }) };

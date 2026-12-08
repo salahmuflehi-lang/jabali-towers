@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jabali Towers | Tatu City, Kenya</title>
+<meta name="description" content="Jabali Towers: two towers of 31 and 20 storeys in the heart of Tatu City, Kenya.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Jost:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#140b08; --ink2:#22140e; --paper:#f6efe6; --paper2:#eee1d0; --brown:#4b2a1c; --copper:#c8743f; --brass:#e9b27a; --mint:#8cc9b8;
+  --line:rgba(246,239,230,.18); --glass:rgba(22,12,9,.62);
+  --display:"Marcellus","IBM Plex Sans Arabic",serif; --body:"Jost","IBM Plex Sans Arabic",system-ui,sans-serif;
+  --pad:clamp(20px,4.5vw,64px);
+}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:auto}
+body{background:var(--ink);color:var(--paper);font-family:var(--body);font-weight:300;font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html[lang=ar] body{font-size:16.5px;line-height:1.8}
+html[lang=ar] h1,html[lang=ar] h2,html[lang=ar] h3{font-family:"IBM Plex Sans Arabic",sans-serif;font-weight:500;letter-spacing:0}
+img,video{display:block;max-width:100%}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+h1,h2,h3{font-family:var(--display);font-weight:400;line-height:1.08;letter-spacing:-.005em}
+h1{font-size:clamp(40px,6.6vw,92px)}
+h2{font-size:clamp(30px,4.2vw,58px)}
+h3{font-size:clamp(20px,2vw,26px)}
+em{font-style:normal;color:var(--brass)}
+.eyebrow{font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--brass);font-weight:400;display:flex;align-items:center;gap:14px}
+.eyebrow::before{content:"";width:38px;height:1px;background:currentColor}
+html[lang=ar] .eyebrow{letter-spacing:0;font-size:14px}
+.lede{font-size:clamp(17px,1.5vw,21px);max-width:34em;color:rgba(246,239,230,.86)}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 26px;border-radius:999px;border:1px solid var(--line);text-decoration:none;font-weight:400;font-size:15px;transition:background .25s,color .25s,border-color .25s}
+.btn.solid{background:var(--brass);color:#2a160d;border-color:var(--brass)}
+.btn.solid:hover{background:#f6c894}
+.btn.ghost:hover{border-color:var(--brass);color:var(--brass)}
+.btn .arr{display:inline-block;transition:transform .25s}
+.btn:hover .arr{transform:translateX(4px)}
+html[dir=rtl] .btn .arr{transform:scaleX(-1)}
+html[dir=rtl] .btn:hover .arr{transform:scaleX(-1) translateX(4px)}
+:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
+
+/* fixed layers */
+#gl,#photo{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+#photo{display:none;overflow:hidden;background:var(--ink)}
+/* the 3D section model and the shade that dims the photograph behind it */
+#cut,#cutShade{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:0;pointer-events:none}
+#cut{visibility:hidden}
+#cutShade{background:radial-gradient(ellipse at 55% 50%,rgba(52,31,22,.84),rgba(16,9,6,.95) 78%)}
+body.cutting #film{cursor:grab;touch-action:pan-y pinch-zoom}
+#cutHint{position:absolute;left:50%;top:96px;transform:translateX(-50%);white-space:nowrap;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:rgba(246,239,230,.72);border:1px solid rgba(233,178,122,.4);border-radius:999px;padding:7px 16px;background:rgba(20,11,8,.45);opacity:0;transition:opacity .4s}
+html[lang=ar] #cutHint{letter-spacing:0;font-size:13px}
+@media(max-width:819px){#cutHint{left:var(--pad);right:auto;transform:none;white-space:normal;max-width:56%;font-size:10px;letter-spacing:.14em;line-height:1.5;border-radius:14px;padding:6px 12px}html[dir=rtl] #cutHint{left:auto;right:var(--pad)}}
+body.photo #gl{display:none} body.photo #photo{display:block}
+/* photoreal film: three shots, each a 16:9 picture that covers the screen and is moved by photo.js */
+#photo .grp{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform,opacity}
+#photo .grp img,#photo .grp svg{position:absolute;inset:0;width:100%;height:100%;max-width:none}
+#photo .grp img{object-fit:fill;user-select:none}
+#photo svg path{fill:none;stroke:var(--brass);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#photo .blue path{filter:drop-shadow(0 0 5px rgba(233,178,122,.7))}
+#photo .blue path.thin{stroke-width:1;opacity:.7}
+#photo .level{stroke:#fff;stroke-width:1.5;filter:drop-shadow(0 0 6px #fff);transition:opacity .3s}
+#photo .band{fill:rgba(233,178,122,.42);stroke:#ffe2bd;stroke-width:1.5;filter:drop-shadow(0 0 9px rgba(255,200,140,.95));opacity:0;transition:opacity .35s,y .25s,x .25s,width .25s}
+#photo .tag{position:absolute;transform:translateY(-50%);white-space:nowrap;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);text-shadow:0 1px 8px #000;opacity:0;padding-inline-start:14px}
+#photo .tag::before{content:"";position:absolute;left:0;top:50%;width:9px;height:1px;background:currentColor}
+#photo .pickTag{color:#2a160d;background:var(--brass);border-radius:999px;padding:5px 12px;letter-spacing:.06em;text-shadow:none;transition:opacity .35s,top .25s,left .25s}
+#photo .pickTag::before{display:none}
+#photo .pickTag.mid{transform:translate(-50%,-175%)}
+html[lang=ar] #photo .tag{letter-spacing:0;font-size:13.5px}
+#photo .arc{stroke-width:1.6;filter:drop-shadow(0 0 5px rgba(233,178,122,.8))}
+#photo .dot{fill:var(--brass);opacity:0;transition:opacity .3s;filter:drop-shadow(0 0 6px rgba(233,178,122,.9))}
+#stage{position:fixed;inset:0;z-index:2;pointer-events:none}
+#stage::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,11,8,.55) 0,transparent 22%,transparent 55%,rgba(20,11,8,.6) 100%)}
+/* daylight photographs are brighter than the 3D scene, so the text gets a deeper shade behind it */
+body.photo #stage::before{background:linear-gradient(180deg,rgba(20,11,8,.62) 0,rgba(20,11,8,0) 24%,rgba(20,11,8,0) 38%,rgba(20,11,8,.5) 66%,rgba(20,11,8,.84) 100%)}
+body.photo .copy{text-shadow:0 1px 14px rgba(20,11,8,.6)}
+.copy{position:absolute;inset-inline-start:var(--pad);bottom:clamp(40px,9vh,110px);max-width:min(600px,calc(100vw - 2*var(--pad)));display:grid;gap:20px;opacity:0;visibility:hidden;will-change:opacity,transform}
+.copy.on{visibility:visible}
+.copy.on a,.copy.on button,.panel.on{pointer-events:auto}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}
+.hint{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(246,239,230,.6);margin-top:18px;display:flex;align-items:center;gap:12px}
+.hint i{width:1px;height:34px;background:linear-gradient(var(--brass),transparent);animation:drop 2s infinite}
+@keyframes drop{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+html[lang=ar] .hint{letter-spacing:0;font-size:14px}
+
+#top{position:fixed;inset:0 0 auto 0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px var(--pad);transition:background .3s,color .3s}
+#top.solid{background:rgba(246,239,230,.94);color:var(--brown);backdrop-filter:blur(10px)}
+.brand{font-family:"Marcellus",serif;text-decoration:none;line-height:1;display:grid;justify-items:center}
+.brand b{font-weight:400;font-size:26px;letter-spacing:.06em}
+.brand span{font-family:"Jost",sans-serif;font-size:10px;letter-spacing:.52em;margin-inline-start:.52em;margin-top:3px}
+#top nav{display:flex;gap:26px;font-size:14.5px}
+#top nav a{text-decoration:none;opacity:.86;font-weight:400}
+#top nav a:hover{opacity:1;color:var(--copper)}
+.tools{display:flex;align-items:center;gap:10px}
+.chip{padding:9px 16px;border-radius:999px;border:1px solid currentColor;font-size:13.5px;font-weight:400;opacity:.9}
+#top .btn{padding:10px 20px;font-size:14px}
+#top.solid .chip{border-color:rgba(75,42,28,.4)}
+@media(max-width:900px){#top nav{display:none}}
+@media(max-width:520px){#top .btn{display:none}}
+
+#rail{position:fixed;inset-inline-end:var(--pad);top:50%;transform:translateY(-50%);z-index:3;display:grid;gap:14px;font-size:13px;transition:opacity .4s}
+#rail button{text-shadow:0 1px 8px rgba(0,0,0,.9);display:flex;align-items:center;justify-content:flex-end;gap:12px;opacity:.5;transition:opacity .3s,color .3s;text-align:end}
+#rail button i{font-style:normal;font-size:10.5px;letter-spacing:.16em;opacity:.7}
+#rail button::after{content:"";width:7px;height:7px;border-radius:50%;border:1px solid currentColor}
+#rail button.on{opacity:1;color:var(--brass)}
+#rail button.on::after{background:var(--brass)}
+#rail.off{opacity:0;pointer-events:none}
+@media(max-width:760px){#rail{display:none}}
+
+#floor{position:absolute;inset-inline-end:var(--pad);top:96px;text-align:end;opacity:0;transition:opacity .4s;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:rgba(246,239,230,.7)}
+#floor b{display:block;font-family:"Marcellus",serif;font-weight:400;font-size:clamp(52px,7vw,96px);letter-spacing:0;line-height:1;color:var(--paper);font-variant-numeric:tabular-nums}
+html[lang=ar] #floor{letter-spacing:0;font-size:14px}
+
+/* glass panels: home finder and location */
+.panel{position:absolute;inset-inline-start:var(--pad);top:50%;transform:translateY(-46%);width:min(470px,calc(100vw - 2*var(--pad)));max-height:calc(100svh - 120px);overflow:auto;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:22px;padding:28px;opacity:0;visibility:hidden;display:grid;gap:18px;scrollbar-width:thin}
+.panel.on{visibility:visible}
+.panel h2{font-size:clamp(28px,3vw,40px)}
+.panel .sub{color:rgba(246,239,230,.72);font-size:15px;margin-top:-10px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs button{padding:8px 16px;border-radius:999px;border:1px solid var(--line);font-size:14px;font-weight:400}
+.tabs button.on{background:var(--paper);color:var(--brown);border-color:var(--paper)}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.facts div{background:rgba(22,12,9,.7);padding:12px 14px}
+.facts b{display:block;font-family:"Marcellus",serif;font-weight:400;font-size:24px;line-height:1.1}
+.facts span{font-size:12px;color:rgba(246,239,230,.66)}
+.plan{background:var(--paper);border-radius:14px;padding:8px;position:relative;cursor:zoom-in}
+.plan img{width:100%;height:190px;object-fit:contain;mix-blend-mode:multiply}
+.plan small{position:absolute;inset-inline-end:12px;bottom:8px;color:var(--brown);font-size:12px;opacity:.7}
+.note{font-size:13.5px;color:rgba(246,239,230,.7)}
+.floorpick{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:16px}
+.floorpick .row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.floorpick .n{font-family:"Marcellus",serif;font-size:34px;line-height:1}
+.floorpick .n small{font-family:var(--body);font-size:13px;color:rgba(246,239,230,.66);margin-inline-start:8px}
+input[type=range]{width:100%;accent-color:var(--brass)}
+.places{list-style:none;padding:0;display:grid}
+.places li{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.places li span{font-size:13px;color:rgba(246,239,230,.6);display:block}
+.places li b{font-weight:400;font-size:13px;letter-spacing:.14em;color:var(--brass);white-space:nowrap;align-self:center}
+#labels{position:absolute;inset:0}
+#labels div{position:absolute;transform:translate(-50%,-140%);font-size:13px;text-align:center;white-space:nowrap;opacity:0;transition:opacity .4s;text-shadow:0 1px 10px #000}
+#labels div b{display:block;font-weight:400;font-size:11px;letter-spacing:.16em;color:var(--brass)}
+@media(max-width:820px){
+  .panel{top:auto;bottom:12px;transform:none;inset-inline:12px;width:auto;max-height:62svh;padding:20px;border-radius:18px}
+  #where{max-height:46svh}
+  .plan img{height:140px}
+  .copy{bottom:34px}
+}
+
+/* step inside */
+#flash{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,#fff6e4 0,#f6e2c3 45%,#e7c59b 100%);opacity:0}
+#inside{position:absolute;inset:0;display:grid;place-content:center;gap:26px;padding:90px var(--pad) 40px;color:var(--brown);opacity:0;visibility:hidden;text-align:center;justify-items:center}
+#inside.on{visibility:visible;pointer-events:auto}
+#inside .eyebrow{color:var(--copper)}
+#inside p{max-width:36em;color:rgba(75,42,28,.86)}
+.tours{display:grid;grid-template-columns:repeat(2,minmax(0,420px));gap:18px;margin-top:6px}
+.tour{position:relative;border-radius:18px;overflow:hidden;text-align:start;color:var(--paper);aspect-ratio:16/10;display:block;width:100%}
+.tour img{width:100%;height:100%;object-fit:cover;transition:transform .8s}
+.tour:hover img{transform:scale(1.05)}
+.tour::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(20,11,8,.85))}
+.tour div{position:absolute;inset:auto 18px 16px 18px;z-index:1;display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.tour h3{font-size:22px}
+.tour span{font-size:13px;opacity:.8;display:block}
+.tour i{flex:none;width:46px;height:46px;border-radius:50%;background:var(--brass);display:grid;place-items:center;color:#2a160d;font-style:normal}
+@media(max-width:700px){.tours{grid-template-columns:1fr}.tour{aspect-ratio:16/8}}
+
+/* scroll length of the film */
+#film{position:relative;z-index:1}
+.ch{height:calc(var(--h)*1svh)}
+
+/* sections after the film */
+.after{position:relative;z-index:4}
+section.pad{padding:clamp(70px,11vw,150px) var(--pad)}
+.paper{background:var(--paper);color:var(--brown)}
+.paper .eyebrow{color:var(--copper)}
+.paper em{color:var(--copper)}
+.paper .lede{color:rgba(75,42,28,.86)}
+.wrap{max-width:1280px;margin:0 auto}
+.head{display:grid;gap:18px;max-width:780px;margin-bottom:clamp(34px,5vw,64px)}
+
+#design{background:#000;height:260svh}
+#design .pin{position:sticky;top:0;height:100svh;overflow:hidden;display:grid;place-items:center}
+#design video{width:min(100%,177.8svh);height:auto;max-height:100svh;object-fit:contain}
+#design .txt{position:absolute;inset-inline-start:var(--pad);bottom:clamp(36px,8vh,90px);max-width:480px;display:grid;gap:16px}
+#design .bar{position:absolute;inset-inline:var(--pad);bottom:22px;height:1px;background:var(--line)}
+#design .bar i{display:block;height:100%;width:0;background:var(--brass)}
+
+.amen{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.amen figure{position:relative;border-radius:20px;overflow:hidden;grid-column:span 4;aspect-ratio:4/3}
+.amen figure.wide{grid-column:span 8;aspect-ratio:auto}
+.amen img{width:100%;height:100%;object-fit:cover;transition:transform 1s}
+.amen figure:hover img{transform:scale(1.04)}
+.amen figcaption{position:absolute;inset:auto 0 0 0;padding:44px 20px 16px;background:linear-gradient(transparent,rgba(20,11,8,.8));color:var(--paper);font-family:var(--display);font-size:21px}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0 34px;margin-top:44px;list-style:none;padding:0}
+.list li{padding:15px 0;border-top:1px solid rgba(75,42,28,.18);display:flex;gap:14px}
+.list li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--copper);margin-top:.62em}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:26px;margin-top:54px}
+.nums b{display:block;font-family:"Marcellus",serif;font-weight:400;font-size:clamp(34px,4vw,54px);line-height:1;color:var(--copper)}
+.nums span{font-size:14.5px;display:block;margin-top:8px}
+@media(max-width:820px){.amen figure,.amen figure.wide{grid-column:span 12;aspect-ratio:16/10}}
+
+#tatu{position:relative;background:var(--ink);overflow:hidden}
+#tatu video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5}
+#tatu::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--ink) 0,rgba(20,11,8,.35) 30%,rgba(20,11,8,.55) 70%,var(--ink) 100%)}
+#tatu .wrap{position:relative;z-index:1}
+#tatu .nums b{color:var(--brass)}
+
+.split{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(26px,5vw,80px);align-items:center}
+.split video,.split img{border-radius:22px;width:100%;aspect-ratio:16/10;object-fit:cover}
+.tag{display:inline-block;margin-top:12px;font-size:13px;opacity:.7}
+.date{font-family:"Marcellus",serif;font-size:clamp(30px,3.4vw,46px);color:var(--copper);line-height:1.1}
+@media(max-width:860px){.split{grid-template-columns:1fr}}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+@media(min-width:1100px){.cards.five{grid-template-columns:repeat(5,1fr)}}
+.card{border:1px solid rgba(75,42,28,.2);border-radius:20px;padding:26px;display:grid;gap:10px;align-content:start}
+.card small{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--copper)}
+html[lang=ar] .card small{letter-spacing:0;font-size:13.5px}
+.dark{background:var(--ink2)}
+.dark .card{border-color:var(--line)}
+.dark .card small{color:var(--brass)}
+.fine{font-size:13px;opacity:.72;max-width:60em;margin-top:26px}
+
+#contact{background:linear-gradient(180deg,rgba(20,11,8,.78),rgba(20,11,8,.9)),url(media/r-aerial.jpg) center/cover;text-align:center}
+#contact .head{margin-inline:auto;justify-items:center}
+#contact .eyebrow::after{content:"";width:38px;height:1px;background:currentColor}
+.phone{font-family:"Marcellus",serif;font-size:clamp(30px,4.6vw,60px);text-decoration:none;color:var(--brass);direction:ltr;display:inline-block}
+footer{position:relative;z-index:4;background:var(--ink);padding:34px var(--pad);display:flex;flex-wrap:wrap;gap:14px 30px;align-items:center;justify-content:space-between;font-size:13px;color:rgba(246,239,230,.62);border-top:1px solid var(--line)}
+footer button{text-decoration:underline;text-underline-offset:3px}
+
+/* loader, video player, plan viewer */
+#loader{position:fixed;inset:0;z-index:20;background:var(--ink);display:grid;place-content:center;justify-items:center;gap:22px;transition:opacity .8s,visibility .8s}
+#loader.done{opacity:0;visibility:hidden}
+#loader .brand b{font-size:44px} #loader .brand span{font-size:13px}
+#loader p{font-size:11px;letter-spacing:.34em;text-transform:uppercase;color:rgba(246,239,230,.6)}
+#loader p b{color:var(--brass);font-weight:400;font-variant-numeric:tabular-nums}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(10,6,4,.92);display:none;place-items:center;padding:4vw}
+.modal.on{display:grid}
+.modal video,.modal img{max-width:100%;max-height:86svh;border-radius:14px;background:var(--paper)}
+.modal .x{position:absolute;top:18px;inset-inline-end:22px;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);font-size:20px}
+@media(prefers-reduced-motion:reduce){.hint i{animation:none}}
+</style>
+</head>
+<body class="photo">
+<div id="loader"><div class="brand"><b>JABALI</b><span>TOWERS</span></div><p><span data-t="loading">Raising floor</span> <b id="loadN">00</b></p></div>
+
+<div id="photo" aria-hidden="true"></div>
+<div id="cutShade" aria-hidden="true"></div>
+<canvas id="cut" aria-hidden="true"></canvas>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<header id="top">
+  <a class="brand" href="#" data-go="0" aria-label="Jabali Towers"><b>JABALI</b><span>TOWERS</span></a>
+  <nav>
+    <a href="#" data-go="4.4" data-t="navHomes">Homes</a>
+    <a href="#" data-go="5.9" data-t="navInside">Step inside</a>
+    <a href="#amenities" data-t="navAmen">Amenities</a>
+    <a href="#tatu" data-t="navTatu">Tatu City</a>
+    <a href="#invest" data-t="navInvest">Ownership</a>
+  </nav>
+  <div class="tools">
+    <button class="chip" id="lang">العربية</button>
+    <a class="btn solid" href="#contact" data-t="book">Book a call</a>
+  </div>
+</header>
+
+<!-- Everything the visitor reads during the film sits in this fixed layer. -->
+<div id="stage">
+  <div id="flash"></div>
+  <div id="labels"></div>
+  <div id="cutHint" data-t="cutHint">Drag to rotate · indicative floor layout</div>
+  <div id="floor"><span data-t="floorLbl">Floor</span><b id="floorN">00</b><span id="floorOf">of 31</span></div>
+
+  <div class="copy" data-ch="0">
+    <p class="eyebrow" data-t="h0eyebrow">Tatu City · Kenya</p>
+    <h1 data-t="h0">Live above <em>the ordinary.</em></h1>
+    <p class="lede" data-t="h0p">Two towers of 31 and 20 storeys in the heart of Tatu City. Scroll, and watch this plot become your home.</p>
+    <div class="cta">
+      <a class="btn solid" href="#contact"><span data-t="book">Book a call</span> <span class="arr">→</span></a>
+      <a class="btn ghost" href="#" data-go="4.4" data-t="choose">Choose your home</a>
+    </div>
+    <p class="hint"><i></i><span data-t="hint">Scroll to build</span></p>
+  </div>
+
+  <div class="copy" data-ch="1">
+    <p class="eyebrow" data-t="h1eyebrow">02 · Blueprint</p>
+    <h2 data-t="h1">Drawn for light, views and air.</h2>
+    <p class="lede" data-t="h1p">Designed by Spectrum, with expansive balconies, panoramic views and light-filled interiors on every floor.</p>
+  </div>
+
+  <div class="copy" data-ch="2">
+    <p class="eyebrow" data-t="h2eyebrow">03 · Structure</p>
+    <h2 data-t="h2">Rising, floor by floor.</h2>
+    <p class="lede" data-t="h2p">Work is under way on site in Tatu Central. Estimated completion: December 2028.</p>
+  </div>
+
+  <div class="copy" data-ch="3">
+    <p class="eyebrow" data-t="h3eyebrow">04 · Facade</p>
+    <h2 data-t="h3">Warm terracotta, lit at dusk.</h2>
+    <p class="lede" data-t="h3p">A lattice crown marks both towers on the Tatu City skyline, above shops, restaurants and gardens at street level.</p>
+  </div>
+
+  <div class="panel" id="finder" data-ch="4">
+    <h2 data-t="fTitle">Choose your home.</h2>
+    <p class="sub" data-t="fSub">Four home types, from studios to three bedrooms.</p>
+    <div class="tabs" id="tabs"></div>
+    <div class="facts">
+      <div><b id="fTotal">83.7</b><span data-t="fTotalL">Total area, m²</span></div>
+      <div><b id="fApt">64.7</b><span data-t="fAptL">Apartment, m²</span></div>
+      <div><b id="fBal">19</b><span data-t="fBalL">Balcony, m²</span></div>
+    </div>
+    <div class="plan" id="plan" role="button" tabindex="0"><img id="planImg" src="media/plan-1br.png" alt=""><small data-t="enlarge">Tap to enlarge</small></div>
+    <p class="note" id="fNote"></p>
+    <div class="floorpick">
+      <div class="tabs" id="towerTabs"></div>
+      <div class="row"><div class="n"><span id="pickN">18</span><small id="pickOf">of 31</small></div><span class="note" data-t="premium">Higher floors are priced at a premium.</span></div>
+      <input type="range" id="pickRange" min="5" max="31" value="18" aria-label="Floor">
+    </div>
+    <a class="btn solid" href="#contact"><span data-t="price">Ask for today's price</span> <span class="arr">→</span></a>
+  </div>
+
+  <div class="copy" data-ch="5">
+    <p class="eyebrow" data-t="h5eyebrow">06 · Step inside</p>
+    <h2 data-t="h5">Through the window.</h2>
+    <p class="lede" data-t="h5p">Keep scrolling to fly into a lit home on the 18th floor.</p>
+  </div>
+
+  <div id="inside">
+    <p class="eyebrow" data-t="inEyebrow">Filmed in the show apartments</p>
+    <h2 data-t="inTitle">Walk the real thing.</h2>
+    <p data-t="inP">These are the finished show apartments in Tatu City, filmed room by room. Four interior finishing styles are available.</p>
+    <div class="tours">
+      <button class="tour" data-video="media/apt-B1.mp4"><img src="media/apt-B1.jpg" alt=""><div><span><h3 data-t="t1">One-bedroom apartment</h3><span data-t="t1s">84 m² in total · 19 m² balcony</span></span><i>▶</i></div></button>
+      <button class="tour" data-video="media/apt-B2.mp4"><img src="media/apt-B2.jpg" alt=""><div><span><h3 data-t="t2">Two-bedroom apartment</h3><span data-t="t2s">127 m² in total · 22 m² balcony</span></span><i>▶</i></div></button>
+    </div>
+  </div>
+
+  <div class="panel" id="where" data-ch="6">
+    <h2 data-t="wTitle">On Nairobi's doorstep.</h2>
+    <p class="sub" data-t="wSub">Reached by Thika Road, the Eastern and Northern Bypasses and Kamiti Road.</p>
+    <ul class="places" id="places"></ul>
+    <p class="note" data-t="wNote">Within Tatu City: international schools, the Tatu Wildlife Sanctuary, offices, shops and restaurants.</p>
+  </div>
+
+  <div id="rail"></div>
+</div>
+
+<main id="film">
+  <section class="ch" style="--h:150"></section>
+  <section class="ch" style="--h:190"></section>
+  <section class="ch" style="--h:260"></section>
+  <section class="ch" style="--h:220"></section>
+  <section class="ch" style="--h:320"></section>
+  <section class="ch" style="--h:340"></section>
+  <section class="ch" style="--h:300"></section>
+</main>
+
+<div class="after">
+  <section id="design">
+    <div class="pin">
+      <video id="turn" src="media/turntable.mp4" muted playsinline preload="auto"></video>
+      <div class="txt">
+        <p class="eyebrow" data-t="dEyebrow">The architecture</p>
+        <h2 data-t="dTitle">Two towers, <em>every side.</em></h2>
+        <p class="lede" data-t="dP">Scroll to turn the model. This is the architect's own render of Jabali Towers.</p>
+      </div>
+      <div class="bar"><i id="turnBar"></i></div>
+    </div>
+  </section>
+
+  <section class="pad paper" id="amenities">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow" data-t="aEyebrow">Lifestyle and amenities</p>
+        <h2 data-t="aTitle">Live, work and unwind <em>without leaving home.</em></h2>
+        <p class="lede" data-t="aP">Every amenity is reserved for residents and their guests.</p>
+      </div>
+      <div class="amen">
+        <figure class="wide"><img src="media/r-pool.jpg" alt="" loading="lazy"><figcaption data-t="a1">Infinity pool and sun deck</figcaption></figure>
+        <figure><img src="media/r-gym.jpg" alt="" loading="lazy"><figcaption data-t="a2">Fully equipped gym</figcaption></figure>
+        <figure><img src="media/r-cowork.jpg" alt="" loading="lazy"><figcaption data-t="a3">Business lounge and co-working</figcaption></figure>
+        <figure><img src="media/r-lobby.jpg" alt="" loading="lazy"><figcaption data-t="a4">Lobby and concierge</figcaption></figure>
+        <figure><img src="media/r-street.jpg" alt="" loading="lazy"><figcaption data-t="a5">Shops and restaurants below</figcaption></figure>
+      </div>
+      <ul class="list" id="amenList"></ul>
+      <div class="nums">
+        <div><b>35</b><span data-t="n1">retail shops and restaurants</span></div>
+        <div><b>3,000 m²</b><span data-t="n2">of office space</span></div>
+        <div><b>4★</b><span data-t="n3">hotel in the same development</span></div>
+        <div><b>466</b><span data-t="n4">parking bays for residents and guests</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pad" id="tatu">
+    <video src="media/coffee.mp4" muted loop playsinline preload="none" data-auto></video>
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow" data-t="cEyebrow">Tatu City</p>
+        <h2 data-t="cTitle">A new city, grown on <em>coffee land.</em></h2>
+        <p class="lede" data-t="cP">Tatu City is a 5,000-acre city and Kenya's first operational Special Economic Zone: homes, schools, offices and nature in one place, with coffee estates still growing around it.</p>
+      </div>
+      <div class="nums">
+        <div><b>5,000</b><span data-t="c1">acres, master-planned</span></div>
+        <div><b>110+</b><span data-t="c2">businesses based here</span></div>
+        <div><b>6,000</b><span data-t="c3">students in school every day</span></div>
+        <div><b>160</b><span data-t="c4">acre wildlife sanctuary</span></div>
+        <div><b>95%</b><span data-t="c5">renewable energy</span></div>
+      </div>
+      <p class="fine" data-t="cFine">Footage: coffee fields at Tatu City, filmed by our team.</p>
+    </div>
+  </section>
+
+  <section class="pad paper" id="progress">
+    <div class="wrap split">
+      <div>
+        <video src="media/site-today.mp4" poster="media/site-today.jpg" muted loop playsinline preload="none" data-auto></video>
+        <span class="tag" data-t="pTag">Real drone footage of the Jabali Towers site.</span>
+      </div>
+      <div class="head" style="margin:0">
+        <p class="eyebrow" data-t="pEyebrow">On site today</p>
+        <h2 data-t="pTitle">The plot is real. <em>So is the progress.</em></h2>
+        <p class="lede" data-t="pP">This is the actual site in Tatu Central, with piling under way. Mabani is the main contractor.</p>
+        <div><span data-t="pDateL">Estimated completion</span><div class="date" data-t="pDate">December 2028</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pad dark" id="invest">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow" data-t="iEyebrow">Ownership</p>
+        <h2 data-t="iTitle">Yours to own, <em>from anywhere.</em></h2>
+        <p class="lede" data-t="iP">Buyers from around the world can own a home at Jabali Towers in their own name.</p>
+      </div>
+      <div class="cards">
+        <div class="card"><small data-t="i1s">Title</small><h3 data-t="i1">99-year leasehold</h3><p data-t="i1p">Foreigners can own property in Kenya under leasehold tenure of up to 99 years, with no local shareholder.</p></div>
+        <div class="card"><small data-t="i2s">Paperwork</small><h3 data-t="i2">A passport and a KRA PIN</h3><p data-t="i2p">The Kenya Revenue Authority PIN certificate is obtained for you within three days.</p></div>
+        <div class="card"><small data-t="i3s">After handover</small><h3 data-t="i3">Managed for you</h3><p data-t="i3p">Rental and maintenance management: marketing, tenant screening, rent collection and repairs.</p></div>
+        <div class="card"><small data-t="i4s">Developer's projection</small><h3 data-t="i4">5–15% rental return</h3><p data-t="i4p">Expected rental return, with 15–25% projected annual price appreciation, from the Jabali Towers investor presentation.</p></div>
+      </div>
+      <p class="fine" data-t="iFine">Projections are not guarantees. Property values and rental income can fall as well as rise, and buying property abroad carries currency, legal and market risks. Take independent advice before you buy.</p>
+    </div>
+  </section>
+
+  <section class="pad paper" id="team">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow" data-t="tEyebrow">Who is behind it</p>
+        <h2 data-t="tTitle">Built by people who <em>build cities.</em></h2>
+      </div>
+      <div class="cards five">
+        <div class="card"><small data-t="r1s">Developer</small><h3>Rendeavour</h3><p data-t="r1p">Africa's new city builder, and the owner and developer of Tatu City.</p></div>
+        <div class="card"><small data-t="r2s">Design</small><h3>Spectrum</h3><p data-t="r2p">Architecture, interior design and master planning.</p></div>
+        <div class="card"><small data-t="r3s">Main contractor</small><h3>Mabani</h3><p data-t="r3p">Design-build contractor, from engineering to construction and fit-out.</p></div>
+        <div class="card"><small data-t="r4s">Export and logistics</small><h3>GLEX</h3><p data-t="r4p">Saudi export platform supplying construction materials to the project.</p></div>
+        <div class="card"><small data-t="r5s">Investment partner</small><h3>Swan Properties</h3><p data-t="r5p">Part of Mabani Aljazeera Group, which has taken an equity stake in Jabali Towers.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pad" id="contact">
+    <div class="wrap">
+      <div class="head">
+        <p class="eyebrow" data-t="kEyebrow">Talk to us</p>
+        <h2 data-t="kTitle">Find the floor that is <em>yours.</em></h2>
+        <p class="lede" data-t="kP">Swan Properties will walk you through availability, prices and payment plans.</p>
+      </div>
+      <a class="phone" href="tel:+966920031827">+966 9200 31827</a>
+      <div class="cta" style="justify-content:center;margin-top:26px">
+        <a class="btn solid" href="https://www.swanproperties.sa/en" target="_blank" rel="noopener">swanproperties.sa <span class="arr">→</span></a>
+        <a class="btn ghost" href="https://www.instagram.com/swanpropertiess" target="_blank" rel="noopener">Instagram @swanpropertiess</a>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <span data-t="foot1">Renders are artist's impressions. Areas shown are for the plan types pictured.</span>
+  <span><button id="toggle3d">Show the 3D model</button> · © Jabali Towers</span>
+</footer>
+
+<div class="modal" id="player"><button class="x" aria-label="Close">✕</button><video controls playsinline></video></div>
+<div class="modal" id="planView"><button class="x" aria-label="Close">✕</button><img alt=""></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
