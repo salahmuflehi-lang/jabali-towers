@@ -167,6 +167,7 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   $$("[data-t]").forEach((el) => (el.innerHTML = t(el.dataset.t)));
+  $("#floorOf").textContent = `${t("of")} 31`;
   $("#lang").textContent = t("langBtn");
   $("#amenList").innerHTML = t("amen").map((a) => `<li>${a}</li>`).join("");
   $("#places").innerHTML = PLACES.map((p) => `<li><div>${t(p.id)}<span>${t(p.id + "S")}</span></div><b>${p.min} ${t("min")}</b></li>`).join("");
@@ -235,7 +236,7 @@ addEventListener("resize", () => { measure(); scene?.resize(); photo.resize(); s
 const els = {
   copies: $$("#stage [data-ch]").map((el) => ({ el, ch: +el.dataset.ch })),
   inside: $("#inside"), flash: $("#flash"), floor: $("#floor"), floorN: $("#floorN"), floorOf: $("#floorOf"),
-  cutHint: $("#cutHint"), rail: $("#rail"), top: $("#top"), turn: $("#turn"), design: $("#design"), turnBar: $("#turnBar"),
+  cutHint: $("#cutHint"), cutKey: $("#cutKey"), rail: $("#rail"), top: $("#top"), turn: $("#turn"), design: $("#design"), turnBar: $("#turnBar"),
 };
 const lab = {};
 
@@ -287,12 +288,15 @@ function frame(now) {
   const cutOn = isPhoto && sect && inFilm ? Math.max(Math.min(seg(u, 2.0, 2.1), 1 - seg(u, 2.9, 3.0)), u > 4 && u < 5 ? shift : 0) : 0;
   sect?.set({
     vis: cutOn, struct, dir, mx,
+    // the model itself fades faster than the dark backdrop, so it never ghosts over the photograph
+    model: u > 4 && u < 5 ? shift : Math.min(seg(u, 2.04, 2.1), 1 - seg(u, 2.86, 2.94)),
     pick: u > 4 && u < 5 ? { tower, floor, type: HOMES[home].id } : null,
     shift: narrow ? 0 : (0.08 + shift * 0.11) * dir,              // keeps the model clear of the words beside it
     lift: narrow ? 0.07 + shift * 0.13 : 0,
   });
   els.cutHint.style.opacity = cutOn > 0.7 && !(narrow && shift > 0.05) ? 1 : 0;
-  els.cutHint.style.left = narrow ? "" : 50 + (8 + shift * 11) * dir + "%";   // sits above the model, clear of the panel
+  els.cutHint.style.left = els.cutKey.style.left = narrow ? "" : 50 + (8 + shift * 11) * dir + "%";   // sits above the model, clear of the panel
+  els.cutKey.style.opacity = els.cutHint.style.opacity;
   if (view && inFilm) {
     if (isPhoto) {
       photo.set({ u, cam: uCam, mx, my, dir, shift, struct, pick: sect ? null : pick, sect: !!sect, blue: seg(u, 1.05, 1.85), dusk: seg(u, 3.05, 3.72), arcs: seg(u, 6.3, 6.58) });
@@ -322,6 +326,7 @@ function frame(now) {
 
   // turntable: scrub the architect's 360 render
   const r = els.design.getBoundingClientRect();
+  if (!els.turn.getAttribute("src") && r.top < vh * 3) { els.turn.src = els.turn.dataset.src; els.turn.preload = "auto"; els.turn.load(); }   // fetched only when the visitor gets near it
   if (r.top < vh && r.bottom > 0 && els.turn.duration) {
     const p = clamp(-r.top / (r.height - vh));
     const want = p * (els.turn.duration - 0.05);

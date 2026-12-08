@@ -52,6 +52,11 @@ html[dir=rtl] .btn:hover .arr{transform:scaleX(-1) translateX(4px)}
 body.cutting #film{cursor:grab;touch-action:pan-y pinch-zoom}
 #cutHint{position:absolute;left:50%;top:96px;transform:translateX(-50%);white-space:nowrap;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:rgba(246,239,230,.72);border:1px solid rgba(233,178,122,.4);border-radius:999px;padding:7px 16px;background:rgba(20,11,8,.45);opacity:0;transition:opacity .4s}
 html[lang=ar] #cutHint{letter-spacing:0;font-size:13px}
+/* colour key for the home types in the section model */
+#cutKey{position:absolute;left:50%;top:138px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font-size:12px;color:rgba(246,239,230,.82);white-space:nowrap;opacity:0;transition:opacity .4s}
+#cutKey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+#cutKey b{font-weight:400}
+@media(max-width:819px){#cutKey{left:var(--pad);right:auto;transform:none;justify-content:flex-start;max-width:60%;top:158px;font-size:11px;gap:4px 12px}html[dir=rtl] #cutKey{left:auto;right:var(--pad)}}
 @media(max-width:819px){#cutHint{left:var(--pad);right:auto;transform:none;white-space:normal;max-width:56%;font-size:10px;letter-spacing:.14em;line-height:1.5;border-radius:14px;padding:6px 12px}html[dir=rtl] #cutHint{left:auto;right:var(--pad)}}
 body.photo #gl{display:none} body.photo #photo{display:block}
 /* photoreal film: three shots, each a 16:9 picture that covers the screen and is moved by photo.js */
@@ -112,6 +117,7 @@ html[lang=ar] .hint{letter-spacing:0;font-size:14px}
 #floor{position:absolute;inset-inline-end:var(--pad);top:96px;text-align:end;opacity:0;transition:opacity .4s;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:rgba(246,239,230,.7)}
 #floor b{display:block;font-family:"Marcellus",serif;font-weight:400;font-size:clamp(52px,7vw,96px);letter-spacing:0;line-height:1;color:var(--paper);font-variant-numeric:tabular-nums}
 html[lang=ar] #floor{letter-spacing:0;font-size:14px}
+@media(min-width:761px) and (max-height:720px){#floor{inset-inline-end:calc(var(--pad) + 130px)}}
 
 /* glass panels: home finder and location */
 .panel{position:absolute;inset-inline-start:var(--pad);top:50%;transform:translateY(-46%);width:min(470px,calc(100vw - 2*var(--pad)));max-height:calc(100svh - 120px);overflow:auto;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:22px;padding:28px;opacity:0;visibility:hidden;display:grid;gap:18px;scrollbar-width:thin}
@@ -270,6 +276,7 @@ footer button{text-decoration:underline;text-underline-offset:3px}
   <div id="flash"></div>
   <div id="labels"></div>
   <div id="cutHint" data-t="cutHint">Drag to rotate · indicative floor layout</div>
+  <div id="cutKey" aria-hidden="true"><span><i style="background:#cfe2dc"></i><b data-t="studio">Studio</b></span><span><i style="background:#f6dfc2"></i><b data-t="1br">One bedroom</b></span><span><i style="background:#ebe0a9"></i><b data-t="2br">Two bedrooms</b></span><span><i style="background:#eec6b1"></i><b data-t="3br">Three bedrooms</b></span></div>
   <div id="floor"><span data-t="floorLbl">Floor</span><b id="floorN">00</b><span id="floorOf">of 31</span></div>
 
   <div class="copy" data-ch="0">
@@ -359,7 +366,7 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 <div class="after">
   <section id="design">
     <div class="pin">
-      <video id="turn" src="media/turntable.mp4" muted playsinline preload="auto"></video>
+      <video id="turn" data-src="media/turntable.mp4" muted playsinline preload="none"></video>
       <div class="txt">
         <p class="eyebrow" data-t="dEyebrow">The architecture</p>
         <h2 data-t="dTitle">Two towers, <em>every side.</em></h2>
