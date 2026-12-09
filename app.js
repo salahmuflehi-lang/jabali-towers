@@ -41,7 +41,7 @@ const T = {
     h2p: "Work is under way on site in Tatu Central. Estimated completion: December 2028.",
     h3eyebrow: "04 · Facade", h3: "Warm terracotta, lit at dusk.",
     h3p: "A lattice crown marks both towers on the Tatu City skyline, above shops, restaurants and gardens at street level.",
-    fTitle: "Choose your home.", fSub: "Four home types, from studios to three bedrooms.",
+    fTitle: "Choose your home", fHow: "Scroll to move up and down the tower", fOpen: "Open a home on floor {n}:", fLook: "Look out from here", fLookBack: "Back to the plan", fBack: "Back to the tower", hintTower: "Drag to rotate · towers placed on a real drone photo of the site", hintView: "Drag to look around · real 360° drone photo from the plot at 81 m, adjusted to this floor", fSub: "Four home types, from studios to three bedrooms.",
     fTotalL: "Total area, m²", fAptL: "Apartment, m²", fBalL: "Balcony, m²", enlarge: "Tap to enlarge",
     premium: "Higher floors are priced at a premium.", price: "Ask for today's price",
     studio: "Studio", "1br": "One bedroom", "2br": "Two bedrooms", "3br": "Three bedrooms",
@@ -80,7 +80,7 @@ const T = {
     r4s: "Export and logistics", r4p: "Saudi export platform supplying construction materials to the project.",
     r5s: "Investment partner", r5p: "Part of Mabani Aljazeera Group, which has taken an equity stake in Jabali Towers.",
     kEyebrow: "Talk to us", kTitle: "Find the floor that is <em>yours.</em>", kP: "Swan Properties will walk you through availability, prices and payment plans.",
-    foot1: "Pictures of the finished towers are artist's impressions placed on real drone photographs of the site. Areas shown are for the plan types pictured. The floor layout in the section model is indicative.", cutHint: "Drag to rotate · indicative floor layout", to3d: "Show the 3D model", toPhoto: "Show the photoreal film", langBtn: "العربية",
+    foot1: "Pictures of the finished towers are artist's impressions placed on real drone photographs of the site. Areas shown are for the plan types pictured. The floor layout in the section model is indicative. The view from each floor is built from a real 360° drone photograph taken at the plot, 81 m above the ground, and is indicative.", cutHint: "Drag to rotate · indicative floor layout", to3d: "Show the 3D model", toPhoto: "Show the photoreal film", langBtn: "العربية",
   },
   ar: {
     loading: "نرفع الطابق", navHomes: "الوحدات", navInside: "من الداخل", navAmen: "المرافق", navTatu: "تاتو سيتي", navInvest: "التملّك",
@@ -93,7 +93,7 @@ const T = {
     h2p: "العمل جارٍ في الموقع في تاتو سنترال. الإنجاز المتوقع: ديسمبر 2028.",
     h3eyebrow: "04 · الواجهة", h3: "دفء التيراكوتا في ضوء الغروب.",
     h3p: "تاجٌ معدني مشبّك يميّز البرجين في أفق تاتو سيتي، وتحتهما متاجر ومطاعم وحدائق على مستوى الشارع.",
-    fTitle: "اختر وحدتك.", fSub: "أربعة أنواع من الوحدات، من الاستوديو إلى ثلاث غرف نوم.",
+    fTitle: "اختر وحدتك", fHow: "مرّر للصعود والنزول بين الطوابق", fOpen: "افتح وحدة في الطابق {n}:", fLook: "شاهد الإطلالة من هنا", fLookBack: "العودة إلى المخطط", fBack: "العودة إلى البرج", hintTower: "اسحب للتدوير · الأبراج موضوعة على صورة جوية حقيقية للموقع", hintView: "اسحب لتنظر حولك · صورة جوية حقيقية 360° من الموقع على ارتفاع 81 م، معدّلة لهذا الطابق", fSub: "أربعة أنواع من الوحدات، من الاستوديو إلى ثلاث غرف نوم.",
     fTotalL: "المساحة الإجمالية م²", fAptL: "مساحة الشقة م²", fBalL: "مساحة البلكونة م²", enlarge: "اضغط للتكبير",
     premium: "الطوابق العليا أعلى سعرًا.", price: "اسأل عن السعر اليوم",
     studio: "استوديو", "1br": "غرفة نوم واحدة", "2br": "غرفتا نوم", "3br": "ثلاث غرف نوم",
@@ -132,7 +132,7 @@ const T = {
     r4s: "التصدير والخدمات اللوجستية", r4p: "منصة تصدير سعودية تورّد مواد البناء للمشروع.",
     r5s: "الشريك المستثمر", r5p: "إحدى شركات مجموعة مباني الجزيرة التي استثمرت في أبراج جبالي.",
     kEyebrow: "تواصل معنا", kTitle: "اختر الطابق الذي <em>يناسبك.</em>", kP: "فريق «سوان العقارية» يشرح لك المتاح والأسعار وخطط الدفع.",
-    foot1: "صور الأبراج المكتملة تصوّرات فنية مركّبة على صور جوية حقيقية للموقع. المساحات المذكورة تخص نماذج المخططات المعروضة. مخطط الطابق في المجسّم المقطعي استرشادي.", cutHint: "اسحب للتدوير · مخطط الطابق استرشادي", to3d: "عرض المجسّم الثلاثي الأبعاد", toPhoto: "عرض الفيلم الواقعي", langBtn: "English",
+    foot1: "صور الأبراج المكتملة تصوّرات فنية مركّبة على صور جوية حقيقية للموقع. المساحات المذكورة تخص نماذج المخططات المعروضة. مخطط الطابق في المجسّم المقطعي استرشادي. الإطلالة من كل طابق مبنية على صورة جوية حقيقية 360° التُقطت من الموقع على ارتفاع 81 م فوق الأرض، وهي استرشادية.", cutHint: "اسحب للتدوير · مخطط الطابق استرشادي", to3d: "عرض المجسّم الثلاثي الأبعاد", toPhoto: "عرض الفيلم الواقعي", langBtn: "English",
   },
 };
 
@@ -143,22 +143,27 @@ const pad2 = (n) => String(n).padStart(2, "0");
 // ---------------------------------------------------------------------------
 // Home finder
 // ---------------------------------------------------------------------------
+const FLOOR_MIN = 6;   // the first floor of homes above the podium garden
 let home = 1, tower = 0, floor = 18;
+let opened = false, viewing = false;   // a home has been chosen: its floor and plan are open; and the visitor is looking out from its balcony
+let shownFloor = -1, shownHint = "";
 function drawFinder() {
-  $("#tabs").innerHTML = HOMES.map((h, i) => `<button class="${i === home ? "on" : ""}" data-i="${i}">${t(h.id)}</button>`).join("");
+  $("#tabs").innerHTML = HOMES.map((h, i) => `<button class="${opened && i === home ? "on" : ""}" data-i="${i}">${t(h.id)}</button>`).join("");
   $("#towerTabs").innerHTML = ["tower31", "tower20"].map((k, i) => `<button class="${i === tower ? "on" : ""}" data-i="${i}">${t(k)}</button>`).join("");
   const h = HOMES[home];
   $("#fTotal").textContent = h.total; $("#fApt").textContent = h.apt; $("#fBal").textContent = h.bal;
-  $("#planImg").src = h.plan;
-  $("#fNote").textContent = t("noteRange").replace("{r}", lang === "ar" ? h.range.replace(" to ", " و") : h.range) + t(h.parking ? "notePark" : "notePark0");
-  const max = TOWERS[tower].floors;
-  floor = Math.min(floor, max);
-  const rg = $("#pickRange"); rg.max = max; rg.value = floor;
-  $("#pickN").textContent = floor; $("#pickOf").textContent = `${t("of")} ${max}`;
+  $("#planImg").src = h.plan; $("#planImg").alt = t(h.id);
+  $("#pcType").textContent = t(h.id);
+  $("#fNote").textContent = t("noteRange").replace("{r}", lang === "ar" ? h.range.replace(" to ", " و") : h.range) + t(h.parking ? "notePark" : "notePark0") + " " + t("premium");
+  $("#look").textContent = t(viewing ? "fLookBack" : "fLook");
+  $("#finder").classList.toggle("opened", opened);
+  $("#finder").classList.toggle("viewing", viewing);
+  shownFloor = -1; shownHint = "";
 }
-$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { home = +b.dataset.i; drawFinder(); } });
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { home = +b.dataset.i; opened = true; drawFinder(); } });   // choosing a home opens its floor and its plan
 $("#towerTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { tower = +b.dataset.i; drawFinder(); } });
-$("#pickRange").addEventListener("input", (e) => { floor = +e.target.value; $("#pickN").textContent = floor; });
+$("#look").addEventListener("click", () => { viewing = !viewing; drawFinder(); });
+$("#closeHome").addEventListener("click", () => { opened = viewing = false; drawFinder(); });
 
 // ---------------------------------------------------------------------------
 // Language
@@ -167,7 +172,6 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   $$("[data-t]").forEach((el) => (el.innerHTML = t(el.dataset.t)));
-  $("#floorOf").textContent = `${t("of")} 31`;
   $("#lang").textContent = t("langBtn");
   $("#amenList").innerHTML = t("amen").map((a) => `<li>${a}</li>`).join("");
   $("#places").innerHTML = PLACES.map((p) => `<li><div>${t(p.id)}<span>${t(p.id + "S")}</span></div><b>${p.min} ${t("min")}</b></li>`).join("");
@@ -229,13 +233,13 @@ function setView(v) {
 }
 $("#toggle3d").addEventListener("click", () => setView(document.body.classList.contains("photo") ? "3d" : "photo"));
 
-let sy = scrollY, mx = 0, my = 0, tmx = 0, tmy = 0;
+let sy = scrollY, mx = 0, my = 0, tmx = 0, tmy = 0, cardK = 0;
 addEventListener("pointermove", (e) => { tmx = e.clientX / innerWidth - 0.5; tmy = e.clientY / innerHeight - 0.5; });
 addEventListener("resize", () => { measure(); scene?.resize(); photo.resize(); sect?.resize(); });
 
 const els = {
   copies: $$("#stage [data-ch]").map((el) => ({ el, ch: +el.dataset.ch })),
-  inside: $("#inside"), flash: $("#flash"), floor: $("#floor"), floorN: $("#floorN"), floorOf: $("#floorOf"),
+  inside: $("#inside"), flash: $("#flash"), floor: $("#floor"), floorN: $("#floorN"), floorOf: $("#floorOf"), floorTicks: $("#floorTicks i"),
   cutHint: $("#cutHint"), cutKey: $("#cutKey"), rail: $("#rail"), top: $("#top"), turn: $("#turn"), design: $("#design"), turnBar: $("#turnBar"),
 };
 const lab = {};
@@ -256,50 +260,72 @@ function frame(now) {
   const inFilm = sy < filmEnd - 2;
 
   // text layers
-  let shift = 0;
+  const shift = 0;   // nothing stands beside the model any more, so the legacy 3D film stays centred
+  let finder = 0;    // how far the home finder is in
   for (const { el, ch } of els.copies) {
     const o = vis(u, SHOW[ch]);
     el.style.opacity = o;
     el.classList.toggle("on", o > 0.02);
-    if (el.classList.contains("panel")) shift = Math.max(shift, ease(o));
-    else el.style.transform = `translateY(${(1 - o) * 18}px)`;
+    el.style.transform = `translateY(${(1 - o) * 18}px)`;
+    if (el.id === "finder") finder = ease(o);
   }
+  // in the home finder, scrolling is the lift: down the page climbs the tower, up the page comes back down
+  const topFloor = TOWERS[tower].floors;
+  const choosing = u > 4 && u < 5;
+  if (choosing) floor = Math.round(FLOOR_MIN + (topFloor - FLOOR_MIN) * seg(u, 4.22, 4.8));
+  else if (opened || viewing) { opened = viewing = false; drawFinder(); }   // leaving the home finder closes the home
+  if (floor !== shownFloor) { shownFloor = floor; $("#fStep").textContent = t("fOpen").replace("{n}", floor); $("#pcFloor").textContent = `${t("floorLbl")} ${floor}`; }
+  cardK += ((opened && !viewing ? 1 : 0) - cardK) * 0.08;
+  if (u > 3.2) sect?.prepare();   // the photograph of the surroundings is fetched just before it is needed
   const flash = Math.min(seg(u, 5.6, 5.76), 1 - seg(u, 6.02, 6.14));
   els.flash.style.opacity = flash;
   const ins = Math.min(seg(u, 5.72, 5.82), 1 - seg(u, 5.99, 6.1));
   els.inside.style.opacity = ins; els.inside.classList.toggle("on", ins > 0.05);
 
   const struct = seg(u, 2.05, 2.9);
-  const showFloor = u > 2.03 && u < 2.98;
+  const narrow = innerWidth < 820, dir = lang === "ar" ? -1 : 1;
+  const rising = u > 2.03 && u < 2.98, showFloor = rising || (finder > 0.5 && (narrow || !opened || viewing));   // with a home open on a wide screen, its card carries the floor
   els.floor.style.opacity = showFloor ? 1 : 0;
+  els.floor.classList.toggle("pick", !rising && u > 3.5);
   const isPhoto = document.body.classList.contains("photo");
-  if (showFloor) els.floorN.textContent = pad2(isPhoto ? (sect || photo).floorAt(struct) : Math.min(31, Math.floor(struct * 31.6)));
+  if (showFloor) {
+    const of = rising ? 31 : topFloor;
+    const n = !rising ? floor : isPhoto ? (sect || photo).floorAt(struct) : Math.min(31, Math.floor(struct * 31.6));
+    const txt = pad2(n), ofTxt = `${t("of")} ${of}`;
+    if (els.floorN.textContent !== txt) els.floorN.textContent = txt;
+    if (els.floorOf.textContent !== ofTxt) els.floorOf.textContent = ofTxt;
+    els.floorTicks.parentNode.style.width = of * 5 + "px";
+    els.floorTicks.style.width = n * 5 + "px";
+  }
 
   const step = Math.min(6, Math.floor(u + 0.02));
   $$("button", els.rail).forEach((b, i) => b.classList.toggle("on", i === step));
-  els.rail.classList.toggle("off", !inFilm || flash > 0.4 || (innerWidth < 820 && shift > 0.05));
-  els.top.classList.toggle("solid", !inFilm ? onPaper() : flash > 0.6);
+  els.rail.classList.toggle("off", !inFilm || flash > 0.4 || (innerWidth < 820 && finder > 0.05));
+  const paper = !inFilm && onPaper();
+  els.top.classList.toggle("solid", inFilm ? flash > 0.6 : paper);
+  els.top.classList.toggle("dim", !inFilm && !paper);   // over the dark sections the bar gets a dark backing, so nothing shows through the menu
 
   // the film behind the text
-  const narrow = innerWidth < 820, dir = lang === "ar" ? -1 : 1;
   const pick = u > 4.12 && u < 4.9 ? { tower, floor, label: `${t("floorLbl")} ${floor}` } : null;
   const view = isPhoto ? photo : scene;
   // the section model takes over while the towers rise (chapter 3) and while a home is being chosen (chapter 5)
-  const cutOn = isPhoto && sect && inFilm ? Math.max(Math.min(seg(u, 2.0, 2.1), 1 - seg(u, 2.9, 3.0)), u > 4 && u < 5 ? shift : 0) : 0;
+  const cutOn = isPhoto && sect && inFilm ? Math.max(Math.min(seg(u, 2.0, 2.1), 1 - seg(u, 2.9, 3.0)), u > 4 && u < 5 ? finder : 0) : 0;
   sect?.set({
     vis: cutOn, struct, dir, mx,
     // the model itself fades faster than the dark backdrop, so it never ghosts over the photograph
-    model: u > 4 && u < 5 ? shift : Math.min(seg(u, 2.04, 2.1), 1 - seg(u, 2.86, 2.94)),
-    pick: u > 4 && u < 5 ? { tower, floor, type: HOMES[home].id } : null,
-    shift: narrow ? 0 : (0.08 + shift * 0.11) * dir,              // keeps the model clear of the words beside it
-    lift: narrow ? 0.07 + shift * 0.13 : 0,
+    model: u > 4 && u < 5 ? finder : Math.min(seg(u, 2.04, 2.1), 1 - seg(u, 2.86, 2.94)),
+    pick: choosing ? { tower, floor, type: HOMES[home].id, open: opened, view: viewing, label: `${t("floorLbl")} ${floor}` } : null,
+    shift: narrow ? 0 : (0.08 * (1 - finder) + 0.09 * cardK * finder) * dir,   // beside the words while the towers rise, centred in the home finder, clear of the plan once a home is open
+    lift: narrow ? 0.07 + finder * (0.07 + 0.08 * cardK) : finder * 0.07,      // raised clear of the bar along the bottom
   });
-  els.cutHint.style.opacity = cutOn > 0.7 && !(narrow && shift > 0.05) ? 1 : 0;
-  els.cutHint.style.left = els.cutKey.style.left = narrow ? "" : 50 + (8 + shift * 11) * dir + "%";   // sits above the model, clear of the panel
-  els.cutKey.style.opacity = els.cutHint.style.opacity;
+  const hintKey = !choosing || !sect?.city() ? "cutHint" : viewing ? "hintView" : opened ? "cutHint" : "hintTower";
+  if (hintKey !== shownHint) { shownHint = hintKey; els.cutHint.textContent = t(hintKey); }
+  els.cutHint.style.opacity = cutOn > 0.7 ? 1 : 0;
+  els.cutHint.style.left = els.cutKey.style.left = narrow ? "" : 50 + (8 * (1 - finder) + 9 * cardK * finder) * dir + "%";   // sits above the model
+  els.cutKey.style.opacity = cutOn > 0.7 && (!choosing || (opened && !viewing && !narrow)) ? 1 : 0;   // the colour key belongs to the plan
   if (view && inFilm) {
     if (isPhoto) {
-      photo.set({ u, cam: uCam, mx, my, dir, shift, struct, pick: sect ? null : pick, sect: !!sect, blue: seg(u, 1.05, 1.85), dusk: seg(u, 3.05, 3.72), arcs: seg(u, 6.3, 6.58) });
+      photo.set({ u, cam: uCam, mx, my, dir, shift, struct, pick: sect ? null : pick, sect: !!sect, blue: seg(u, 0.62, 1.85), dusk: seg(u, 3.05, 3.72), arcs: seg(u, 6.3, 6.58) });
     } else {
       scene.set({
         u: uCam, time: now / 1000, mx, my,
@@ -349,7 +375,6 @@ const player = $("#player"), pv = $("video", player), planView = $("#planView");
 $$(".tour").forEach((b) => b.addEventListener("click", () => { pv.src = b.dataset.video; player.classList.add("on"); pv.play().catch(() => {}); }));
 const openPlan = () => { $("img", planView).src = HOMES[home].plan.replace(".png", "-full.png"); planView.classList.add("on"); };
 $("#plan").addEventListener("click", openPlan);
-$("#plan").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPlan(); } });
 function closeModals() { player.classList.remove("on"); planView.classList.remove("on"); pv.pause(); pv.removeAttribute("src"); pv.load(); }
 $$(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m || e.target.closest(".x")) closeModals(); }));
 addEventListener("keydown", (e) => e.key === "Escape" && closeModals());
@@ -358,6 +383,15 @@ addEventListener("keydown", (e) => e.key === "Escape" && closeModals());
 // Start
 // ---------------------------------------------------------------------------
 applyLang();
+// Sections after the film rise into place the first time they are seen.
+if (!reduce && "IntersectionObserver" in window) {
+  const seen = new IntersectionObserver((list) => list.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); } }), { rootMargin: "0px 0px -6% 0px", threshold: 0.06 });
+  $$(".after .head, .amen figure, #amenList, .after .nums > div, .card, .credits li, .split > div:first-child, .phone, #contact .cta").forEach((el) => {
+    el.classList.add("rv");
+    el.style.transitionDelay = Math.min([...el.parentNode.children].indexOf(el), 5) * 70 + "ms";
+    seen.observe(el);
+  });
+}
 setView(localStorage.getItem("jabali-view") === "3d" && !reduce ? "3d" : "photo");
 measure();
 requestAnimationFrame(frame);

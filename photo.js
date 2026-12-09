@@ -61,15 +61,29 @@ export function createPhoto(root) {
 
   // blueprint: the plot and the outline of both towers, drawn over the real photograph
   const blue = el("g", { class: "blue" }, svgA);
+  // a wash over the photograph, like tracing paper, so the drawing reads clearly
+  const wash = el("rect", { x: 0, y: 0, width: 1600, height: 900, fill: "#140b08", opacity: 0 }, blue);
   const lines = [el("path", { d: `M${GEO.plot.map(P).join(" L")} Z`, pathLength: 1 }, blue)];
-  for (const t of GEO.towers) {
+  const floorLines = [], dims = [];
+  GEO.towers.forEach((t, i) => {
     lines.push(el("path", { d: `M${P([t.x0, t.base])} L${P([t.x0, t.crown[0]])} L${P([t.x1, t.crown[1]])} L${P([t.x1, t.base])}`, pathLength: 1 }, blue));
     lines.push(el("path", { d: `M${P([t.x0, t.top])} L${P([t.x1, t.top])}`, pathLength: 1, class: "thin" }, blue));
-  }
+    // every storey as a line on the elevation, every fifth one heavier
+    let d1 = "", d5 = "";
+    for (let f = 1; f < t.floors; f++) {
+      const y = lerp(t.base, t.top, f / t.floors), seg1 = `M${P([t.x0, y])} L${P([t.x1, y])} `;
+      if (f % 5 === 0) d5 += seg1; else d1 += seg1;
+    }
+    floorLines.push(el("path", { d: d1, class: "floors" }, blue), el("path", { d: d5, class: "floors5" }, blue));
+    // a dimension line beside each tower, from the ground to the top floor, with the storey count written along it
+    const side = i === 0 ? -1 : 1, x = (side < 0 ? t.x0 : t.x1) + side * 1.5, k = 0.55;
+    dims.push(el("path", { d: `M${P([x - k, t.base])} L${P([x + k, t.base])} M${P([x, t.base])} L${P([x, t.top])} M${P([x - k, t.top])} L${P([x + k, t.top])}`, pathLength: 1, class: "dim" }, blue));
+    tags[i].classList.add("dimTag");
+    tags[i].style.left = x + side * 1.15 + "%"; tags[i].style.top = (t.base + t.top) / 2 + "%";
+  });
   // the level the structure has reached, and the floor the visitor picked
   const level = el("path", { class: "level", d: "M0,0" }, svgA);
   const band = el("rect", { class: "band", rx: 3 }, svgA);
-  GEO.towers.forEach((t, i) => { tags[i].style.left = t.x1 + 1 + "%"; tags[i].style.top = t.top + 2 + "%"; });
 
   // travel-time lines over the wide picture
   let places = [], arcEls = {}, last = {};
@@ -137,7 +151,10 @@ export function createPhoto(root) {
 
     blue.style.opacity = Math.min(seg(s.blue, 0, 0.08), 1 - seg(s.struct, 0.72, 0.98));
     lines.forEach((l, n) => { l.style.strokeDasharray = 1; l.style.strokeDashoffset = 1 - ease(seg(s.blue, n === 0 ? 0 : 0.3 + n * 0.06, n === 0 ? 0.45 : 0.75 + n * 0.05)); });
-    const tagOn = Math.min(seg(s.blue, 0.8, 1), 1 - seg(s.struct, 0.02, 0.2));
+    wash.setAttribute("opacity", (0.5 * seg(s.blue, 0.22, 0.46)).toFixed(3));
+    floorLines.forEach((l, n) => (l.style.opacity = seg(s.blue, 0.66 + (n >> 1) * 0.08, 0.86 + (n >> 1) * 0.08) * (n % 2 ? 1 : 0.6)));
+    dims.forEach((l, n) => { l.style.strokeDasharray = 1; l.style.strokeDashoffset = 1 - ease(seg(s.blue, 0.72 + n * 0.06, 0.92 + n * 0.06)); });
+    const tagOn = Math.min(seg(s.blue, 0.9, 1), 1 - seg(s.struct, 0.02, 0.2));
     tags.forEach((t) => (t.style.opacity = tagOn));
 
     const rising = !s.sect && s.struct > 0.005 && s.struct < 0.995;
