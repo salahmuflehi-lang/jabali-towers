@@ -27,6 +27,14 @@ html{scroll-behavior:auto}
 body{background:var(--ink);color:var(--paper);font-family:var(--body);font-weight:300;font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 html[lang=ar] body{font-size:16.5px;line-height:1.8}
 html[lang=ar] h1,html[lang=ar] h2,html[lang=ar] h3{font-family:"IBM Plex Sans Arabic",sans-serif;font-weight:500;letter-spacing:0}
+/* other scripts: a display and a text face that carry them (fetched by app.js when the language is chosen), and room for their taller letters */
+html[lang=ru]{--display:"Forum","Marcellus",serif}
+html[lang=zh]{--display:"Marcellus","Noto Serif SC","Songti SC","SimSun",serif;--body:"Jost","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+html[lang=hi]{--display:"Marcellus","Tiro Devanagari Hindi","Noto Serif Devanagari","Nirmala UI",serif;--body:"Jost","Hind","Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif}
+html:is([lang=hi],[lang=zh]) body{line-height:1.75}
+html:is([lang=hi],[lang=zh]) :is(h1,h2,h3){letter-spacing:0;line-height:1.28}
+html[lang=zh] :is(h1,h2,h3){font-weight:500}
+html[lang=ru] :is(h1,h2,h3){letter-spacing:0;line-height:1.12}
 img,video{display:block;max-width:100%}
 a{color:inherit}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -37,7 +45,7 @@ h3{font-size:clamp(20px,2vw,26px)}
 em{font-style:normal;color:var(--brass)}
 .eyebrow{font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:var(--brass);font-weight:400;display:flex;align-items:center;gap:14px}
 .eyebrow::before{content:"";width:38px;height:1px;background:currentColor}
-html[lang=ar] .eyebrow{letter-spacing:0;font-size:14px}
+html:is([lang=ar],[lang=hi],[lang=zh]) .eyebrow{letter-spacing:0;font-size:14px}
 .lede{font-size:clamp(17px,1.5vw,21px);max-width:34em;color:rgba(246,239,230,.86)}
 .btn{display:inline-flex;align-items:center;gap:10px;padding:14px 26px;border-radius:999px;border:1px solid var(--line);text-decoration:none;font-weight:400;font-size:15px;transition:background .25s,color .25s,border-color .25s}
 .btn.solid{background:var(--brass);color:#2a160d;border-color:var(--brass)}
@@ -58,7 +66,7 @@ html[dir=rtl] .btn:hover .arr{transform:scaleX(-1) translateX(4px)}
 #cutShade{background:radial-gradient(ellipse at 55% 50%,rgba(52,31,22,.84),rgba(16,9,6,.95) 78%)}
 body.cutting #film{cursor:grab;touch-action:pan-y pinch-zoom}
 #cutHint{position:absolute;left:50%;top:96px;transform:translateX(-50%);white-space:nowrap;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:rgba(246,239,230,.72);border:1px solid rgba(233,178,122,.4);border-radius:999px;padding:7px 16px;background:rgba(20,11,8,.45);opacity:0;transition:opacity .4s}
-html[lang=ar] #cutHint{letter-spacing:0;font-size:13px}
+html:is([lang=ar],[lang=hi],[lang=zh]) #cutHint{letter-spacing:0;font-size:13px}
 /* colour key for the home types in the section model */
 #cutKey{position:absolute;left:50%;top:138px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font-size:12px;color:rgba(246,239,230,.82);white-space:nowrap;opacity:0;transition:opacity .4s}
 #cutKey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
@@ -80,14 +88,14 @@ body.photo #gl{display:none} body.photo #photo{display:block}
 /* the storey counts are written along their dimension lines, as on an elevation drawing */
 #photo .dimTag{transform:translate(-50%,-50%) rotate(-90deg);padding:0;letter-spacing:.24em;font-size:12px;color:#f3c795}
 #photo .dimTag::before{display:none}
-html[lang=ar] #photo .dimTag{letter-spacing:0;font-size:13px}
+html:is([lang=ar],[lang=hi],[lang=zh]) #photo .dimTag{letter-spacing:0;font-size:13px}
 #photo .blue path.floors{stroke-width:.7;opacity:.42;filter:none}
 #photo .blue path.floors5{stroke-width:1.1;opacity:.85;filter:none}
 #photo .blue path.dim{stroke-width:1.1}
 #photo .pickTag{color:#2a160d;background:var(--brass);border-radius:999px;padding:5px 12px;letter-spacing:.06em;text-shadow:none;transition:opacity .35s,top .25s,left .25s}
 #photo .pickTag::before{display:none}
 #photo .pickTag.mid{transform:translate(-50%,-175%)}
-html[lang=ar] #photo .tag{letter-spacing:0;font-size:13.5px}
+html:is([lang=ar],[lang=hi],[lang=zh]) #photo .tag{letter-spacing:0;font-size:13.5px}
 #photo .arc{stroke-width:1.6;filter:drop-shadow(0 0 5px rgba(233,178,122,.8))}
 #photo .dot{fill:var(--brass);opacity:0;transition:opacity .3s;filter:drop-shadow(0 0 6px rgba(233,178,122,.9))}
 #stage{position:fixed;inset:0;z-index:2;pointer-events:none}
@@ -104,7 +112,7 @@ body.photo .copy::before{content:"";position:absolute;inset:-70px -130px -80px -
 .hint{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(246,239,230,.6);margin-top:18px;display:flex;align-items:center;gap:12px}
 .hint i{width:1px;height:34px;background:linear-gradient(var(--brass),transparent);animation:drop 2s infinite}
 @keyframes drop{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
-html[lang=ar] .hint{letter-spacing:0;font-size:14px}
+html:is([lang=ar],[lang=hi],[lang=zh]) .hint{letter-spacing:0;font-size:14px}
 
 #top{position:fixed;inset:0 0 auto 0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px var(--pad);transition:background .3s,color .3s}
 #top.solid{background:rgba(246,239,230,.94);color:var(--brown);backdrop-filter:blur(10px)}
@@ -117,6 +125,17 @@ html[lang=ar] .hint{letter-spacing:0;font-size:14px}
 #top nav a:hover{opacity:1;color:var(--copper)}
 .tools{display:flex;align-items:center;gap:10px}
 .chip{padding:9px 16px;border-radius:999px;border:1px solid currentColor;font-size:13.5px;font-weight:400;opacity:.9}
+/* language menu */
+.langbox{position:relative}
+#lang{display:flex;align-items:center;gap:7px}
+#lang i{font-style:normal;font-size:9px;opacity:.7;transition:transform .2s}
+#lang[aria-expanded=true] i{transform:rotate(180deg)}
+#langMenu{position:absolute;top:calc(100% + 10px);inset-inline-end:0;min-width:172px;margin:0;padding:6px;list-style:none;background:rgba(28,16,11,.96);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.45);color:var(--paper)}
+#langMenu[hidden]{display:none}
+#langMenu button{display:block;width:100%;text-align:start;padding:9px 14px;border-radius:10px;font-size:15px;font-weight:400;line-height:1.35;font-family:"Jost","IBM Plex Sans Arabic","Noto Sans SC","Hind","Nirmala UI","Microsoft YaHei",system-ui,sans-serif}
+#langMenu button:hover{background:rgba(246,239,230,.08)}
+#langMenu button.on{color:var(--brass)}
+#langMenu button.on::after{content:"✓";float:inline-end;font-size:12px}
 #top .btn{padding:10px 20px;font-size:14px}
 #top.solid .chip{border-color:rgba(75,42,28,.4)}
 @media(max-width:900px){#top nav{display:none}}
@@ -136,8 +155,8 @@ html[lang=ar] .hint{letter-spacing:0;font-size:14px}
 @media(max-width:760px){#rail{display:none}}
 
 #floor{position:absolute;inset-inline-end:var(--pad);top:96px;text-align:end;opacity:0;transition:opacity .4s;font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:rgba(246,239,230,.7)}
-#floor b{display:block;font-family:"Marcellus",serif;font-weight:400;font-size:clamp(52px,7vw,96px);letter-spacing:0;line-height:1;color:var(--paper);font-variant-numeric:tabular-nums}
-html[lang=ar] #floor{letter-spacing:0;font-size:14px}
+#floor b{display:block;font-family:var(--display);font-weight:400;font-size:clamp(52px,7vw,96px);letter-spacing:0;line-height:1;color:var(--paper);font-variant-numeric:tabular-nums}
+html:is([lang=ar],[lang=hi],[lang=zh]) #floor{letter-spacing:0;font-size:14px}
 /* one tick per storey, filled up to the level the cut has reached */
 #floorTicks{display:block;position:relative;width:155px;height:9px;margin-top:12px;margin-inline-start:auto;background:repeating-linear-gradient(90deg,rgba(246,239,230,.32) 0 1px,transparent 1px 5px)}
 #floorTicks i{position:absolute;inset-block:0;inset-inline-start:0;width:0;background:repeating-linear-gradient(90deg,var(--brass) 0 1px,transparent 1px 5px)}
@@ -163,7 +182,7 @@ html[lang=ar] #floor{letter-spacing:0;font-size:14px}
    floor to floor; choosing a home opens that floor, its plan, and the view from its balcony */
 #finder{position:absolute;inset-inline:var(--pad);bottom:20px;margin-inline:auto;max-width:1180px;opacity:0;visibility:hidden}
 #finder.on{visibility:visible}
-#finder.on .dock,#finder.on.opened:not(.viewing) #planCard{pointer-events:auto}
+#finder.on .dock,#finder.on.opened:not(.viewing):not(.walking) #planCard,#finder.on.opened #modes,#finder.on.viewing #sides,#finder.on.walking #pad{pointer-events:auto}
 .dock{background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:22px;padding:14px 20px 16px;display:grid;gap:12px}
 .dock{grid-template-columns:minmax(0,1fr)}
 .dock .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;min-width:0}
@@ -175,22 +194,39 @@ html[lang=ar] #floor{letter-spacing:0;font-size:14px}
 .dock .tabs button{padding:7px 13px;font-size:13.5px;white-space:nowrap;flex:none}
 .dock .acts{display:flex;gap:10px;margin-inline-start:auto}
 .dock .btn{padding:11px 20px;font-size:14px;white-space:nowrap}
-#finder.opened .step,#finder:not(.opened) #look,#finder:not(.opened) #closeHome{display:none}
-html[lang=ar] .dock .ttl{letter-spacing:0;font-size:14px}
+#finder.opened .step,#finder:not(.opened) #closeHome{display:none}
+/* the lift: one floor up or down */
+.lift{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px}
+.lift button{width:30px;height:30px;border-radius:50%;font-size:10px;line-height:1;transition:background .2s,color .2s}
+.lift button:hover{background:var(--paper);color:var(--brown)}
+.lift b{min-width:32px;text-align:center;font-family:var(--display);font-weight:400;font-size:18px}
+/* above the bar once a floor is open: how to look at it, the pad for walking, and the other sides of the view */
+#modes,#sides,#pad{position:absolute;bottom:calc(100% + 14px);opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+#modes{inset-inline-end:0;flex-wrap:nowrap;gap:4px;padding:5px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:999px}
+#modes button{padding:8px 16px;font-size:13.5px;white-space:nowrap;border-color:transparent;flex:none}
+#finder.opened #modes,#finder.viewing #sides,#finder.walking #pad{opacity:1;visibility:visible}
+#sides{inset-inline-start:0;display:flex;align-items:center;gap:12px;padding:5px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:999px;font-size:13.5px}
+#sides button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);font-size:20px;line-height:1;padding-bottom:3px;transition:background .2s,color .2s}
+#sides button:hover{background:var(--paper);color:var(--brown)}
+html[dir=rtl] #sides button{transform:scaleX(-1)}
+#pad{inset-inline-start:0;width:118px;height:118px;border-radius:50%;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);touch-action:none;cursor:grab;display:grid;place-items:center}
+#pad::before{content:"▲";position:absolute;top:9px;font-size:9px;color:var(--brass);opacity:.8}
+#pad i{width:46px;height:46px;border-radius:50%;background:var(--paper);opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.4);pointer-events:none}
+html:is([lang=ar],[lang=hi],[lang=zh]) .dock .ttl{letter-spacing:0;font-size:14px}
 /* the plan of the chosen home opens above the dock */
 #planCard{position:absolute;bottom:calc(100% + 14px);inset-inline-start:0;width:300px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:12px;opacity:0;transform:translateY(12px);transition:opacity .45s,transform .45s}
-#finder.opened:not(.viewing) #planCard{opacity:1;transform:none}
+#finder.opened:not(.viewing):not(.walking) #planCard{opacity:1;transform:none}
 .pc-k{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.pc-k b{font-family:"Marcellus",serif;font-weight:400;font-size:21px}
+.pc-k b{font-family:var(--display);font-weight:400;font-size:21px}
 .pc-k span{font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--brass);white-space:nowrap}
 html[lang=ar] .pc-k b{font-family:inherit;font-weight:600;font-size:18px}
-html[lang=ar] .pc-k span{letter-spacing:0;font-size:13px}
+html:is([lang=ar],[lang=hi],[lang=zh]) .pc-k span{letter-spacing:0;font-size:13px}
 .pc-img{position:relative;display:block;width:100%;background:var(--paper);border-radius:12px;padding:10px;cursor:zoom-in}
 .pc-img img{display:block;width:100%;height:clamp(110px,22svh,200px);object-fit:contain}
 .pc-img span{position:absolute;inset-inline-end:10px;bottom:6px;font-size:11px;color:rgba(75,42,28,.55)}
 .dfacts{display:flex;gap:14px;justify-content:space-between}
 .dfacts span{display:grid;font-size:11.5px;line-height:1.3;color:rgba(246,239,230,.7)}
-.dfacts b{font-family:"Marcellus",serif;font-weight:400;font-size:21px;color:var(--paper)}
+.dfacts b{font-family:var(--display);font-weight:400;font-size:21px;color:var(--paper)}
 .dfacts i{font-style:normal}
 #planCard .note{font-size:12px;line-height:1.5}
 @media(max-width:820px){
@@ -198,7 +234,15 @@ html[lang=ar] .pc-k span{letter-spacing:0;font-size:13px}
   .dock{padding:12px 14px 13px;gap:9px;border-radius:18px}
   .dock .row{gap:8px 10px}
   .dock .ttl{display:none}
-  .dock .how{margin-inline-start:0;width:100%;font-size:12px;color:var(--brass)}
+  .dock .how{margin-inline-start:0;flex:1 1 0;min-width:0;order:3;font-size:11.5px;line-height:1.35;color:var(--brass)}
+  .dock .how::before{display:none}
+  .lift{order:2}
+  .lift button{width:28px;height:28px}
+  #modes{inset-inline:0;bottom:calc(100% + 8px);overflow-x:auto;scrollbar-width:none;border-radius:16px}
+  #modes::-webkit-scrollbar{display:none}
+  #modes button{padding:7px 12px;font-size:13px;flex:1 0 auto}
+  #sides,#pad{bottom:calc(100% + 62px)}
+  #pad{width:104px;height:104px}
   .dock .step{width:100%;font-size:13.5px}
   .dock .tabs{width:100%;overflow-x:auto;scrollbar-width:none}
   .dock #tabs{-webkit-mask-image:linear-gradient(to var(--end,right),#000 86%,transparent);mask-image:linear-gradient(to var(--end,right),#000 86%,transparent)}
@@ -208,7 +252,7 @@ html[lang=ar] .pc-k span{letter-spacing:0;font-size:13px}
   .dock .acts{width:100%;flex-wrap:wrap;gap:8px}
   .dock .acts .btn{padding:10px 12px;font-size:13.5px;flex:1 1 0;min-width:0;justify-content:center}
   .dock .acts .solid{flex:1 1 100%}
-  #planCard{width:auto;inset-inline:0;bottom:calc(100% + 8px);grid-template-columns:104px 1fr;gap:4px 12px;padding:10px;border-radius:16px;align-items:center}
+  #planCard{width:auto;inset-inline:0;bottom:calc(100% + 60px);grid-template-columns:104px 1fr;gap:4px 12px;padding:10px;border-radius:16px;align-items:center}
   #planCard .pc-img{grid-row:1 / 3;padding:6px}
   .pc-img img{height:70px}
   .pc-img span,#planCard .note{display:none}
@@ -284,7 +328,7 @@ section.pad{padding:clamp(70px,11vw,150px) var(--pad)}
 .list li{padding:15px 0;border-top:1px solid rgba(75,42,28,.18);display:flex;gap:14px}
 .list li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--copper);margin-top:.62em}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:26px;margin-top:54px;padding-top:40px;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent)}
-.nums b{display:block;font-family:"Marcellus",serif;font-weight:400;font-size:clamp(34px,4vw,54px);line-height:1;color:var(--copper)}
+.nums b{display:block;font-family:var(--display);font-weight:400;font-size:clamp(34px,4vw,54px);line-height:1;color:var(--copper)}
 .nums span{font-size:14.5px;display:block;margin-top:8px}
 @media(max-width:820px){.amen figure,.amen figure.wide{grid-column:span 12;aspect-ratio:16/10}}
 
@@ -297,7 +341,7 @@ section.pad{padding:clamp(70px,11vw,150px) var(--pad)}
 .split{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(26px,5vw,80px);align-items:center}
 .split video,.split img{border-radius:22px;width:100%;aspect-ratio:16/10;object-fit:cover}
 .tag{display:inline-block;margin-top:12px;font-size:13px;opacity:.7}
-.date{font-family:"Marcellus",serif;font-size:clamp(30px,3.4vw,46px);color:var(--copper);line-height:1.1}
+.date{font-family:var(--display);font-size:clamp(30px,3.4vw,46px);color:var(--copper);line-height:1.1}
 @media(max-width:860px){.split{grid-template-columns:1fr}}
 
 /* facts are set as ruled columns, like a schedule on a drawing sheet, not as boxes */
@@ -305,7 +349,7 @@ section.pad{padding:clamp(70px,11vw,150px) var(--pad)}
 .card{border-top:1px solid rgba(75,42,28,.24);padding-top:22px;display:grid;gap:10px;align-content:start;position:relative}
 .card::before{content:"";position:absolute;inset-inline-start:0;top:-1px;width:38px;height:1px;background:var(--copper)}
 .card small{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--copper)}
-html[lang=ar] .card small{letter-spacing:0;font-size:13.5px}
+html:is([lang=ar],[lang=hi],[lang=zh]) .card small{letter-spacing:0;font-size:13.5px}
 .dark{background:var(--ink2)}
 .dark .card{border-color:rgba(246,239,230,.22)}
 .dark .card::before{background:var(--brass)}
@@ -316,7 +360,7 @@ html[lang=ar] .card small{letter-spacing:0;font-size:13.5px}
 .credits small{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--copper)}
 .credits h3{font-size:clamp(24px,2.7vw,36px)}
 .credits p{max-width:34em}
-html[lang=ar] .credits small{letter-spacing:0;font-size:13.5px}
+html:is([lang=ar],[lang=hi],[lang=zh]) .credits small{letter-spacing:0;font-size:13.5px}
 @media(max-width:760px){.credits li{grid-template-columns:1fr;padding:18px 0}}
 /* sections after the film rise into place the first time they are seen */
 .rv{opacity:0;transform:translateY(22px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
@@ -361,7 +405,10 @@ footer button{text-decoration:underline;text-underline-offset:3px}
     <a href="#invest" data-t="navInvest">Ownership</a>
   </nav>
   <div class="tools">
-    <button class="chip" id="lang">العربية</button>
+    <div class="langbox">
+      <button class="chip" id="lang" aria-haspopup="true" aria-expanded="false" aria-label="Language"><span id="langNow">English</span><i>▾</i></button>
+      <ul id="langMenu" hidden></ul>
+    </div>
     <a class="btn solid" href="#contact" data-t="book">Book a call</a>
   </div>
 </header>
@@ -414,17 +461,20 @@ footer button{text-decoration:underline;text-underline-offset:3px}
       </div>
       <p class="note" id="fNote"></p>
     </aside>
+    <div id="pad" aria-hidden="true"><i></i></div>
+    <div id="sides"><button id="sidePrev" aria-label="Previous side">‹</button><span data-t="sides">Other sides</span><button id="sideNext" aria-label="Next side">›</button></div>
+    <div class="tabs" id="modes"></div>
     <div class="dock">
       <div class="row">
         <span class="ttl" data-t="fTitle">Choose your home</span>
         <div class="tabs" id="towerTabs"></div>
-        <span class="how" data-t="fHow">Scroll to move up and down the tower</span>
+        <span class="how" data-t="fHow">Scroll to move up and down · double-press a level to step inside</span>
+        <div class="lift"><button id="flDown" aria-label="Down one floor">▼</button><b id="flNow">18</b><button id="flUp" aria-label="Up one floor">▲</button></div>
       </div>
       <div class="row">
         <span class="step" id="fStep"></span>
         <div class="tabs" id="tabs"></div>
         <div class="acts">
-          <button class="btn ghost" id="look"></button>
           <button class="btn ghost" id="closeHome" data-t="fBack">Back to the tower</button>
           <a class="btn solid" href="#contact"><span data-t="price">Ask for today's price</span> <span class="arr">→</span></a>
         </div>
