@@ -3,18 +3,24 @@
 // solid, and at the cut the floor is open so the homes on that level can be seen from above.
 // The page drives it by calling section.set(state) every frame; see app.js.
 //
-// The floor layout is indicative. It follows the small key plans in the sales presentation (a central
-// lift core, a three-bedroom home on one corner, a two-bedroom home beside it, one-bedroom homes and
-// studios on the other sides). Replace layout() when the architect's typical floor plan is available.
+// The floor of each tower is the architect's own typical floor (plans.js): its slab edge, glass line, walls, columns,
+// homes, furniture, doors and lifts, from the general arrangement plans (the 3D pieces themselves are modelled in fitout.js). One typical floor stands for every level of its tower;
+// the other levels of the real towers differ, and the page says so.
 import * as THREE from "./vendor/three.module.min.js";
-import { TOWERS, POD, FH, outline, shell, canvasTex, latticeTex, podiumTex } from "./scene.js";
+import { TOWERS as FILM, POD, FH, shell, canvasTex, latticeTex, podiumTex } from "./scene.js";
+import { PLANS } from "./plans.js";
+import { fitOut } from "./fitout.js";
+
+// The towers here take the size of the real floors, which are larger than the ones in the opening film, so they stand
+// further apart: about as far as on the architect's site plan.
+const TOWERS = FILM.map((t, i) => ({ ...t, plan: PLANS[i], w: PLANS[i].w, d: PLANS[i].d, x: i ? 28.5 : -28, z: 0 }));
+const SMALL = Math.min(window.innerWidth, window.innerHeight) < 820;
 
 const SLAB = 0.45;                 // thickness of a floor slab
 const WH = FH - SLAB;              // clear wall height
 const WT = 0.3;                    // wall thickness
 const CUT_AT = 1.35;               // a plan is cut this far above the floor
 const PX = 40, PAD = 1;            // plan textures: pixels per metre, margin in metres
-const BAL = 1.7;                   // depth of the balcony that runs round every floor
 const HTOP = TOWERS[0].floors * FH + 12;   // the cut ends above the taller crown
 const POCHE = "#4a2a16";
 export const TINT = { studio: "#cfe2dc", "1br": "#f6dfc2", "2br": "#ebe0a9", "3br": "#eec6b1" };   // one soft colour per home type
@@ -23,10 +29,33 @@ const rnd = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));   // the short way round from angle a to angle b
-// how far a point on a floor is from the edge of its plate (a rounded rectangle): negative inside
+// how far a point on a floor is from the edge of its slab: negative inside
 const edgeDist = (t, x, z) => {
-  const qx = Math.abs(x) - (t.w / 2 - t.r), qz = Math.abs(z) - (t.d / 2 - t.r);
-  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - t.r;
+  const e = t.plan.edge;
+  let best = Infinity;
+  for (let i = 0, j = e.length - 1; i < e.length; j = i++) {
+    const ax = e[j][0], az = e[j][1], dx = e[i][0] - ax, dz = e[i][1] - az, l2 = dx * dx + dz * dz, u = l2 ? clamp(((x - ax) * dx + (z - az) * dz) / l2) : 0;
+    best = Math.min(best, Math.hypot(x - ax - dx * u, z - az - dz * u));
+  }
+  return inPoly(e, x, z) ? -best : best;
+};
+// a ring of points moved outwards by d metres (inwards if d is negative)
+const grow = (pts, d) => {
+  const n = pts.length;
+  let a = 0;
+  for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; }
+  const s = a > 0 ? d : -d;
+  return pts.map((p, i) => {
+    const o = pts[(i + n - 1) % n], q = pts[(i + 1) % n];
+    let ax = p[1] - o[1], az = o[0] - p[0], bx = q[1] - p[1], bz = p[0] - q[0];
+    const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1;
+    ax /= la; az /= la; bx /= lb; bz /= lb;
+    let nx = ax + bx, nz = az + bz;
+    const l = Math.hypot(nx, nz) || 1;
+    nx /= l; nz /= l;
+    const k = Math.min(2, 1 / Math.max(0.2, nx * ax + nz * az));
+    return [p[0] + nx * s * k, p[1] + nz * s * k];
+  });
 };
 // the point on a floor that lies in direction th from its centre, `inset` metres in from the edge
 const ringAt = (t, th, inset) => {
@@ -41,55 +70,10 @@ const inPoly = (poly, x, z) => {
   return k;
 };
 
-// One typical floor of a tower, in metres from the centre of the plate (x across, z down the page).
+// One typical floor of a tower, as the architect drew it: metres from the middle of the plate (x across, z down the sheet).
 function layout(t) {
-  const hw = t.w / 2, hd = t.d / 2, kx = 5.5, kz = 5, m = t.id === "B" ? -1 : 1;   // the second tower is mirrored
-  const units = [
-    { type: "3br", at: [-8.5, -7.8], poly: [[-hw, -hd], [0.5, -hd], [0.5, -kz], [-kx, -kz], [-kx, 0], [-hw, 0]] },
-    { type: "1br", at: [9, -8.6], poly: [[0.5, -hd], [hw, -hd], [hw, -kz], [0.5, -kz]] },
-    { type: "1br", at: [9.3, -1.8], poly: [[kx, -kz], [hw, -kz], [hw, kz], [kx, kz]] },
-    { type: "studio", at: [8.8, 8.3], poly: [[4.5, kz], [hw, kz], [hw, hd], [4.5, hd]] },
-    { type: "studio", at: [1, 8.6], poly: [[-2.5, kz], [4.5, kz], [4.5, hd], [-2.5, hd]] },
-    { type: "2br", at: [-9.6, 5.2], poly: [[-hw, 0], [-kx, 0], [-kx, kz], [-2.5, kz], [-2.5, hd], [-hw, hd]] },
-  ];
-  const walls = [
-    // corridor round the core, with a gap at each front door
-    [-kx, -kz, -3.6, -kz], [-2.6, -kz, 1.8, -kz], [2.8, -kz, kx, -kz],
-    [kx, -kz, kx, -2.6], [kx, -1.6, kx, kz],
-    [-kx, kz, -4.6, kz], [-3.6, kz, 0.4, kz], [1.4, kz, 4.5, kz],
-    [-kx, -kz, -kx, kz],
-    // lift and stair core
-    [-4, -3.5, 1, -3.5], [2.4, -3.5, 4, -3.5], [4, -3.5, 4, 3.5], [4, 3.5, -1, 3.5], [-2.4, 3.5, -4, 3.5], [-4, 3.5, -4, -3.5], [0, -3.5, 0, 3.5], [-4, 0, 4, 0],
-    // walls between homes
-    [0.5, -hd, 0.5, -kz], [-hw, 0, -kx, 0], [-2.5, kz, -2.5, hd], [4.5, kz, 4.5, hd], [kx, -kz, hw, -kz], [kx, kz, hw, kz],
-    // rooms inside the homes
-    [-7.5, -hd, -7.5, -7], [-3, -hd, -3, -7], [-hw, -4.6, -8.8, -4.6], [-9.6, -4.6, -9.6, -1.6],
-    [6.8, -hd, 6.8, -7.6], [6.8, -7.6, 9.2, -7.6],
-    [kx, 0.8, 10.2, 0.8], [10.2, 0.8, 10.2, 2.8],
-    [9.5, kz, 9.5, 7.4], [2, kz, 2, 7.4],
-    [-9, 0, -9, 3.2], [-7.2, 7.2, -7.2, hd], [-7.2, 7.2, -4.8, 7.2],
-  ];
-  // furniture, so each room reads at a glance: [kind, centre x, centre z, width, depth]
-  const furn = [
-    ["bed", -9.9, -8.5, 2.0, 1.8], ["bed", -5.3, -8.5, 2.0, 1.6], ["bed", -1.3, -8.5, 1.3, 1.9], ["sofa", -7.3, -1.1, 2.8, 0.95], ["table", -7.4, -5.8, 0.7], ["counter", -10.3, -2.4, 0.65, 3.4],
-    ["bed", 10.1, -8.8, 2.0, 1.6], ["sofa", 3.5, -9.1, 2.4, 0.9], ["table", 3.7, -6.7, 0.6], ["counter", 5.3, -5.6, 2.4, 0.6],
-    ["sofa", 9.2, -3.8, 2.4, 0.9], ["table", 8.6, -0.7, 0.6], ["bed", 8.2, 3.1, 2.0, 1.6], ["counter", 6.2, -4.4, 0.6, 0.6],
-    ["bed", 11.0, 8.2, 1.5, 1.9], ["sofa", 7.0, 8.9, 2.0, 0.85], ["counter", 7.3, 5.6, 2.4, 0.6],
-    ["bed", -0.7, 8.5, 1.9, 1.5], ["counter", 3.2, 6.3, 0.6, 2.0], ["table", 3.2, 9.0, 0.5],
-    ["bed", -10.5, 1.7, 1.9, 1.6], ["bed", -4.9, 8.7, 2.0, 1.6], ["sofa", -9.6, 8.9, 2.6, 0.9], ["table", -9.5, 5.7, 0.7], ["counter", -7.9, 4.0, 0.6, 2.0],
-  ];
-  // front doors: [hinge x, hinge z, along the wall x, z, into the home x, z]
-  const doors = [[-3.6, -kz, 1, 0, 0, -1], [1.8, -kz, 1, 0, 0, -1], [kx, -2.6, 0, 1, 1, 0], [-4.6, kz, 1, 0, 0, 1], [0.4, kz, 1, 0, 0, 1], [4.5, kz, 1, 0, 0, 1]];
-  // where the walls between homes meet the outside: a full-height fin stands there. [x, z, 1 if on an east or west face]
-  const fins = [[0.5, -hd, 0], [-2.5, hd, 0], [4.5, hd, 0], [-hw, 0, 1], [hw, -kz, 1], [hw, kz, 1]];
-  return {
-    kx, kz, m,
-    furn: furn.map((f) => [f[0], f[1], f[2] * m, f[3], f[4]]),
-    doors: doors.map((d) => [d[0], d[1] * m, d[2], d[3] * m, d[4], d[5] * m]),
-    fins: fins.map((f) => [f[0], f[1] * m, f[2]]),
-    units: units.map((u) => ({ type: u.type, at: [u.at[0], u.at[1] * m], poly: u.poly.map(([x, z]) => [x, z * m]) })),
-    walls: walls.map(([a, b, c, d]) => [a, b * m, c, d * m]),
-  };
+  const P = t.plan;
+  return { edge: P.edge, glass: P.glass, core: P.core, units: P.units, walls: P.walls, pieces: P.pieces, doors: P.doors, lifts: P.lifts, fins: P.fins };
 }
 
 // A flat plate with the given outline, lying at y = 0 and facing up. uv(x, z) gives its texture coordinates.
@@ -114,78 +98,56 @@ function plate(pts, uv, holes = []) {
 
 // The three drawings of a floor: what is on the floor, what the cut goes through, and one highlight per home type.
 function planTextures(t, L) {
-  const hw = t.w / 2, hd = t.d / 2, W = Math.round((t.w + 2 * PAD) * PX), H = Math.round((t.d + 2 * PAD) * PX);
-  const ring = outline(t.w, t.d, t.r, 10), skin = outline(t.w, t.d, t.r, 10, 0.35);
-  const glassLine = outline(t.w - 2 * BAL, t.d - 2 * BAL, Math.max(0.8, t.r - BAL), 10);
-  const frame = (g) => g.setTransform(PX, 0, 0, PX, (hw + PAD) * PX, (hd + PAD) * PX);
+  const hw = t.w / 2, hd = t.d / 2;
+  const sheet = (k, draw) => canvasTex(Math.round((t.w + 2 * PAD) * PX * k), Math.round((t.d + 2 * PAD) * PX * k), (g) => { frame(g, k); draw(g); });
+  const frame = (g, k) => g.setTransform(PX * k, 0, 0, PX * k, (hw + PAD) * PX * k, (hd + PAD) * PX * k);
   const path = (g, pts) => { g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); };
   const line = (g, a, b, c, d) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); };
+  const fk = SMALL ? 0.75 : 1;
 
-  const floor = canvasTex(W, H, (g) => {
-    frame(g); path(g, skin); g.clip();
+  const floor = sheet(fk, (g) => {
+    path(g, L.edge); g.clip();
     g.fillStyle = "#e9dcc8"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
+    path(g, L.glass); g.fillStyle = "#d6c8b4"; g.fill();                                                    // lift lobbies and corridors
+    g.save(); path(g, L.glass); g.clip();
     for (const u of L.units) { path(g, u.poly); g.fillStyle = TINT[u.type]; g.fill(); }
-    // the balcony: a timber deck round the edge, with its balustrade
+    g.strokeStyle = "rgba(74,42,22,.3)"; g.lineWidth = 0.06;
+    for (const u of L.units) { path(g, u.poly); g.stroke(); }
+    g.restore();
+    g.fillStyle = "#b3a594"; g.fillRect(L.core[0], L.core[1], L.core[2] - L.core[0], L.core[3] - L.core[1]);   // lift and stair core
+    // the balconies: a timber deck between the glass wall and the edge of the slab
     g.save(); g.beginPath();
-    for (const pts of [skin, glassLine]) { pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
+    for (const pts of [L.edge, L.glass]) { pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
     g.clip("evenodd");
     g.fillStyle = "#c9a27e"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
     g.strokeStyle = "rgba(90,52,30,.28)"; g.lineWidth = 0.04;
     for (let x = -hw - 1; x < hw + 1; x += 0.42) line(g, x, -hd - 1, x, hd + 1);
     g.restore();
-    path(g, ring); g.strokeStyle = "#8a4b2c"; g.lineWidth = 0.16; g.stroke();
-    g.fillStyle = "#cdbda8"; g.fillRect(-L.kx, -L.kz, 2 * L.kx, 2 * L.kz);                                // corridor
-    g.fillStyle = "#a39483"; g.fillRect(-4, -3.5, 8, 7);                                                  // core
-    g.strokeStyle = "rgba(50,32,22,.6)"; g.lineWidth = 0.07;
-    for (const z0 of [-3.1, 0.4]) { g.strokeRect(0.5, z0, 3.1, 2.7); line(g, 0.5, z0, 3.6, z0 + 2.7); line(g, 3.6, z0, 0.5, z0 + 2.7); }   // two lifts
-    for (let x = -3.6; x <= -0.5; x += 0.34) line(g, x, L.m > 0 ? -3.1 : 0.4, x, L.m > 0 ? -0.4 : 3.1);                                   // the stair
-    // furniture
-    g.lineWidth = 0.055; g.strokeStyle = "rgba(74,42,22,.62)";
-    const box = (x, z, w, d, fill) => { g.fillStyle = fill; g.fillRect(x - w / 2, z - d / 2, w, d); g.strokeRect(x - w / 2, z - d / 2, w, d); };
-    for (const [kind, x, z, w, d] of L.furn) {
-      if (kind === "bed") {
-        box(x, z, w, d, "#fbf5ea");
-        const long = w >= d, hx = long ? x - w / 2 + 0.28 : x, hz = long ? z : z - d / 2 + 0.28;
-        for (const k of [-1, 1]) box(long ? hx : x + k * w * 0.23, long ? z + k * d * 0.23 : hz, long ? 0.36 : w * 0.36, long ? d * 0.36 : 0.36, "#fff");
-        if (long) line(g, x - w / 2 + 0.62, z - d / 2, x - w / 2 + 0.62, z + d / 2); else line(g, x - w / 2, z - d / 2 + 0.62, x + w / 2, z - d / 2 + 0.62);
-      } else if (kind === "sofa") {
-        box(x, z, w, d, "#d9c2a3"); box(x, z + d * 0.33, w, d * 0.34, "#c4a886");
-      } else if (kind === "table") {
-        g.fillStyle = "#b98f66"; g.beginPath(); g.arc(x, z, w, 0, 7); g.fill(); g.stroke();
-        for (let a = 0; a < 4; a++) { g.fillStyle = "#e6d6bf"; g.beginPath(); g.arc(x + Math.cos(a * 1.571 + 0.78) * (w + 0.36), z + Math.sin(a * 1.571 + 0.78) * (w + 0.36), 0.24, 0, 7); g.fill(); g.stroke(); }
-      } else {
-        box(x, z, w, d, "#a8957f");
-        g.beginPath(); g.arc(x, z, 0.16, 0, 7); g.stroke();
-      }
-    }
-    // front doors, drawn open
-    g.strokeStyle = "rgba(74,42,22,.75)"; g.lineWidth = 0.07;
-    for (const [hx, hz, ax, az, nx, nz] of L.doors) {
-      line(g, hx, hz, hx + nx, hz + nz);
-      g.beginPath();
-      for (let i = 0; i <= 8; i++) { const a = (i / 8) * 1.5708, px = hx + nx * Math.cos(a) + ax * Math.sin(a), pz = hz + nz * Math.cos(a) + az * Math.sin(a); i ? g.lineTo(px, pz) : g.moveTo(px, pz); }
-      g.stroke();
-    }
-    g.strokeStyle = "rgba(74,42,22,.3)"; g.lineWidth = 0.06;
-    for (const u of L.units) { path(g, u.poly); g.stroke(); }
+    path(g, L.edge); g.strokeStyle = "#8a4b2c"; g.lineWidth = 0.16; g.stroke();
   });
+  // the architect's own drawing of the furniture and fittings lies over the floor as a sheet of its own, so it can be
+  // taken away when a visitor walks the floor among the furniture itself
+  const lines = sheet(fk, () => {});
+  const img = new Image();
+  img.onload = () => { const g = lines.image.getContext("2d"); frame(g, fk); g.drawImage(img, -hw, -hd, t.w, t.d); lines.needsUpdate = true; };
+  img.src = t.plan.furn;
 
-  const wall = canvasTex(W, H, (g) => {
-    frame(g); g.lineCap = "square"; g.strokeStyle = POCHE; g.lineWidth = WT;
-    for (const w of L.walls) line(g, ...w);
-    g.strokeStyle = "#31454f"; g.lineWidth = 0.22; path(g, glassLine); g.stroke();                          // the glass wall behind the balcony
+  const wall = sheet(0.75, (g) => {
+    g.fillStyle = POCHE;
+    for (const [x0, z0, x1, z1] of L.walls) g.fillRect(x0, z0, x1 - x0, z1 - z0);
+    g.strokeStyle = "#31454f"; g.lineWidth = 0.2; path(g, L.glass); g.stroke();                              // the glass wall behind the balconies
   });
 
   const pick = {};
-  for (const type of Object.keys(TINT)) pick[type] = canvasTex(W, H, (g) => {
-    frame(g); path(g, skin); g.clip();
+  for (const type of Object.keys(TINT)) pick[type] = sheet(0.4, (g) => {
+    path(g, L.edge); g.clip();
     for (const u of L.units) if (u.type === type) {
       path(g, u.poly); g.fillStyle = "rgba(240,150,70,.6)"; g.fill();
       g.strokeStyle = "#ffe0b4"; g.lineWidth = 0.2; g.stroke();
     }
   });
   const uv = (x, z) => [(x + hw + PAD) / (t.w + 2 * PAD), 1 - (z + hd + PAD) / (t.d + 2 * PAD)];
-  return { floor, wall, pick, uv };
+  return { floor, lines, wall, pick, uv };
 }
 
 // Daylight glass for the tower walls: panes, a few drawn curtains, a dark band at each floor.
@@ -297,7 +259,7 @@ export function createSection(canvas, shade) {
   const dummy = new THREE.Object3D();
 
   // drafting table: a faint grid, the plot, and the plane that does the cutting
-  const grid = new THREE.GridHelper(640, 64, "#e9b27a", "#e9b27a");
+  const grid = new THREE.GridHelper(640, 64, "#dda283", "#dda283");
   grid.material.transparent = true; grid.material.opacity = 0.1; grid.material.depthWrite = false;
   scene.add(grid);
   const rectLoop = (w, d, y, opacity) => {
@@ -364,7 +326,7 @@ export function createSection(canvas, shade) {
   scene.add(parapet);
   const holes = TOWERS.map((t) => {
     const c = Math.cos(t.rot), s = Math.sin(t.rot);
-    return outline(t.w, t.d, t.r, 8, 0.4).map(([x, z]) => [t.x + x * c + z * s, t.z - x * s + z * c]);
+    return grow(t.plan.edge, 0.4).map(([x, z]) => [t.x + x * c + z * s, t.z - x * s + z * c]);
   });
   const podRect = (g) => [[-POD.w / 2 + g, -POD.d / 2 + g], [POD.w / 2 - g, -POD.d / 2 + g], [POD.w / 2 - g, POD.d / 2 - g], [-POD.w / 2 + g, POD.d / 2 - g]];
   const hatch = canvasTex(64, 64, (g) => {
@@ -430,10 +392,7 @@ export function createSection(canvas, shade) {
   const slabMat = new THREE.MeshStandardMaterial({ color: "#b5a898", roughness: 1 });
   const plantAll = clipped({ color: "#8d8d88", roughness: 0.6, metalness: 0.3 });
   const box = new THREE.BoxGeometry(1, 1, 1);
-  // the walk-through: furniture as simple solid things, a ceiling, and a soft lamp that goes with the visitor
-  const cyl = new THREE.CylinderGeometry(1, 1, 1, 20);
-  const mat = (color, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness, envMapIntensity: 0.2 });
-  const FURN = { wood: mat("#9a6f4b", 0.7), linen: mat("#f4ecdf"), pillow: mat("#ffffff"), sofa: mat("#cdb292"), sofaBack: mat("#b89a78"), counter: mat("#a8957f", 0.6), top: mat("#5e4a3c", 0.4), chair: mat("#e2d2ba") };
+  // the walk-through: a ceiling, and a soft lamp that goes with the visitor
   const lamp = new THREE.PointLight("#ffe9cf", 0, 20, 1.5);
   scene.add(lamp);
 
@@ -447,7 +406,7 @@ export function createSection(canvas, shade) {
     const g = new THREE.Group();
     g.position.set(t.x, 0, t.z); g.rotation.y = t.rot;
     scene.add(g);
-    const skinRing = outline(t.w, t.d, t.r, 8, 0.35), glassRing = outline(t.w - 2 * BAL, t.d - 2 * BAL, Math.max(0.8, t.r - BAL), 8);
+    const skinRing = L.edge, glassRing = L.glass;
 
     // the finished outside: a glass wall set back behind a balcony on every floor, with terracotta fins
     // between the homes. Each piece simply appears as the cut passes it.
@@ -463,13 +422,10 @@ export function createSection(canvas, shade) {
     };
     perFloor(plate(skinRing, null, [glassRing]), stone);                                          // balcony floors
     perFloor(shell(skinRing, -SLAB, 0), terracotta);                                              // their terracotta edge
-    perFloor(shell(outline(t.w, t.d, t.r, 8, 0.28), 0, 1.05, 38), railMat, n - 1);                // balustrades
-    const fins = lit(new THREE.InstancedMesh(box, terracotta, L.fins.length));
-    L.fins.forEach(([x, z, side], i) => {
-      const deep = BAL + 0.4;
-      dummy.rotation.set(0, 0, 0);
-      if (side) { dummy.position.set(Math.sign(x) * (hw - BAL / 2 + 0.2), H / 2, z); dummy.scale.set(deep, H, 0.34); }
-      else { dummy.position.set(x, H / 2, Math.sign(z) * (hd - BAL / 2 + 0.2)); dummy.scale.set(0.34, H, deep); }
+    perFloor(shell(grow(skinRing, -0.07), 0, 1.05, 46), railMat, n - 1);                // balustrades
+    const fins = lit(new THREE.InstancedMesh(box, terracotta, L.fins.length));   // the walls between homes run out across the balconies
+    L.fins.forEach(([x1, z1, x2, z2], i) => {
+      dummy.position.set((x1 + x2) / 2, H / 2, (z1 + z2) / 2); dummy.rotation.set(0, Math.atan2(z1 - z2, x2 - x1), 0); dummy.scale.set(Math.hypot(x2 - x1, z2 - z1), H, 0.3);
       dummy.updateMatrix(); fins.setMatrixAt(i, dummy.matrix);
     });
     g.add(fins);
@@ -478,20 +434,19 @@ export function createSection(canvas, shade) {
     roof.position.y = H + 0.02; g.add(roof);
     g.add(lit(new THREE.Mesh(shell(skinRing, H, H + 1.15), terracotta)));
     const roofBox = (x, z, w, hh, d, mat) => { const m = lit(new THREE.Mesh(box, mat)); m.position.set(x, H + hh / 2, z); m.scale.set(w, hh, d); g.add(m); };
-    roofBox(0, 0, t.w * 0.3, 3.3, t.d * 0.26, stone);
+    roofBox((L.core[0] + L.core[2]) / 2, (L.core[1] + L.core[3]) / 2, L.core[2] - L.core[0], 3.3, L.core[3] - L.core[1], stone);
     roofBox(-t.w * 0.26, t.d * 0.2, t.w * 0.13, 1.5, t.d * 0.14, plantMat);
     roofBox(t.w * 0.25, -t.d * 0.21, t.w * 0.16, 1.7, t.d * 0.12, plantMat);
     const [c0, c1, ph] = t.crown;
-    g.add(new THREE.Mesh(shell(outline(t.w, t.d, t.r, 8, 0.5), H, (u) => H + c0 + c1 * Math.sin(u * Math.PI * 2 + ph), 9),
+    g.add(new THREE.Mesh(shell(grow(skinRing, 0.15), H, (u) => H + c0 + c1 * Math.sin(u * Math.PI * 2 + ph), 9),
       new THREE.MeshStandardMaterial({ map: lattice, emissiveMap: lattice, emissive: "#ffb574", emissiveIntensity: 0.5, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.5, clippingPlanes: [tcut], clipShadows: true })));
 
     // the floor the cut is passing through: its walls, its floor finish, the picked home and the labels
     const level = new THREE.Group();
     g.add(level);
     const walls = new THREE.InstancedMesh(box, wallMat, L.walls.length);
-    L.walls.forEach(([x1, z1, x2, z2], i) => {
-      const dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz);
-      dummy.position.set((x1 + x2) / 2, WH / 2, (z1 + z2) / 2); dummy.rotation.set(0, Math.atan2(-dz, dx), 0); dummy.scale.set(len + WT, WH, WT);
+    L.walls.forEach(([x0, z0, x1, z1], i) => {
+      dummy.position.set((x0 + x1) / 2, WH / 2, (z0 + z1) / 2); dummy.rotation.set(0, 0, 0); dummy.scale.set(x1 - x0, WH, z1 - z0);
       dummy.updateMatrix(); walls.setMatrixAt(i, dummy.matrix);
     });
     lit(walls);
@@ -500,10 +455,12 @@ export function createSection(canvas, shade) {
     floor.position.y = 0.03; floor.receiveShadow = true;
     const hl = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.pick["1br"], transparent: true, depthWrite: false, toneMapped: false }));
     hl.position.y = 0.06; hl.visible = false;
-    level.add(floor, hl);
+    const lines = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshStandardMaterial({ map: tex.lines, transparent: true, depthWrite: false, roughness: 0.9, envMapIntensity: 0.2 }));
+    lines.position.y = 0.045; lines.receiveShadow = true;
+    level.add(floor, lines, hl);
     const labels = L.units.map((u) => {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-      sp.position.set(u.at[0], CUT_AT + 1.4, u.at[1]); sp.scale.set(8.4, 2.1, 1); sp.renderOrder = 5; sp.visible = false; sp.userData.type = u.type;
+      sp.position.set(u.at[0], CUT_AT + 1.4, u.at[1]); sp.scale.set(7.2, 1.8, 1); sp.renderOrder = 5; sp.visible = false; sp.userData.unit = u;
       level.add(sp);
       return sp;
     });
@@ -511,19 +468,19 @@ export function createSection(canvas, shade) {
     // what the cutting plane leaves behind: dark wall tops inside a floor, a solid plate inside a slab
     const wallCap = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.wall, transparent: true, alphaTest: 0.4, toneMapped: false }));
     const slabCap = new THREE.Mesh(plate(skinRing), slabMat);
-    const edge = new THREE.Mesh(shell(outline(t.w, t.d, t.r, 8, 0.55), -0.08, 0.08), new THREE.MeshBasicMaterial({ color: "#ffe6c2", side: THREE.DoubleSide, toneMapped: false }));
+    const edge = new THREE.Mesh(shell(grow(skinRing, 0.2), -0.08, 0.08), new THREE.MeshBasicMaterial({ color: "#ffe6c2", side: THREE.DoubleSide, toneMapped: false }));
     g.add(wallCap, slabCap, edge);
 
     // the rest of the tower, still to come: one faint loop per floor
-    const gp = [], pts = outline(t.w, t.d, t.r, 5);
+    const gp = [], pts = skinRing.filter((_, i) => i % 3 === 0);
     for (let f = 1; f <= t.floors; f++) pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; gp.push(p[0], f * FH, p[1], q[0], f * FH, q[1]); });
     pts.forEach((p, i) => { if (i % 3 === 0) gp.push(p[0], 0, p[1], p[0], H, p[1]); });
     const ghost = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(gp, 3)), new THREE.LineBasicMaterial({ color: "#f0a763", transparent: true, opacity: 0.16, clippingPlanes: [tabove] }));
     g.add(ghost);
 
     // the light that marks a level while the visitor scrolls up and down the tower
-    const glow = (grow, y0, y1, opacity) => {
-      const m = new THREE.Mesh(shell(outline(t.w, t.d, t.r, 8, grow), y0, y1), new THREE.MeshBasicMaterial({ color: "#ffd9a3", transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+    const glow = (out, y0, y1, opacity) => {
+      const m = new THREE.Mesh(shell(grow(skinRing, out - 0.35), y0, y1), new THREE.MeshBasicMaterial({ color: "#ffd9a3", transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
       m.userData.o = opacity; m.renderOrder = 4;
       return m;
     };
@@ -543,48 +500,31 @@ export function createSection(canvas, shade) {
       const ex = side ? Math.sign(ux) * (hw - 0.6) : ux, ez = side ? uz : Math.sign(uz) * (hd - 0.6), th = Math.atan2(ex, ez);
       const spot = { th, fa: th + turnTo(th, side ? Math.sign(ux) * Math.PI / 2 : uz > 0 ? 0 : Math.PI) };
       ring.push(spot);
-      stand[u.type] ||= spot;
+      // of the homes of one type, the visitor is shown the one that looks away from the other tower
+      const open = Math.sin(spot.fa + t.rot) * Math.sign(t.x);
+      if (!stand[u.type] || open > stand[u.type].open + 0.01) { stand[u.type] = spot; spot.open = open; spot.unit = u; }
     }
     ring.sort((a, b) => a.th - b.th);
 
-    // the walk-through starts just inside the front door of the chosen type of home
+    // the walk-through starts just inside the front door of the chosen type of home, looking into it
     const start = {};
-    for (const [hx, hz, ax, az, nx, nz] of L.doors) {
-      const x = hx + ax * 0.5 + nx * 1.3, z = hz + az * 0.5 + nz * 1.3, u = L.units.find((u) => inPoly(u.poly, x, z));
-      if (u && !start[u.type]) start[u.type] = { x, z, a: Math.atan2(nx, nz) };
-    }
+    for (const type in stand) { const u = stand[type].unit; start[type] = { x: u.door[0], z: u.door[1], a: u.face }; }
     const ceil = new THREE.Mesh(plate(skinRing), new THREE.MeshBasicMaterial({ color: "#d9cfc0", side: THREE.BackSide, transparent: true, opacity: 0, toneMapped: false }));
     ceil.position.y = WH - 0.04; ceil.visible = false;
-    const furn = new THREE.Group();
-    furn.visible = false;
-    const solid = (x, y, z, w, hgt, d, m, geo = box) => { const o = lit(new THREE.Mesh(geo, m)); o.position.set(x, y + hgt / 2, z); o.scale.set(w, hgt, d); furn.add(o); };
-    for (const [kind, x, z, w, d] of L.furn) {
-      if (kind === "bed") {
-        const long = w >= d;
-        solid(x, 0, z, w, 0.3, d, FURN.wood); solid(x, 0.3, z, w - 0.1, 0.2, d - 0.1, FURN.linen);
-        if (long) { solid(x - w / 2 + 0.05, 0, z, 0.1, 0.95, d, FURN.wood); for (const k of [-1, 1]) solid(x - w / 2 + 0.36, 0.5, z + k * d * 0.23, 0.36, 0.11, d * 0.36, FURN.pillow); }
-        else { solid(x, 0, z - d / 2 + 0.05, w, 0.95, 0.1, FURN.wood); for (const k of [-1, 1]) solid(x + k * w * 0.23, 0.5, z - d / 2 + 0.36, w * 0.36, 0.11, 0.36, FURN.pillow); }
-      } else if (kind === "sofa") {
-        solid(x, 0, z, w, 0.42, d, FURN.sofa); solid(x, 0, z + d * 0.33, w, 0.8, d * 0.34, FURN.sofaBack);
-      } else if (kind === "table") {
-        solid(x, 0.7, z, w, 0.05, w, FURN.wood, cyl); solid(x, 0, z, 0.06, 0.7, 0.06, FURN.top, cyl);
-        for (let a = 0; a < 4; a++) solid(x + Math.cos(a * 1.571 + 0.78) * (w + 0.36), 0, z + Math.sin(a * 1.571 + 0.78) * (w + 0.36), 0.24, 0.45, 0.24, FURN.chair, cyl);
-      } else {
-        solid(x, 0, z, w, 0.88, d, FURN.counter); solid(x, 0.88, z, w + 0.04, 0.04, d + 0.04, FURN.top);
-      }
-    }
+    // furniture, doors, lifts, skirting and window frames, standing where the architect drew them
+    const fit = fitOut({ L, clipped, WH, CUT_AT }), furn = fit.group;
     level.add(ceil, furn);
 
-    return { t, L, H, tex, level, hl, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, furn, liner: linerMat, glass: tglass, hh: 0 };
+    return { t, L, H, tex, level, hl, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, furn, fit, lines, liner: linerMat, glass: tglass, hh: 0 };
   });
 
   function setText(names) {
     const made = {};
     for (const T of towers) for (const sp of T.labels) {
-      const type = sp.userData.type;
-      made[type] ||= labelTex(names[type] || type);
+      const u = sp.userData.unit, text = `${names[u.type] || u.type} · ${u.area} ${names.m2 || "m²"}`;
+      made[text] ||= labelTex(text);
       sp.material.map?.dispose?.();
-      sp.material.map = made[type]; sp.material.needsUpdate = true;
+      sp.material.map = made[text]; sp.material.needsUpdate = true;
     }
   }
 
@@ -658,19 +598,26 @@ export function createSection(canvas, shade) {
   addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
   // keeps the visitor clear of the walls and inside the balustrade
   function keepClear(T, x, z) {
-    const R = WT / 2 + 0.27;
-    for (let n = 0; n < 3; n++) {
-      for (const [x1, z1, x2, z2] of T.L.walls) {
-        const dx = x2 - x1, dz = z2 - z1, l2 = dx * dx + dz * dz, u = l2 ? clamp(((x - x1) * dx + (z - z1) * dz) / l2) : 0, cx = x1 + dx * u, cz = z1 + dz * u, d = Math.hypot(x - cx, z - cz);
-        if (d < R && d > 1e-4) { x = cx + ((x - cx) / d) * R; z = cz + ((z - cz) / d) * R; }
+    const d0 = 0.05, gates = T.fit.gates();
+    const clear = (rects, R) => {
+      for (const [x0, z0, x1, z1] of rects) {
+        const cx = clamp(x, x0, x1), cz = clamp(z, z0, z1), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+        if (d >= R) continue;
+        if (d > 1e-4) { x = cx + (dx / d) * R; z = cz + (dz / d) * R; }
+        else {   // inside it: out by its nearest face
+          const m = Math.min(x - x0, x1 - x, z - z0, z1 - z);
+          if (m === x - x0) x = x0 - R; else if (m === x1 - x) x = x1 + R; else if (m === z - z0) z = z0 - R; else z = z1 + R;
+        }
       }
+    };
+    for (let n = 0; n < 3; n++) {
+      clear(T.fit.solids, 0.16);   // furniture, with a little less room kept than from a wall
+      clear(gates, 0.27);          // lift doors that are shut
+      clear(T.L.walls, 0.27);
       const over = edgeDist(T.t, x, z) + 0.55;
       if (over > 0) {
-        const qx = Math.abs(x) - (T.t.w / 2 - T.t.r), qz = Math.abs(z) - (T.t.d / 2 - T.t.r);
-        let nx = 0, nz = 0;
-        if (qx > 0 && qz > 0) { const l = Math.hypot(qx, qz) || 1; nx = (Math.sign(x) * qx) / l; nz = (Math.sign(z) * qz) / l; }
-        else if (qx > qz) nx = Math.sign(x); else nz = Math.sign(z);
-        x -= nx * over; z -= nz * over;
+        const nx = edgeDist(T.t, x + d0, z) - edgeDist(T.t, x - d0, z), nz = edgeDist(T.t, x, z + d0) - edgeDist(T.t, x, z - d0), l = Math.hypot(nx, nz) || 1;
+        x -= (nx / l) * over; z -= (nz / l) * over;
       }
     }
     return [x, z];
@@ -759,7 +706,9 @@ export function createSection(canvas, shade) {
       T.ghost.visible = (cityK < 0.5 || (mine && open)) && walkK < 0.3;
       const sel = !!p && mine && !done, inside = mine && !done ? walkK : 0;
       T.hl.visible = sel && inside < 0.98; T.hl.material.opacity = 1 - inside;
-      T.ceil.visible = T.furn.visible = inside > 0.02; T.ceil.material.opacity = inside;
+      T.ceil.visible = inside > 0.02; T.ceil.material.opacity = inside;
+      T.lines.visible = inside < 0.98; T.lines.material.opacity = 1 - inside;
+      T.fit.update(dt, wx, wz, walk && mine && !done);
       T.liner.opacity = lerp(0.4, 0.12, inside); T.liner.roughness = lerp(0.08, 0.7, inside);
       T.glass.constant = inside > 0.5 ? Math.min(hh, y0) : hh;
       if (sel && T.hlType !== p.type) { T.hlType = p.type; T.hl.material.map = T.tex.pick[p.type]; T.hl.material.needsUpdate = true; }
@@ -785,7 +734,7 @@ export function createSection(canvas, shade) {
     const wholeY = lerp(T.H * 0.5, yFloor, 0.12), pickY = lerp(wholeY, h, openK), pickX = lerp(focus.x * 0.55, focus.x, openK), pickZ = lerp(focus.z * 0.55, focus.z, openK);
     look.set(lerp(0, pickX, homeK), lerp(clamp(h - 9, 5, HTOP), pickY, homeK), lerp(0, pickZ, homeK));   // the camera climbs with the cut, so the plan at the cut stays in view
     const tk = smooth(clamp(topK));
-    const dist = lerp(lerp(tall ? 168 : 128, lerp(tall ? 285 : 232, tall ? 98 : 76, openK), homeK), tall ? 96 : 60, tk);
+    const dist = lerp(lerp(tall ? 168 : 128, lerp(tall ? 285 : 232, tall ? 108 : 86, openK), homeK), tall ? 108 : 74, tk);
     const el = clamp(lerp(lerp(0.74, lerp(0.2, 0.95, openK), homeK), 1.5, tk) + pitch, 0.06, 1.52);
     const azFree = lerp(tall ? -1.2 + s.struct * 0.7 : -0.7 + s.struct * 1.0, -0.45 * (s.dir || 1), homeK) + (s.mx || 0) * 0.12;   // on a phone it looks along the podium, so the towers can be larger
     const azPlan = focus.rot + Math.round((azFree - focus.rot) / (Math.PI / 2)) * (Math.PI / 2);                                // from above, the plan sits square on the screen
@@ -798,7 +747,7 @@ export function createSection(canvas, shade) {
       // the balcony of the chosen home; `side` steps on round the tower, one home's balcony at a time
       const n = T.ring.length, i = T.ring.indexOf(T.stand[p.type] || T.ring[0]) + (p.side | 0), spot = T.ring[((i % n) + n) % n], turns = Math.floor(i / n) * 2 * Math.PI;
       vTh = lerp(vTh, spot.th + turns, 0.07); vHead = lerp(vHead, spot.fa + turns, 0.07);
-      const [x, z] = ringAt(T.t, vTh, 0.6);
+      const [x, z] = ringAt(T.t, vTh, 0.95);
       onFloor(x, z, eyeY + 1.62); facing(vHead + focus.rot + lookYaw, -0.1 + lookPitch, 80);
       camera.position.lerp(eye, e); look.lerp(aim, e);
     }
@@ -837,5 +786,5 @@ export function createSection(canvas, shade) {
     renderer.render(scene, camera);
   }
 
-  return Object.assign(api, { set, resize, setText, floorAt, prepare, city: () => panoState === 2, steer: (f, turn) => { steerF = f; steerT = turn; } });
+  return Object.assign(api, { set, resize, setText, floorAt, prepare, has: (i, type) => towers[i].L.units.some((u) => u.type === type), city: () => panoState === 2, steer: (f, turn) => { steerF = f; steerT = turn; } });
 }

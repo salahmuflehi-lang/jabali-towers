@@ -33,7 +33,7 @@ const RAIL = ["rPlot", "rBlue", "rStruct", "rFacade", "rHome", "rInside", "rWher
 const T = {
   en: {
     loading: "Raising floor", navHomes: "Homes", navInside: "Step inside", navAmen: "Amenities", navTatu: "Tatu City", navInvest: "Ownership",
-    book: "Book a call", choose: "Choose your home", hint: "Scroll to build", floorLbl: "Floor", of: "of",
+    book: "Book a call", choose: "Choose your home", hint: "Scroll to build", madeBy: "Made by", floorLbl: "Floor", of: "of",
     h0eyebrow: "Tatu City · Kenya", h0: "Live above <em>the ordinary.</em>",
     h0p: "Two towers of 31 and 20 storeys in the heart of Tatu City. Scroll, and watch this plot become your home.",
     h1eyebrow: "02 · Blueprint", h1: "Drawn for light, views and air.",
@@ -81,11 +81,11 @@ const T = {
     r4s: "Export and logistics", r4p: "Saudi export platform supplying construction materials to the project.",
     r5s: "Investment partner", r5p: "Part of Mabani Aljazeera Group, which has taken an equity stake in Jabali Towers.",
     kEyebrow: "Talk to us", kTitle: "Find the floor that is <em>yours.</em>", kP: "Swan Properties will walk you through availability, prices and payment plans.",
-    foot1: "Pictures of the finished towers are artist's impressions placed on real drone photographs of the site. Areas shown are for the plan types pictured. The floor layout in the section model is indicative. The view from each floor is built from a real 360° drone photograph taken at the plot, 81 m above the ground, and is indicative.", cutHint: "Drag to rotate · indicative floor layout", to3d: "Show the 3D model", toPhoto: "Show the photoreal film", rangeJoin: " to ", m3d: "3D", mTop: "From above", mWalk: "Walk inside", mView: "View out", sides: "Other sides", sidePrev: "Previous side", sideNext: "Next side", flUp: "Up one floor", flDown: "Down one floor", hintWalk: "Arrow keys or the pad to walk · drag to look · press the floor to go there · indicative layout",
+    foot1: "Pictures of the finished towers are artist's impressions placed on real drone photographs of the site. Areas shown are for the plan types pictured. The floor layout in the section model is one typical floor of each tower from the architect's detail design plans (levels 13 to 19 of the taller tower, levels 8 to 16 of the other); other levels differ. The view from each floor is built from a real 360° drone photograph taken at the plot, 81 m above the ground, and is indicative.", cutHint: "Drag to rotate · architect's typical floor plan", to3d: "Show the 3D model", toPhoto: "Show the photoreal film", rangeJoin: " to ", m3d: "3D", mTop: "From above", mWalk: "Walk inside", mView: "View out", sides: "Other sides", sidePrev: "Previous side", sideNext: "Next side", flUp: "Up one floor", flDown: "Down one floor", hintWalk: "Arrow keys or the pad to walk · drag to look · press the floor to go there · architect's layout · finishes indicative",
   },
   ar: {
     loading: "نرفع الطابق", navHomes: "الوحدات", navInside: "من الداخل", navAmen: "المرافق", navTatu: "تاتو سيتي", navInvest: "التملّك",
-    book: "احجز مكالمة", choose: "اختر وحدتك", hint: "مرّر للأسفل لتبني البرج", floorLbl: "الطابق", of: "من",
+    book: "احجز مكالمة", choose: "اختر وحدتك", hint: "مرّر للأسفل لتبني البرج", madeBy: "من إعداد", floorLbl: "الطابق", of: "من",
     h0eyebrow: "تاتو سيتي · كينيا", h0: "سكنٌ راقٍ <em>في أحضان الطبيعة.</em>",
     h0p: "برجان من 31 و20 طابقًا في قلب تاتو سيتي. مرّر للأسفل وشاهد هذه الأرض تتحوّل إلى بيتك.",
     h1eyebrow: "02 · المخطط", h1: "تصميمٌ للضوء والإطلالة والهواء.",
@@ -133,7 +133,7 @@ const T = {
     r4s: "التصدير والخدمات اللوجستية", r4p: "منصة تصدير سعودية تورّد مواد البناء للمشروع.",
     r5s: "الشريك المستثمر", r5p: "إحدى شركات مجموعة مباني الجزيرة التي استثمرت في أبراج جبالي.",
     kEyebrow: "تواصل معنا", kTitle: "اختر الطابق الذي <em>يناسبك.</em>", kP: "فريق «سوان العقارية» يشرح لك المتاح والأسعار وخطط الدفع.",
-    foot1: "صور الأبراج المكتملة تصوّرات فنية مركّبة على صور جوية حقيقية للموقع. المساحات المذكورة تخص نماذج المخططات المعروضة. مخطط الطابق في المجسّم المقطعي استرشادي. الإطلالة من كل طابق مبنية على صورة جوية حقيقية 360° التُقطت من الموقع على ارتفاع 81 م فوق الأرض، وهي استرشادية.", cutHint: "اسحب للتدوير · مخطط الطابق استرشادي", to3d: "عرض المجسّم الثلاثي الأبعاد", toPhoto: "عرض الفيلم الواقعي", rangeJoin: " و", m3d: "ثلاثي الأبعاد", mTop: "من الأعلى", mWalk: "تجوّل في الداخل", mView: "الإطلالة", sides: "جهات أخرى", sidePrev: "الجهة السابقة", sideNext: "الجهة التالية", flUp: "طابق للأعلى", flDown: "طابق للأسفل", hintWalk: "الأسهم أو القرص للمشي · اسحب للنظر · اضغط على الأرضية للذهاب إليها · مخطط استرشادي",
+    foot1: "صور الأبراج المكتملة تصوّرات فنية مركّبة على صور جوية حقيقية للموقع. المساحات المذكورة تخص نماذج المخططات المعروضة. مخطط الطابق في المجسّم المقطعي هو طابق نموذجي واحد لكل برج من مخططات التصميم التفصيلي للمعماري (المستويات 13 إلى 19 في البرج الأعلى، و8 إلى 16 في الآخر)، وتختلف بقية الطوابق. الإطلالة من كل طابق مبنية على صورة جوية حقيقية 360° التُقطت من الموقع على ارتفاع 81 م فوق الأرض، وهي استرشادية.", cutHint: "اسحب للتدوير · مخطط الطابق النموذجي للمعماري", to3d: "عرض المجسّم الثلاثي الأبعاد", toPhoto: "عرض الفيلم الواقعي", rangeJoin: " و", m3d: "ثلاثي الأبعاد", mTop: "من الأعلى", mWalk: "تجوّل في الداخل", mView: "الإطلالة", sides: "جهات أخرى", sidePrev: "الجهة السابقة", sideNext: "الجهة التالية", flUp: "طابق للأعلى", flDown: "طابق للأسفل", hintWalk: "الأسهم أو القرص للمشي · اسحب للنظر · اضغط على الأرضية للذهاب إليها · مخطط المعماري · التشطيبات استرشادية",
   },
 };
 
@@ -156,6 +156,13 @@ let opened = false, viewing = false;   // a home has been chosen: its floor and 
 let topView = false, walking = false, side = 0;   // the open floor seen from straight above; the visitor walking inside it; which face of the tower the balcony view looks from
 const MODES = [["3d", "m3d"], ["top", "mTop"], ["walk", "mWalk"], ["view", "mView"]];
 function setMode(m) { opened = true; topView = m === "top"; walking = m === "walk"; viewing = m === "view"; side = 0; drawFinder(); }
+// The typical floor of each tower holds only some types of home, so the tower and the type are kept in step:
+// choosing a type goes to a tower that has it; choosing a tower keeps the type if that tower has it.
+function fitHome(byTower) {
+  if (!sect || sect.has(tower, HOMES[home].id)) return;
+  if (byTower) home = HOMES.map((h, i) => i).filter((i) => sect.has(tower, HOMES[i].id)).sort((a, b) => Math.abs(a - home) - Math.abs(b - home))[0] ?? home;   // the nearest size that tower has
+  else tower = [0, 1].find((i) => sect.has(i, HOMES[home].id)) ?? tower;
+}
 function closeHome() { opened = viewing = walking = topView = false; side = 0; drawFinder(); }
 // the lift: the page is scrolled to where the given floor sits in this chapter
 function goFloor(f) {
@@ -178,8 +185,8 @@ function drawFinder() {
   $("#finder").classList.toggle("walking", walking);
   shownFloor = -1; shownHint = "";
 }
-$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { home = +b.dataset.i; opened = true; drawFinder(); } });   // choosing a home opens its floor and its plan
-$("#towerTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { tower = +b.dataset.i; drawFinder(); } });
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { home = +b.dataset.i; fitHome(false); opened = true; drawFinder(); } });   // choosing a home opens its floor and its plan
+$("#towerTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { tower = +b.dataset.i; fitHome(true); drawFinder(); } });
 $("#modes").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setMode(b.dataset.m); });
 $("#closeHome").addEventListener("click", closeHome);
 $("#flUp").addEventListener("click", () => goFloor(floor + 1));
@@ -208,7 +215,6 @@ function applyLang() {
   document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   $$("[data-t]").forEach((el) => (el.innerHTML = t(el.dataset.t)));
   for (const [id, k] of [["#flUp", "flUp"], ["#flDown", "flDown"], ["#sideNext", "sideNext"], ["#sidePrev", "sidePrev"]]) $(id).setAttribute("aria-label", t(k));
-  $("#langNow").textContent = LANGS.find((l) => l[0] === lang)[1];
   $("#langMenu").innerHTML = LANGS.map(([id, name]) => `<li><button lang="${id}" data-lang="${id}" class="${id === lang ? "on" : ""}">${name}</button></li>`).join("");
   if (FONTS[lang] && !$(`link[data-font="${lang}"]`)) {   // the script's own typefaces, fetched the first time it is chosen
     const l = document.createElement("link");
@@ -221,21 +227,23 @@ function applyLang() {
   $("#rail").innerHTML = RAIL.map((k, i) => `<button data-go="${i === 0 ? 0 : i + 0.45}"><span>${t(k)}</span><i>${pad2(i + 1)}</i></button>`).join("");
   $("#toggle3d").textContent = t(document.body.classList.contains("photo") ? "to3d" : "toPhoto");
   photo.setText([t("tower31"), t("tower20")]);
-  sect?.setText({ studio: t("studio"), "1br": t("1br"), "2br": t("2br"), "3br": t("3br") });
+  sect?.setText({ studio: t("studio"), "1br": t("1br"), "2br": t("2br"), "3br": t("3br"), m2: { ar: "م²", ru: "м²" }[lang] });
   drawFinder();
   measure();
 }
-const langMenu = (open) => { $("#langMenu").hidden = !open; $("#lang").setAttribute("aria-expanded", open); };
-$("#lang").addEventListener("click", (e) => { e.stopPropagation(); langMenu($("#langMenu").hidden); });
+// The top bar keeps only the name, the maker's line and one menu button; the links, languages and the call button open from it.
+const menu = (open) => { $("#menu").hidden = !open; $("#burger").setAttribute("aria-expanded", open); };
+$("#burger").addEventListener("click", (e) => { e.stopPropagation(); menu($("#menu").hidden); });
 $("#langMenu").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   lang = b.dataset.lang; localStorage.setItem("jabali-lang", lang);
   if (asked) history.replaceState(null, "", location.pathname + location.hash);   // the link's language no longer applies
-  langMenu(false); applyLang();
+  menu(false); applyLang();
 });
-addEventListener("click", () => langMenu(false));
-addEventListener("keydown", (e) => { if (e.key === "Escape") langMenu(false); });
+addEventListener("click", (e) => { if (!e.target.closest("#menu") || e.target.closest("a")) menu(false); });   // a press outside, or on one of its links, shuts it
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#menu").hidden) { menu(false); $("#burger").focus(); } });
+addEventListener("scroll", () => { if (!$("#menu").hidden) menu(false); }, { passive: true });
 
 // ---------------------------------------------------------------------------
 // Scroll timeline. u runs 0..7 across the seven chapters of the film.
@@ -270,11 +278,12 @@ photo.setPlaces(PLACES);
 let sect = null;
 try { sect = createSection($("#cut"), $("#cutShade")); }
 catch (err) { console.warn("Section model unavailable, using the photographs only.", err); }
+fitHome(true);
 // A double press on a level of a tower goes straight inside that level; on an open floor, or beside the towers, it steps into the floor already chosen.
 if (sect) sect.onDouble = (hit) => {
   if (!$("#finder").classList.contains("on")) return;
   if (hit && !opened) {
-    if (hit.tower !== tower) tower = hit.tower;
+    if (hit.tower !== tower) { tower = hit.tower; fitHome(true); }
     goFloor(hit.floor);
   }
   setMode("walk");

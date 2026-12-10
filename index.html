@@ -11,13 +11,13 @@
 <meta property="og:description" content="Two towers of 31 and 20 storeys in the heart of Tatu City. Scroll, and watch the plot become a home.">
 <meta property="og:image" content="https://salahmuflehi-lang.github.io/jabali-towers/media/r-aerial.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23140b08'/%3E%3Cpath d='M9 26V7l6-2v21zM18 26V13l5-2v15z' fill='%23e9b27a'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23140b08'/%3E%3Cpath d='M9 26V7l6-2v21zM18 26V13l5-2v15z' fill='%23dda283'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Jost:wght@300;400;500&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --ink:#140b08; --ink2:#22140e; --paper:#f6efe6; --paper2:#eee1d0; --brown:#4b2a1c; --copper:#c8743f; --brass:#e9b27a; --mint:#8cc9b8;
+  --ink:#140b08; --ink2:#22140e; --paper:#f6efe6; --paper2:#eee1d0; --brown:#4b2a1c; --copper:#b9694a; --brass:#dda283; --mint:#8cc9b8;
   --line:rgba(246,239,230,.18); --glass:rgba(22,12,9,.62);
   --display:"Marcellus","IBM Plex Sans Arabic",serif; --body:"Jost","IBM Plex Sans Arabic",system-ui,sans-serif;
   --pad:clamp(20px,4.5vw,64px);
@@ -65,7 +65,7 @@ html[dir=rtl] .btn:hover .arr{transform:scaleX(-1) translateX(4px)}
 #cut{visibility:hidden}
 #cutShade{background:radial-gradient(ellipse at 55% 50%,rgba(52,31,22,.84),rgba(16,9,6,.95) 78%)}
 body.cutting #film{cursor:grab;touch-action:pan-y pinch-zoom}
-#cutHint{position:absolute;left:50%;top:96px;transform:translateX(-50%);white-space:nowrap;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:rgba(246,239,230,.72);border:1px solid rgba(233,178,122,.4);border-radius:999px;padding:7px 16px;background:rgba(20,11,8,.45);opacity:0;transition:opacity .4s}
+#cutHint{position:absolute;left:50%;top:96px;transform:translateX(-50%);white-space:nowrap;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:rgba(246,239,230,.72);border:1px solid rgba(221,162,131,.4);border-radius:999px;padding:7px 16px;background:rgba(20,11,8,.45);opacity:0;transition:opacity .4s}
 html:is([lang=ar],[lang=hi],[lang=zh]) #cutHint{letter-spacing:0;font-size:13px}
 /* colour key for the home types in the section model */
 #cutKey{position:absolute;left:50%;top:138px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font-size:12px;color:rgba(246,239,230,.82);white-space:nowrap;opacity:0;transition:opacity .4s}
@@ -79,10 +79,10 @@ body.photo #gl{display:none} body.photo #photo{display:block}
 #photo .grp img,#photo .grp svg{position:absolute;inset:0;width:100%;height:100%;max-width:none}
 #photo .grp img{object-fit:fill;user-select:none}
 #photo svg path{fill:none;stroke:var(--brass);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#photo .blue path{filter:drop-shadow(0 0 5px rgba(233,178,122,.7))}
+#photo .blue path{filter:drop-shadow(0 0 5px rgba(221,162,131,.7))}
 #photo .blue path.thin{stroke-width:1;opacity:.7}
 #photo .level{stroke:#fff;stroke-width:1.5;filter:drop-shadow(0 0 6px #fff);transition:opacity .3s}
-#photo .band{fill:rgba(233,178,122,.42);stroke:#ffe2bd;stroke-width:1.5;filter:drop-shadow(0 0 9px rgba(255,200,140,.95));opacity:0;transition:opacity .35s,y .25s,x .25s,width .25s}
+#photo .band{fill:rgba(221,162,131,.42);stroke:#ffe2bd;stroke-width:1.5;filter:drop-shadow(0 0 9px rgba(255,200,140,.95));opacity:0;transition:opacity .35s,y .25s,x .25s,width .25s}
 #photo .tag{position:absolute;transform:translateY(-50%);white-space:nowrap;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);text-shadow:0 1px 8px #000;opacity:0;padding-inline-start:14px}
 #photo .tag::before{content:"";position:absolute;left:0;top:50%;width:9px;height:1px;background:currentColor}
 /* the storey counts are written along their dimension lines, as on an elevation drawing */
@@ -96,8 +96,8 @@ html:is([lang=ar],[lang=hi],[lang=zh]) #photo .dimTag{letter-spacing:0;font-size
 #photo .pickTag::before{display:none}
 #photo .pickTag.mid{transform:translate(-50%,-175%)}
 html:is([lang=ar],[lang=hi],[lang=zh]) #photo .tag{letter-spacing:0;font-size:13.5px}
-#photo .arc{stroke-width:1.6;filter:drop-shadow(0 0 5px rgba(233,178,122,.8))}
-#photo .dot{fill:var(--brass);opacity:0;transition:opacity .3s;filter:drop-shadow(0 0 6px rgba(233,178,122,.9))}
+#photo .arc{stroke-width:1.6;filter:drop-shadow(0 0 5px rgba(221,162,131,.8))}
+#photo .dot{fill:var(--brass);opacity:0;transition:opacity .3s;filter:drop-shadow(0 0 6px rgba(221,162,131,.9))}
 #stage{position:fixed;inset:0;z-index:2;pointer-events:none}
 #stage::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,11,8,.55) 0,transparent 22%,transparent 55%,rgba(20,11,8,.6) 100%)}
 /* daylight photographs are brighter than the 3D scene, so the text gets a deeper shade behind it */
@@ -120,27 +120,32 @@ html:is([lang=ar],[lang=hi],[lang=zh]) .hint{letter-spacing:0;font-size:14px}
 .brand{font-family:"Marcellus",serif;text-decoration:none;line-height:1;display:grid;justify-items:center}
 .brand b{font-weight:400;font-size:26px;letter-spacing:.06em}
 .brand span{font-family:"Jost",sans-serif;font-size:10px;letter-spacing:.52em;margin-inline-start:.52em;margin-top:3px}
-#top nav{display:flex;gap:26px;font-size:14.5px}
-#top nav a{text-decoration:none;opacity:.86;font-weight:400}
-#top nav a:hover{opacity:1;color:var(--copper)}
-.tools{display:flex;align-items:center;gap:10px}
-.chip{padding:9px 16px;border-radius:999px;border:1px solid currentColor;font-size:13.5px;font-weight:400;opacity:.9}
-/* language menu */
-.langbox{position:relative}
-#lang{display:flex;align-items:center;gap:7px}
-#lang i{font-style:normal;font-size:9px;opacity:.7;transition:transform .2s}
-#lang[aria-expanded=true] i{transform:rotate(180deg)}
-#langMenu{position:absolute;top:calc(100% + 10px);inset-inline-end:0;min-width:172px;margin:0;padding:6px;list-style:none;background:rgba(28,16,11,.96);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 44px rgba(0,0,0,.45);color:var(--paper)}
-#langMenu[hidden]{display:none}
-#langMenu button{display:block;width:100%;text-align:start;padding:9px 14px;border-radius:10px;font-size:15px;font-weight:400;line-height:1.35;font-family:"Jost","IBM Plex Sans Arabic","Noto Sans SC","Hind","Nirmala UI","Microsoft YaHei",system-ui,sans-serif}
-#langMenu button:hover{background:rgba(246,239,230,.08)}
-#langMenu button.on{color:var(--brass)}
-#langMenu button.on::after{content:"✓";float:inline-end;font-size:12px}
-#top .btn{padding:10px 20px;font-size:14px}
-#top.solid .chip{border-color:rgba(75,42,28,.4)}
-@media(max-width:900px){#top nav{display:none}}
-@media(max-width:520px){#top{padding:14px var(--pad);gap:10px}#top .btn{padding:8px 14px;font-size:13px}.chip{padding:7px 12px;font-size:12.5px}.brand b{font-size:21px}.brand span{font-size:8.5px}.tools{gap:7px}}
-@media(max-width:340px){#top .chip{display:none}}
+/* the name of who made the site stays in the middle of the top bar on every page */
+.made{position:absolute;left:50%;transform:translateX(-50%);margin:0;display:flex;align-items:baseline;gap:10px;font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
+.made span{opacity:.72}
+.made b{font-family:Marcellus,serif;font-weight:400;font-size:16px;letter-spacing:.06em;text-transform:none;color:var(--brass)}
+#top:not(.solid) .made{text-shadow:0 1px 10px rgba(20,11,8,.75)}
+#top.solid .made b{color:var(--copper)}
+html:is([lang=ar],[lang=hi],[lang=zh]) .made{letter-spacing:0;font-size:12.5px}
+/* everything else in the bar is folded into one menu button, so each page is seen whole */
+#burger{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid currentColor;display:grid;place-content:center;gap:5px;opacity:.9;transition:opacity .2s,background .2s}
+#burger:hover{opacity:1}
+#burger i{display:block;width:18px;height:1.5px;background:currentColor;transition:transform .25s,opacity .2s}
+#burger[aria-expanded=true] i:nth-child(1){transform:translateY(6.5px) rotate(45deg)}
+#burger[aria-expanded=true] i:nth-child(2){opacity:0}
+#burger[aria-expanded=true] i:nth-child(3){transform:translateY(-6.5px) rotate(-45deg)}
+#top:not(.solid):not(.dim) #burger{background:rgba(20,11,8,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#menu{position:absolute;top:calc(100% - 4px);inset-inline-end:var(--pad);width:min(300px,calc(100vw - 2*var(--pad)));max-height:calc(100svh - 90px);overflow:auto;padding:10px;display:grid;gap:8px;background:rgba(28,16,11,.96);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 44px rgba(0,0,0,.45);color:var(--paper);scrollbar-width:thin}
+#menu[hidden]{display:none}
+#menu nav{display:grid}
+#menu nav a{padding:11px 14px;border-radius:10px;text-decoration:none;font-size:16px;font-weight:400}
+#menu nav a:hover{background:rgba(246,239,230,.08);color:var(--brass)}
+#langMenu{list-style:none;margin:0;padding:12px 8px;display:flex;flex-wrap:wrap;gap:6px;border-block:1px solid var(--line)}
+#langMenu button{padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-size:13.5px;font-weight:400;line-height:1.35;font-family:"Jost","IBM Plex Sans Arabic","Noto Sans SC","Hind","Nirmala UI","Microsoft YaHei",system-ui,sans-serif}
+#langMenu button:hover{border-color:var(--paper)}
+#langMenu button.on{border-color:var(--brass);color:var(--brass)}
+#menu .btn{justify-content:center;margin:2px 4px 4px;padding:12px 20px;font-size:15px}
+@media(max-width:560px){#top{padding:14px var(--pad);gap:10px}.brand b{font-size:21px}.brand span{font-size:8.5px}#burger{width:40px;height:40px}.made{flex-direction:column;align-items:center;gap:1px;font-size:8.5px}.made b{font-size:14px}html:is([lang=ar],[lang=hi],[lang=zh]) .made{font-size:10.5px}}
 
 #rail{position:fixed;inset-inline-end:var(--pad);top:50%;transform:translateY(-50%);z-index:3;display:grid;gap:14px;font-size:13px;transition:opacity .4s}
 #rail button{text-shadow:0 1px 8px rgba(0,0,0,.9);display:flex;align-items:center;justify-content:flex-end;gap:12px;opacity:.5;transition:opacity .3s,color .3s;text-align:end}
@@ -397,18 +402,17 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 
 <header id="top">
   <a class="brand" href="#" data-go="0" aria-label="Jabali Towers"><b>JABALI</b><span>TOWERS</span></a>
-  <nav>
-    <a href="#" data-go="4.51" data-t="navHomes">Homes</a>
-    <a href="#" data-go="5.9" data-t="navInside">Step inside</a>
-    <a href="#amenities" data-t="navAmen">Amenities</a>
-    <a href="#tatu" data-t="navTatu">Tatu City</a>
-    <a href="#invest" data-t="navInvest">Ownership</a>
-  </nav>
-  <div class="tools">
-    <div class="langbox">
-      <button class="chip" id="lang" aria-haspopup="true" aria-expanded="false" aria-label="Language"><span id="langNow">English</span><i>▾</i></button>
-      <ul id="langMenu" hidden></ul>
-    </div>
+  <p class="made"><span data-t="madeBy">Made by</span><b dir="ltr">Salah Muflehi</b></p>
+  <button id="burger" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i><i></i></button>
+  <div id="menu" hidden>
+    <nav>
+      <a href="#" data-go="4.51" data-t="navHomes">Homes</a>
+      <a href="#" data-go="5.9" data-t="navInside">Step inside</a>
+      <a href="#amenities" data-t="navAmen">Amenities</a>
+      <a href="#tatu" data-t="navTatu">Tatu City</a>
+      <a href="#invest" data-t="navInvest">Ownership</a>
+    </nav>
+    <ul id="langMenu" aria-label="Language"></ul>
     <a class="btn solid" href="#contact" data-t="book">Book a call</a>
   </div>
 </header>
@@ -417,7 +421,7 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 <div id="stage">
   <div id="flash"></div>
   <div id="labels"></div>
-  <div id="cutHint">Drag to rotate · indicative floor layout</div>
+  <div id="cutHint">Drag to rotate · architect's typical floor plan</div>
   <div id="cutKey" aria-hidden="true"><span><i style="background:#cfe2dc"></i><b data-t="studio">Studio</b></span><span><i style="background:#f6dfc2"></i><b data-t="1br">One bedroom</b></span><span><i style="background:#ebe0a9"></i><b data-t="2br">Two bedrooms</b></span><span><i style="background:#eec6b1"></i><b data-t="3br">Three bedrooms</b></span></div>
   <div id="floor"><span data-t="floorLbl">Floor</span><b id="floorN">00</b><span id="floorOf">of 31</span><i id="floorTicks"><i></i></i></div>
 
@@ -425,10 +429,6 @@ footer button{text-decoration:underline;text-underline-offset:3px}
     <p class="eyebrow" data-t="h0eyebrow">Tatu City · Kenya</p>
     <h1 data-t="h0">Live above <em>the ordinary.</em></h1>
     <p class="lede" data-t="h0p">Two towers of 31 and 20 storeys in the heart of Tatu City. Scroll, and watch this plot become your home.</p>
-    <div class="cta">
-      <a class="btn solid" href="#contact"><span data-t="book">Book a call</span> <span class="arr">→</span></a>
-      <a class="btn ghost" href="#" data-go="4.51" data-t="choose">Choose your home</a>
-    </div>
     <p class="hint"><i></i><span data-t="hint">Scroll to build</span></p>
   </div>
 
