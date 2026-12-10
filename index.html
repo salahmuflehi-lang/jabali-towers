@@ -187,7 +187,8 @@ html:is([lang=ar],[lang=hi],[lang=zh]) #floor{letter-spacing:0;font-size:14px}
    floor to floor; choosing a home opens that floor, its plan, and the view from its balcony */
 #finder{position:absolute;inset-inline:var(--pad);bottom:20px;margin-inline:auto;max-width:1180px;opacity:0;visibility:hidden}
 #finder.on{visibility:visible}
-#finder.on .dock,#finder.on.opened:not(.viewing):not(.walking) #planCard,#finder.on.opened #modes,#finder.on.viewing #sides,#finder.on.walking #pad{pointer-events:auto}
+#finder.on .dock,#finder.on.opened:not(.viewing):not(.walking) #planCard,#finder.on.opened #modes,#finder.on.viewing #sides,#finder.on.walking #pad,#finder.on #foldUp{pointer-events:auto}
+#foldUp,#foldDown{display:none}
 .dock{background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:22px;padding:14px 20px 16px;display:grid;gap:12px}
 .dock{grid-template-columns:minmax(0,1fr)}
 .dock .row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;min-width:0}
@@ -209,14 +210,19 @@ html:is([lang=ar],[lang=hi],[lang=zh]) #floor{letter-spacing:0;font-size:14px}
 #modes,#sides,#pad{position:absolute;bottom:calc(100% + 14px);opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
 #modes{inset-inline-end:0;flex-wrap:nowrap;gap:4px;padding:5px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:999px}
 #modes button{padding:8px 16px;font-size:13.5px;white-space:nowrap;border-color:transparent;flex:none}
+#modes .dn{margin-inline-start:6px;border-color:var(--line);color:var(--brass)}
+#modes .dn.on{background:rgba(157,182,234,.16);border-color:rgba(157,182,234,.5);color:#dbe6ff}
+/* walking inside a home: the page itself stays put, so looking up or down never changes the level */
+html.walklock,html.walklock body{touch-action:none;overscroll-behavior:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #finder.opened #modes,#finder.viewing #sides,#finder.walking #pad{opacity:1;visibility:visible}
 #sides{inset-inline-start:0;display:flex;align-items:center;gap:12px;padding:5px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:999px;font-size:13.5px}
 #sides button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);font-size:20px;line-height:1;padding-bottom:3px;transition:background .2s,color .2s}
 #sides button:hover{background:var(--paper);color:var(--brown)}
 html[dir=rtl] #sides button{transform:scaleX(-1)}
-#pad{inset-inline-start:0;width:118px;height:118px;border-radius:50%;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);touch-action:none;cursor:grab;display:grid;place-items:center}
-#pad::before{content:"▲";position:absolute;top:9px;font-size:9px;color:var(--brass);opacity:.8}
-#pad i{width:46px;height:46px;border-radius:50%;background:var(--paper);opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.4);pointer-events:none}
+#pad{inset-inline-start:0;width:100px;height:100px;border-radius:50%;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);touch-action:none;cursor:grab;display:grid;place-items:center}
+#pad::before{content:"▲";position:absolute;top:7px;font-size:8px;color:var(--brass);opacity:.8}
+#pad i{width:40px;height:40px;border-radius:50%;background:var(--paper);opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.4);pointer-events:none}
 html:is([lang=ar],[lang=hi],[lang=zh]) .dock .ttl{letter-spacing:0;font-size:14px}
 /* the plan of the chosen home opens above the dock */
 #planCard{position:absolute;bottom:calc(100% + 14px);inset-inline-start:0;width:300px;background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:20px;padding:16px;display:grid;gap:12px;opacity:0;transform:translateY(12px);transition:opacity .45s,transform .45s}
@@ -245,9 +251,20 @@ html:is([lang=ar],[lang=hi],[lang=zh]) .pc-k span{letter-spacing:0;font-size:13p
   .lift button{width:28px;height:28px}
   #modes{inset-inline:0;bottom:calc(100% + 8px);overflow-x:auto;scrollbar-width:none;border-radius:16px}
   #modes::-webkit-scrollbar{display:none}
-  #modes button{padding:7px 12px;font-size:13px;flex:1 0 auto}
+  #modes button{padding:7px 8px;font-size:13px;flex:1 0 auto}
+  #modes .dn{flex:0 0 auto;margin-inline-start:2px;padding:7px 11px}
+  #modes .dn span{display:none}
   #sides,#pad{bottom:calc(100% + 62px)}
-  #pad{width:104px;height:104px}
+  #pad{width:78px;height:78px}
+  #pad i{width:32px;height:32px}
+  /* phones: with a home open the bar can be put away, so the room or the view has the whole screen; one button brings it back */
+  #finder.opened #foldDown{display:block;order:4;flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);font-size:15px;line-height:1}
+  #finder.folded .dock,#finder.folded #modes,#finder.folded #planCard{display:none}
+  #finder.folded #foldUp{display:flex;align-items:center;gap:8px;width:max-content;max-width:60%;margin-inline-start:auto;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-size:13px;color:var(--paper)}
+  #foldUp span{color:var(--brass);font-size:12px}
+  #foldUp b{font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #finder.folded #sides,#finder.folded #pad{bottom:0}
+  #finder.folded #sides span{display:none}
   .dock .step{width:100%;font-size:13.5px}
   .dock .tabs{width:100%;overflow-x:auto;scrollbar-width:none}
   .dock #tabs{-webkit-mask-image:linear-gradient(to var(--end,right),#000 86%,transparent);mask-image:linear-gradient(to var(--end,right),#000 86%,transparent)}
@@ -308,19 +325,11 @@ section.pad{padding:clamp(70px,11vw,150px) var(--pad)}
 #design{background:#000;height:260svh}
 #design .pin{position:sticky;top:0;height:100svh;overflow:hidden;display:grid;place-items:center}
 #design video{width:min(100%,177.8svh);height:auto;max-height:100svh;object-fit:contain}
-#design .txt{position:absolute;inset-inline-start:var(--pad);bottom:clamp(36px,8vh,90px);max-width:480px;display:grid;gap:16px}
 #design .bar{position:absolute;inset-inline:var(--pad);bottom:22px;height:1px;background:var(--line)}
 #design .bar i{display:block;height:100%;width:0;background:var(--brass)}
-/* wide screens: the words stand beside the model, never across it */
-@media(min-width:900px){
-  #design video{transform:translateX(15vw)}
-  html[dir=rtl] #design video{transform:translateX(-15vw)}
-  #design .txt{max-width:min(400px,30vw);bottom:auto;top:50%;transform:translateY(-50%)}
-}
 @media(max-width:899px){
   /* phones: the render is enlarged past the screen edges, since only its black margins are lost */
-  #design .pin{place-items:start center}
-  #design video{width:min(185vw,105svh);max-width:none;margin-top:max(76px,12svh);justify-self:left;margin-left:calc(50vw - min(185vw,105svh)/2)}
+  #design video{width:min(185vw,105svh);max-width:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
 }
 
 .amen{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
@@ -464,12 +473,14 @@ footer button{text-decoration:underline;text-underline-offset:3px}
     <div id="pad" aria-hidden="true"><i></i></div>
     <div id="sides"><button id="sidePrev" aria-label="Previous side">‹</button><span data-t="sides">Other sides</span><button id="sideNext" aria-label="Next side">›</button></div>
     <div class="tabs" id="modes"></div>
+    <button id="foldUp" aria-expanded="false"><span aria-hidden="true">▴</span> <b id="foldTxt">Choose your home</b></button>
     <div class="dock">
       <div class="row">
         <span class="ttl" data-t="fTitle">Choose your home</span>
         <div class="tabs" id="towerTabs"></div>
-        <span class="how" data-t="fHow">Scroll to move up and down · double-press a level to step inside</span>
+        <span class="how" id="how">Scroll to move up and down · double-press a level to step inside</span>
         <div class="lift"><button id="flDown" aria-label="Down one floor">▼</button><b id="flNow">18</b><button id="flUp" aria-label="Up one floor">▲</button></div>
+        <button id="foldDown" aria-expanded="true" aria-label="Hide">▾</button>
       </div>
       <div class="row">
         <span class="step" id="fStep"></span>
@@ -522,11 +533,7 @@ footer button{text-decoration:underline;text-underline-offset:3px}
   <section id="design">
     <div class="pin">
       <video id="turn" data-src="media/turntable.mp4" muted playsinline preload="none"></video>
-      <div class="txt">
-        <p class="eyebrow" data-t="dEyebrow">The architecture</p>
-        <h2 data-t="dTitle">Two towers, <em>every side.</em></h2>
-        <p class="lede" data-t="dP">Scroll to turn the model. This is the architect's own render of Jabali Towers.</p>
-      </div>
+      <p class="sr" data-t="dP">Scroll to turn the model. This is the architect's own render of Jabali Towers.</p>
       <div class="bar"><i id="turnBar"></i></div>
     </div>
   </section>
@@ -646,6 +653,6 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 <div class="modal" id="player"><button class="x" aria-label="Close">✕</button><video controls playsinline></video></div>
 <div class="modal" id="planView"><button class="x" aria-label="Close">✕</button><img alt=""></div>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>
