@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" class="solo">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -324,6 +324,11 @@ html:is([lang=ar],[lang=hi],[lang=zh]) .pc-k span{letter-spacing:0;font-size:13p
 /* scroll length of the film */
 #film{position:relative;z-index:1}
 .ch{height:calc(var(--h)*1svh)}
+/* Home only: the page is the home finder and nothing else. The film, the sections after it and the links to them are
+   switched off, not removed; opening the page with ?full at the end of its address brings them all back. */
+html.solo .ch{display:none}
+html.solo .ch:nth-child(5){display:block;height:380svh}
+html.solo .after,html.solo footer,html.solo #rail,html.solo .copy,html.solo #inside,html.solo #where,html.solo #labels,html.solo #flash,html.solo #menu nav,html.solo #menu>a.btn,html.solo .acts a.btn{display:none}
 
 /* sections after the film */
 .after{position:relative;z-index:4}
@@ -666,6 +671,6 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 <div class="modal" id="player"><button class="x" aria-label="Close">✕</button><video controls playsinline></video></div>
 <div class="modal" id="planView"><button class="x" aria-label="Close">✕</button><img alt=""></div>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

@@ -140,6 +140,9 @@ const T = {
 Object.assign(T, MORE);   // French, Chinese, Russian, Hindi and Swahili: see lang.js
 // The language comes from a link (?lang=fr), else the visitor's last choice, else English.
 const asked = new URLSearchParams(location.search).get("lang");
+// Home only: the page is the home finder alone. The rest of the site is switched off unless the address ends in ?full.
+const SOLO = !new URLSearchParams(location.search).has("full");
+document.documentElement.classList.toggle("solo", SOLO);
 let lang = T[asked] ? asked : localStorage.getItem("jabali-lang");
 if (!T[lang]) lang = "en";
 const t = (k) => T[lang][k] ?? T.en[k] ?? k;
@@ -170,7 +173,7 @@ function closeHome() { opened = viewing = walking = topView = false; side = 0; l
 // the lift: the page is scrolled to where the given floor sits in this chapter
 function goFloor(f) {
   const top = TOWERS[tower].floors, k = (clamp(f, FLOOR_MIN, top) - FLOOR_MIN) / (top - FLOOR_MIN);
-  const y = Math.round(tops[4] + heights[4] * (0.22 + 0.58 * k));
+  const y = Math.round(SOLO ? tops[4] + soloSpan() * (0.01 + 0.58 * k) / 0.6 : tops[4] + heights[4] * (0.22 + 0.58 * k));
   if (walking) lockY = y;
   scrollTo(0, y);
 }
@@ -301,14 +304,16 @@ function measure() {
   chapters.forEach((c, i) => { tops[i] = c.offsetTop; heights[i] = c.offsetHeight; });
   filmEnd = film.offsetTop + film.offsetHeight;
 }
+const soloSpan = () => Math.max(1, heights[4] - vh);   // home only: the whole length of the page is the lift
 function goTo(u) {
+  if (SOLO) return;
   const i = Math.min(chapters.length - 1, Math.floor(u));
   scrollTo({ top: tops[i] + heights[i] * (u - i), behavior: "smooth" });
 }
 document.addEventListener("click", (e) => {
   const g = e.target.closest("[data-go]");
   if (lockY !== null && (g || e.target.closest('a[href^="#"]'))) closeHome();   // a link to another part of the page ends the walk
-  if (g) { e.preventDefault(); goTo(+g.dataset.go); }
+  if (g) { e.preventDefault(); if (SOLO) closeHome(); else goTo(+g.dataset.go); }   // home only: the name in the bar goes back to the towers
 }, true);
 // While the visitor walks inside a home the page does not scroll, so the wheel, a swipe or the keyboard cannot change the level.
 addEventListener("wheel", (e) => { if (lockY !== null && !(e.target instanceof Element && e.target.closest("#menu,.modal"))) e.preventDefault(); }, { passive: false });
@@ -372,7 +377,8 @@ function frame(now) {
   mx += (tmx - mx) * 0.05; my += (tmy - my) * 0.05;
 
   let u = 0, uCam = 0;
-  for (let i = 0; i < chapters.length; i++) {
+  if (SOLO) { u = 4.21 + 0.6 * clamp((sy - tops[4]) / soloSpan()); uCam = 5; }   // home only: the page runs from the lowest level of homes to the highest
+  else for (let i = 0; i < chapters.length; i++) {
     const p = clamp((sy - tops[i]) / heights[i]);
     u += p;
     // the camera eases inside each chapter, so every chapter starts and ends on a held shot
@@ -475,7 +481,7 @@ function frame(now) {
 
   // turntable: scrub the architect's 360 render
   const r = els.design.getBoundingClientRect();
-  if (!els.turn.getAttribute("src") && r.top < vh * 3) { els.turn.src = els.turn.dataset.src; els.turn.preload = "auto"; els.turn.load(); }   // fetched only when the visitor gets near it
+  if (!SOLO && !els.turn.getAttribute("src") && r.top < vh * 3) { els.turn.src = els.turn.dataset.src; els.turn.preload = "auto"; els.turn.load(); }   // fetched only when the visitor gets near it
   if (r.top < vh && r.bottom > 0 && els.turn.duration) {
     const p = clamp(-r.top / (r.height - vh));
     const want = p * (els.turn.duration - 0.05);
@@ -515,8 +521,9 @@ if (!reduce && "IntersectionObserver" in window) {
     seen.observe(el);
   });
 }
-setView(localStorage.getItem("jabali-view") === "3d" && !reduce ? "3d" : "photo");
+setView(!SOLO && localStorage.getItem("jabali-view") === "3d" && !reduce ? "3d" : "photo");
 measure();
+if (SOLO) { history.scrollRestoration = "manual"; goFloor(floor); sy = scrollY; }   // home only: the page opens part-way up the tower, with levels above and below
 requestAnimationFrame(frame);
 {
   let n = 0;
