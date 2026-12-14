@@ -9,7 +9,8 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { TOWERS as FILM, POD, FH, shell, canvasTex, latticeTex, podiumTex } from "./scene.js";
 import { PLANS } from "./plans.js";
-import { fitOut } from "./fitout.js?v=5";
+import { fitOut, wetRooms } from "./fitout.js?v=9";
+import { daylightField, daylit, cornerShade } from "./light.js?v=9";
 
 // The towers here take the size of the real floors, which are larger than the ones in the opening film, so they stand
 // further apart: about as far as on the architect's site plan.
@@ -153,7 +154,11 @@ function planTextures(t, L) {
   };
   const footprints = L.pieces.map(([, x, z, w, d]) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
 
-  // The finishes are this site's own and indicative: oak boards in the homes, stone tiles in the lobbies, a timber deck outside.
+  // The floor finishes of the homes are the interior designer's (100% detailed design, December 2026), drawn here from
+  // the schedule's sizes and samples: wood-look ceramic planks 19.5 x 120 cm in living rooms and bedrooms, cream tiles
+  // 60 x 60 cm in bathrooms, salmon tiles 30 x 30 cm on the balconies. Lobbies and corridors are not in that schedule:
+  // their stone tiles are this site's own and indicative.
+  const wet = wetRooms(L);
   const floor = sheet(fk, (g) => {
     const r = rnd(t.seed * 31 + 5);
     path(g, L.edge); g.clip();
@@ -163,28 +168,50 @@ function planTextures(t, L) {
     for (let x = -hw - 1; x < hw + 1; x += 0.8) for (let z = -hd - 1; z < hd + 1; z += 0.8) {
       const v = r(); g.fillStyle = v < 0.5 ? `rgba(255,250,240,${0.35 + v * 0.5})` : `rgba(226,214,198,${v})`; g.fillRect(x + 0.012, z + 0.012, 0.776, 0.776);
     }
+    g.save();
     g.beginPath(); for (const u of L.units) { u.poly.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
     g.clip();
-    g.fillStyle = "#8f6f4f"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);                                  // the homes: oak boards
-    for (let z = -hd - 1; z < hd + 1; z += 0.125) for (let x = -hw - 1 - r() * 1.6; x < hw + 1;) {
-      const len = 1.2 + r() * 1.2;
-      g.fillStyle = `hsl(${29 + r() * 3},${30 + r() * 5}%,${56 + r() * 3.5}%)`; g.fillRect(x, z + 0.006, len - 0.01, 0.116);
-      x += len;
+    g.fillStyle = "#7d705b"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);                                  // the homes: planks, each row set off from the last
+    for (let z = -hd - 1; z < hd + 1; z += 0.195) for (let x = -hw - 1 - r() * 1.2; x < hw + 1; x += 1.2) {
+      g.fillStyle = `hsl(${35 + r() * 5},${15 + r() * 5}%,${50.5 + r() * 4.5}%)`; g.fillRect(x, z + 0.004, 1.194, 0.187);
     }
-    for (let i = 0; i < 2600; i++) {   // a little grain along the boards
+    for (let i = 0; i < 2600; i++) {   // a little grain along the planks
       const x = -hw - 1 + r() * (t.w + 2), z = -hd - 1 + r() * (t.d + 2);
-      g.fillStyle = `rgba(${r() < 0.5 ? "70,42,22" : "255,236,208"},${0.03 + r() * 0.05})`; g.fillRect(x, z, 0.5 + r() * 1.4, 0.03);
+      g.fillStyle = `rgba(${r() < 0.5 ? "62,48,30" : "244,232,208"},${0.03 + r() * 0.05})`; g.fillRect(x, z, 0.5 + r() * 1.4, 0.03);
+    }
+    const ones = L.units.filter((u) => u.type === "1br");
+    if (ones.length) {   // the one-bedroom homes (the "Organic" show home): grey oak parquet in boards 19 x 220 cm
+      g.save();
+      g.beginPath(); for (const u of ones) { u.poly.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
+      g.clip();
+      g.fillStyle = "#4f463b"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
+      for (let z = -hd - 1; z < hd + 1; z += 0.19) for (let x = -hw - 1 - r() * 2.2; x < hw + 1; x += 2.2) {
+        g.fillStyle = `hsl(${28 + r() * 6},${11 + r() * 5}%,${39 + r() * 6}%)`; g.fillRect(x, z + 0.003, 2.195, 0.184);
+      }
+      for (let i = 0; i < 1400; i++) {
+        const x = -hw - 1 + r() * (t.w + 2), z = -hd - 1 + r() * (t.d + 2);
+        g.fillStyle = `rgba(${r() < 0.5 ? "40,30,20" : "226,214,196"},${0.03 + r() * 0.05})`; g.fillRect(x, z, 0.6 + r() * 1.5, 0.025);
+      }
+      g.restore();
+    }
+    g.restore();
+    g.beginPath(); for (const [a, b, c, d] of wet.runs) g.rect(a - 0.07, b - 0.07, c - a + 0.14, d - b + 0.14);   // the bathrooms: cream tiles
+    g.clip();
+    g.fillStyle = "#b9b1a2"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
+    for (let x = -hw - 1; x < hw + 1; x += 0.6) for (let z = -hd - 1; z < hd + 1; z += 0.6) {
+      g.fillStyle = `hsl(38,${17 + r() * 4}%,${78.5 + r() * 3}%)`; g.fillRect(x + 0.005, z + 0.005, 0.59, 0.59);
     }
     g.restore();
     shade(g, fk, 0.55, 0.5, L.walls); shade(g, fk, 0.16, 0.55, L.walls); shade(g, fk, 0.3, 0.45, footprints);
     g.fillStyle = "#b3a594"; g.fillRect(L.core[0], L.core[1], L.core[2] - L.core[0], L.core[3] - L.core[1]);   // lift and stair core
-    // the balconies: a timber deck between the glass wall and the edge of the slab
+    // the balconies, between the glass wall and the edge of the slab: salmon tiles with darker joints
     g.save(); g.beginPath();
     for (const pts of [L.edge, L.glass]) { pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
     g.clip("evenodd");
-    g.fillStyle = "#c9a27e"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
-    g.strokeStyle = "rgba(90,52,30,.28)"; g.lineWidth = 0.04;
-    for (let x = -hw - 1; x < hw + 1; x += 0.42) line(g, x, -hd - 1, x, hd + 1);
+    g.fillStyle = "#9c8373"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
+    for (let x = -hw - 1; x < hw + 1; x += 0.3) for (let z = -hd - 1; z < hd + 1; z += 0.3) {
+      g.fillStyle = `hsl(${21 + r() * 4},${33 + r() * 6}%,${61 + r() * 7}%)`; g.fillRect(x + 0.006, z + 0.006, 0.288, 0.288);
+    }
     g.restore();
     path(g, L.edge); g.strokeStyle = "#8a4b2c"; g.lineWidth = 0.16; g.stroke();
   });
@@ -206,10 +233,21 @@ function planTextures(t, L) {
     g.strokeStyle = "#31454f"; g.lineWidth = 0.2; path(g, L.glass); g.stroke();                              // the glass wall behind the balconies
   });
 
-  // the ceiling, seen when walking: plaster, shade along the walls, and small lights set into it (indicative)
+  // the ceiling, seen when walking: painted pure white as scheduled, and in the studios the textured grey-beige paint of
+  // their schedule. The shade along the walls and the small lights set into it are this site's own (indicative).
   const ceil = sheet(0.6, (g) => {
     path(g, L.edge); g.clip();
-    g.fillStyle = "#e6ddcf"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
+    g.fillStyle = "#ebe6dc"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
+    for (const u of L.units) if (u.type === "studio") {
+      const r = rnd(t.seed * 7 + 3);
+      g.save(); path(g, u.poly); g.clip();
+      g.fillStyle = "#c9c0b6"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
+      for (let i = 0; i < 900; i++) {
+        const x = -hw + r() * t.w, z = -hd + r() * t.d, rad = 0.3 + r() * 0.9, gl = g.createRadialGradient(x, z, 0, x, z, rad), ink = i % 2 ? "236,228,218" : "150,140,130";
+        gl.addColorStop(0, `rgba(${ink},${0.05 + r() * 0.07})`); gl.addColorStop(1, `rgba(${ink},0)`); g.fillStyle = gl; g.fillRect(x - rad, z - rad, rad * 2, rad * 2);
+      }
+      g.restore();
+    }
     shade(g, 0.6, 0.7, 0.4, L.walls);
     const free = (x, z) => inPoly(L.glass, x, z) && !L.walls.some(([x0, z0, x1, z1]) => x > x0 - 0.45 && x < x1 + 0.45 && z > z0 - 0.45 && z < z1 + 0.45);
     for (let x = -hw + 0.9; x < hw; x += 1.7) for (let z = -hd + 0.9; z < hd; z += 1.7) {
@@ -242,7 +280,7 @@ function glassTex(t) {
       const y = H - (f + 1) * fh;
       for (let b = 0; b < t.bays; b++) {
         const k = r();
-        g.fillStyle = k < 0.14 ? "#e2d3b9" : k < 0.3 ? "#9db2bd" : k < 0.68 ? "#7c95a3" : "#657f8e";
+        g.fillStyle = k < 0.07 ? "#e9e4dc" : k < 0.14 ? "#cdbda9" : k < 0.3 ? "#9db2bd" : k < 0.68 ? "#7c95a3" : "#657f8e";   // a few drawn curtains, in the white and beige sheers scheduled for the bedrooms
         g.fillRect(b * bw, y, bw, fh);
       }
       g.fillStyle = "#5a3524"; g.fillRect(0, y + fh - 7, W, 7);
@@ -252,16 +290,164 @@ function glassTex(t) {
   });
 }
 
-// The balustrade: terracotta slats under a bronze handrail, see-through between the slats.
+// The balustrade, as the developer's own pictures of the balconies show it: slender copper-coloured rods, most of them
+// upright and some leaning across to the next, under a flat handrail. No drawing here gives its sizes, so the height,
+// the spacing and the thickness of the rods are indicative.
+const RAIL = { h: 1.08, step: 0.115, rod: 0.009, inset: 0.07, bar: 0.1, thick: 0.035, color: "#c0703f", bay: 16 };
+// whether a rod leans across the gap after upright i: 1 foot here and head at the next, -1 the other way, 0 no rod
+const leanOf = (i) => { const k = Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1; return k < 0.24 ? 1 : k < 0.48 ? -1 : 0; };
+const around = (ring) => ring.reduce((l, p, i) => { const q = ring[(i + 1) % ring.length]; return l + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0);
+// From far off the rods are thinner than a dot of the screen, so there they are a picture of themselves: white where
+// there is a rod. One bay of sixteen uprights, repeated along the edge of the floor.
 function railTex() {
-  const t = canvasTex(64, 64, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = "#c27648"; for (let x = 4; x < w; x += 16) g.fillRect(x, 0, 8, h);
-    g.fillStyle = "#6e4a30"; g.fillRect(0, 0, w, 9);
-    g.fillStyle = "#b46a40"; g.fillRect(0, h - 6, w, 6);
+  const t = canvasTex(1024, 256, (g, w, h) => {
+    g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+    const gap = w / RAIL.bay, wide = (RAIL.rod * 3 / RAIL.step) * gap;   // drawn half as thick again as they are, so the far towers keep their copper veil
+    g.strokeStyle = "#fff"; g.lineWidth = wide; g.lineCap = "butt";
+    for (let i = -1; i <= RAIL.bay; i++) {
+      const x = (i + 0.5) * gap, lean = leanOf((i + RAIL.bay) % RAIL.bay);
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+      if (lean) { g.beginPath(); g.moveTo(x + gap * (lean > 0 ? 0.8 : 0.2), 0); g.lineTo(x + gap * (lean > 0 ? 0.2 : 0.8), h); g.stroke(); }
+    }
   });
+  t.colorSpace = THREE.NoColorSpace;
   t.wrapS = THREE.RepeatWrapping;
   return t;
+}
+// points a step apart along a closed line
+function paced(ring, step) {
+  const n = ring.length, total = around(ring), count = Math.round(total / step), s = total / count, out = [];
+  let seg = 0, from = 0, len = Math.hypot(ring[1][0] - ring[0][0], ring[1][1] - ring[0][1]);
+  for (let k = 0; k < count; k++) {
+    const d = k * s;
+    while (d > from + len && seg < n - 1) { from += len; seg++; const a = ring[seg], b = ring[(seg + 1) % n]; len = Math.hypot(b[0] - a[0], b[1] - a[1]); }
+    const a = ring[seg], b = ring[(seg + 1) % n], f = len ? (d - from) / len : 0;
+    out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  return out;
+}
+// The rods themselves, for the floor the visitor is on: each a slim five-sided bar from the floor to the handrail.
+function rodsGeo(ring) {
+  const pts = paced(ring, RAIL.step), n = pts.length, top = RAIL.h - RAIL.thick, r = RAIL.rod, S = 5, pos = [], nor = [], idx = [];
+  const rod = (ax, az, bx, bz) => {
+    const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, top, dz), tx = dx / l, ty = top / l, tz = dz / l, base = pos.length / 3;
+    let ux = 1 - tx * tx, uy = -tx * ty, uz = -tx * tz;
+    const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+    const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+    for (let k = 0; k < S; k++) {
+      const a = (k / S) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), nx = ux * c + vx * s, ny = uy * c + vy * s, nz = uz * c + vz * s;
+      pos.push(ax + nx * r, ny * r, az + nz * r, bx + nx * r, top + ny * r, bz + nz * r);
+      nor.push(nx, ny, nz, nx, ny, nz);
+    }
+    for (let k = 0; k < S; k++) { const a = base + k * 2, b = base + ((k + 1) % S) * 2; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  };
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % n], lean = leanOf(i), at = (f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
+    rod(p[0], p[1], p[0], p[1]);
+    if (lean) { const foot = at(lean > 0 ? 0.2 : 0.8), head = at(lean > 0 ? 0.8 : 0.2); rod(foot[0], foot[1], head[0], head[1]); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
+// The handrail: a flat bar lying on the heads of the rods, all the way round the floor.
+function barGeo(edge) {
+  const a = grow(edge, -(RAIL.inset - RAIL.bar / 2)), b = grow(edge, -(RAIL.inset + RAIL.bar / 2)), y0 = RAIL.h - RAIL.thick, y1 = RAIL.h, n = a.length, pos = [], idx = [];
+  const strip = (A, ya, B, yb) => {
+    const base = pos.length / 3;
+    for (let i = 0; i <= n; i++) { const p = A[i % n], q = B[i % n]; pos.push(p[0], ya, p[1], q[0], yb, q[1]); }
+    for (let i = 0; i < n; i++) { const k = base + i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  };
+  strip(a, y0, a, y1); strip(a, y1, b, y1); strip(b, y1, b, y0); strip(b, y0, a, y0);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+// A tree as one shape: a trunk, and a crown of rounded clumps of leaf, each a little uneven. Its colours are in the shape
+// itself: bark below, and leaf that is darker underneath than on top. About three and a half units tall.
+// Sprays of leaves for the trees, drawn here: three different sprays, and one plain square for the bark and the heart of
+// the crown. The colour comes from each tree's own shading; this only gives the leaves their outline.
+function leafTex() {
+  const t = canvasTex(256, 256, (g) => {
+    const r = rnd(5);
+    g.clearRect(0, 0, 256, 256);
+    g.fillStyle = "#fff"; g.fillRect(128, 128, 128, 128);
+    for (const [ox, oy] of [[0, 0], [128, 0], [0, 128]]) {
+      for (let i = 0; i < 46; i++) {
+        const a = r() * 6.28, d = Math.sqrt(r()) * 44, x = ox + 64 + Math.cos(a) * d, y = oy + 64 + Math.sin(a) * d, len = 15 + r() * 13, v = 200 + Math.floor(r() * 55);
+        g.save(); g.translate(x, y); g.rotate(a + (r() - 0.5) * 1.6);
+        g.fillStyle = "rgb(" + v + "," + v + "," + v + ")";
+        g.beginPath(); g.moveTo(-len / 2, 0); g.quadraticCurveTo(0, -len * 0.34, len / 2, 0); g.quadraticCurveTo(0, len * 0.34, -len / 2, 0); g.fill();
+        g.strokeStyle = "rgba(120,120,120,.6)"; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-len / 2, 0); g.lineTo(len / 2, 0); g.stroke();
+        g.restore();
+      }
+    }
+  });
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  return t;
+}
+// A tree, about 3.6 m tall before it is scaled: a trunk that forks into limbs, and a crown made of a few hundred small
+// sprays of leaves round a dark heart, each shaded by where it sits in the crown. Indicative planting, not a species.
+function treeGeo(seed) {
+  const r = rnd(seed), pos = [], nor = [], col = [], uv = [], c = new THREE.Color();
+  const bark = new THREE.Color("#4d3a2c"), deep = new THREE.Color("#2f4f2a"), mid = new THREE.Color("#4f7f3c"), sun = new THREE.Color("#8fae58");
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), U = new THREE.Vector3(), V = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3(), Nn = new THREE.Vector3();
+  const tri = (p3, n3, u2, k) => { for (let i = 0; i < 3; i++) { pos.push(p3[i].x, p3[i].y, p3[i].z); nor.push(n3[i].x, n3[i].y, n3[i].z); uv.push(u2[i][0], u2[i][1]); col.push(k.r, k.g, k.b); } };
+  // a limb: a tapering tube from one point to another
+  const limb = (ax, ay, az, bx, by, bz, ra, rb) => {
+    A.set(ax, ay, az); B.set(bx, by, bz); W.subVectors(B, A).normalize();
+    U.set(1, 0, 0); if (Math.abs(W.x) > 0.8) U.set(0, 0, 1);
+    V.crossVectors(W, U).normalize(); U.crossVectors(V, W).normalize();
+    const n = 7, ring = (ctr, rad, i) => { const t = (i / n) * 6.2832, d = new THREE.Vector3().addScaledVector(U, Math.cos(t)).addScaledVector(V, Math.sin(t)); return [new THREE.Vector3().copy(ctr).addScaledVector(d, rad), d]; };
+    for (let i = 0; i < n; i++) {
+      const [a0, n0] = ring(A, ra, i), [a1, n1] = ring(A, ra, i + 1), [b0] = ring(B, rb, i), [b1] = ring(B, rb, i + 1), k = c.copy(bark).multiplyScalar(0.8 + r() * 0.35).clone(), q = [0.75, 0.25];
+      tri([a0, b0, a1], [n0, n0, n1], [q, q, q], k); tri([a1, b0, b1], [n1, n0, n1], [q, q, q], k);
+    }
+  };
+  const lean = (r() - 0.5) * 0.16, fork = 1.25 + r() * 0.25;
+  limb(0, 0, 0, lean, fork, lean * 0.6, 0.15, 0.1);
+  const lobes = [];
+  const nl = 4 + Math.floor(r() * 2);
+  for (let i = 0; i < nl; i++) {
+    const a = (i / nl) * 6.2832 + r() * 0.8, d = 0.5 + r() * 0.35, y = 2.15 + r() * 0.55, s = 0.62 + r() * 0.2;
+    lobes.push([Math.sin(a) * d, y, Math.cos(a) * d, s]);
+    limb(lean, fork - 0.05, lean * 0.6, Math.sin(a) * d * 0.8, y - 0.15, Math.cos(a) * d * 0.8, 0.075, 0.03);
+  }
+  lobes.push([lean * 2, 2.95 + r() * 0.2, 0, 0.6 + r() * 0.12]);
+  limb(lean, fork - 0.05, lean * 0.6, lean * 2, 2.8, 0, 0.07, 0.025);
+  // the heart of each bough: dark, so the sky does not show straight through
+  const ico = new THREE.IcosahedronGeometry(1, 0), ip = ico.attributes.position, q = [0.75, 0.25];
+  for (const [lx, ly, lz, ls] of lobes) for (let i = 0; i < ip.count; i += 3) {
+    const pts = [0, 1, 2].map((k) => new THREE.Vector3(ip.getX(i + k), ip.getY(i + k), ip.getZ(i + k))), ns = pts.map((v) => v.clone());
+    tri(pts.map((v) => v.clone().multiplyScalar(ls * 0.6).add(P.set(lx, ly, lz))), ns, [q, q, q], c.copy(deep).multiplyScalar(0.75).clone());
+  }
+  // the leaves: sprays that face outwards, bigger and brighter towards the top and the outside of the crown
+  const tiles = [[0, 0.5], [0.5, 0.5], [0, 0]], mdl = new THREE.Vector3(lean, 2.45, 0);
+  for (const [lx, ly, lz, ls] of lobes) {
+    const n = Math.round(34 * ls / 0.7);
+    for (let i = 0; i < n; i++) {
+      const z = r() * 2 - 1, t = r() * 6.2832, h = Math.sqrt(1 - z * z), rad = ls * (0.7 + r() * 0.42);
+      Nn.set(h * Math.cos(t), z * 0.9 + 0.12, h * Math.sin(t)).normalize();
+      P.set(lx, ly, lz).addScaledVector(Nn, rad * (Nn.y < 0 ? 0.8 : 1));
+      W.copy(Nn).add(A.set(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.1)).normalize();   // tilted off the true outward way
+      U.set(r() - 0.5, r() - 0.5, r() - 0.5); V.crossVectors(W, U).normalize(); U.crossVectors(V, W).normalize();
+      const sz = 0.3 + r() * 0.16, [tu, tv] = tiles[Math.floor(r() * 3)], m = 0.02;
+      const out = B.copy(P).sub(mdl).normalize(), up = Math.max(0, Math.min(1, out.y * 0.55 + 0.5)), k = 0.55 + r() * 0.3;
+      c.copy(mid).lerp(sun, up * (0.35 + r() * 0.5)).lerp(deep, (1 - up) * 0.55).multiplyScalar(k + up * 0.3);
+      const kc = c.clone(), nn = out.clone().lerp(Nn, 0.5).normalize();
+      const p0 = P.clone().addScaledVector(U, -sz).addScaledVector(V, -sz), p1 = P.clone().addScaledVector(U, sz).addScaledVector(V, -sz), p2 = P.clone().addScaledVector(U, sz).addScaledVector(V, sz), p3 = P.clone().addScaledVector(U, -sz).addScaledVector(V, sz);
+      const u0 = [tu + m, tv + m], u1 = [tu + 0.5 - m, tv + m], u2 = [tu + 0.5 - m, tv + 0.5 - m], u3 = [tu + m, tv + 0.5 - m];
+      tri([p0, p1, p2], [nn, nn, nn], [u0, u1, u2], kc); tri([p0, p2, p3], [nn, nn, nn], [u0, u2, u3], kc);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  return g;
 }
 
 // The roof garden on the podium, seen from above: lawn, paths, planting beds and the pool deck.
@@ -336,7 +522,7 @@ export function createSection(canvas, shade) {
   // inside a home, what shines reflects the room itself and the city beyond its glass: a picture of the surroundings
   // taken from where the visitor stands, and taken again when they pause somewhere new. It is drawn one side a frame,
   // so walking never stutters.
-  const roomRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }), room = new THREE.CubeCamera(0.1, 2600, roomRT), roomAt = new THREE.Vector3(1e9, 0, 0), lastEye = new THREE.Vector3();
+  const roomRT = new THREE.WebGLCubeRenderTarget(small ? 128 : 256, { type: THREE.HalfFloatType }), room = new THREE.CubeCamera(0.1, 2600, roomRT), roomAt = new THREE.Vector3(1e9, 0, 0), lastEye = new THREE.Vector3();
   let roomSide = -1, roomReady = false;
   const hemi = new THREE.HemisphereLight("#fff3e2", "#6b4a3a", 0.3);   // kept low, so the sun and its shadows shape the model
   scene.add(hemi);
@@ -481,9 +667,10 @@ export function createSection(canvas, shade) {
     if (Math.abs(x + 0.8) < 11.5 && Math.abs(z - 10) < 6.2) continue;
     spots.push([x, z, 1.2 + ((i * 7) % 5) * 0.25]);
   }
-  const garden = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), clipped({ color: "#55863f", roughness: 1, flatShading: true }), spots.length);
-  lit(garden);
-  spots.forEach(([x, z, s], i) => { dummy.position.set(x, POD.h + s * 0.8, z); dummy.scale.setScalar(s); dummy.rotation.set(0, i, 0); dummy.updateMatrix(); garden.setMatrixAt(i, dummy.matrix); });
+  const treeMat = clipped({ vertexColors: true, roughness: 1, map: leafTex(), alphaTest: 0.42, side: THREE.DoubleSide });
+  const garden = new THREE.InstancedMesh(treeGeo(7), treeMat, spots.length);
+  lit(garden); garden.userData.unseen = true;   // leaves are outlines on flat sprays: left out when the shade in corners is worked out
+  spots.forEach(([x, z, s], i) => { const k = s * 0.72; dummy.position.set(x, POD.h, z); dummy.scale.set(k * (0.9 + (i % 3) * 0.1), k, k * (1.05 - (i % 4) * 0.05)); dummy.rotation.set(0, i * 2.3, 0); dummy.updateMatrix(); garden.setMatrixAt(i, dummy.matrix); });
   scene.add(garden);
   // the model stands on a base board, as an architect's model does, with street trees along the pavement
   const base = new THREE.Mesh(new THREE.BoxGeometry(POD.w + 16, 0.6, POD.d + 16), new THREE.MeshStandardMaterial({ color: "#4b3526", roughness: 0.95, envMapIntensity: 0.15, transparent: true }));
@@ -493,44 +680,57 @@ export function createSection(canvas, shade) {
   const nx = Math.round((2 * sx) / 9), nz = Math.round((2 * sz) / 9);
   for (let i = 0; i <= nx; i++) street.push([-sx + (2 * sx * i) / nx, -sz], [-sx + (2 * sx * i) / nx, sz]);
   for (let i = 1; i < nz; i++) street.push([-sx, -sz + (2 * sz * i) / nz], [sx, -sz + (2 * sz * i) / nz]);
-  const crowns = lit(new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), clipped({ color: "#4f7d3c", roughness: 1, flatShading: true }), street.length));
-  const trunks = lit(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.2, 1, 6), clipped({ color: "#5b4232", roughness: 1 }), street.length));
+  const avenue = lit(new THREE.InstancedMesh(treeGeo(23), treeMat, street.length));
   street.forEach(([x, z], i) => {
-    const k = 1.45 + ((i * 7) % 5) * 0.11;
-    dummy.rotation.set(0, i * 1.7, 0);
-    dummy.position.set(x, 2.5 + k, z); dummy.scale.set(k, k * 1.12, k); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 1.5, z); dummy.scale.set(1, 3, 1); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
+    const k = (2.5 + 2 * (1.45 + ((i * 7) % 5) * 0.11)) / 3.5;
+    dummy.rotation.set(0, i * 1.7, 0); dummy.position.set(x, 0, z); dummy.scale.set(k * (0.92 + (i % 3) * 0.08), k, k); dummy.updateMatrix(); avenue.setMatrixAt(i, dummy.matrix);
   });
-  scene.add(crowns, trunks);
+  avenue.userData.unseen = true;
+  scene.add(avenue);
 
   // ---- Towers ---------------------------------------------------------------
   const lattice = latticeTex();
-  // walls: a skirting board at the foot and a little shade towards the floor, so rooms read from inside
+  // walls: painted pure white (RAL 9010) as the designer schedules, with a little shade towards the floor so rooms read from
+  // inside. The studios' own paint and the bathroom paint are thin linings over these walls (fitout.js).
   const wallTex = canvasTex(8, 256, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
     gr.addColorStop(0, "#e9dfd1"); gr.addColorStop(0.07, "#ffffff"); gr.addColorStop(0.7, "#f8f1e6"); gr.addColorStop(1, "#dccfbd");
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = "#a88f76"; g.fillRect(0, h - 9, w, 9);
   });
+  // balcony floors seen from outside: the salmon 30 x 30 cm tile scheduled for the balconies
+  const tileTex = canvasTex(64, 64, (g, w) => {
+    const r = rnd(9);
+    g.fillStyle = "#9c8373"; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillStyle = `hsl(${21 + r() * 4},${33 + r() * 6}%,${61 + r() * 7}%)`; g.fillRect(i * 32 + 1, j * 32 + 1, 30, 30); }
+  });
+  tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping; tileTex.repeat.set(1 / 0.6, 1 / 0.6);
   const wallAll = clipped({ color: "#fbf6ee", map: wallTex, roughness: 0.95 });
   const linerAll = new THREE.MeshStandardMaterial({ color: "#a9c9d6", roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: [cut] });
   const stoneAll = clipped({ color: "#dccdb8", roughness: 0.9 });
+  const tileAll = clipped({ map: tileTex, roughness: 0.85 });
   const terracottaAll = clipped({ color: "#b9673f", roughness: 0.8, side: THREE.DoubleSide });
-  const railAll = clipped({ map: railTex(), alphaTest: 0.5, roughness: 0.7, side: THREE.DoubleSide });
+  const railAll = clipped({ color: RAIL.color, alphaMap: railTex(), transparent: true, depthWrite: false, roughness: 0.5, metalness: 0.15, envMapIntensity: 0.5, side: THREE.DoubleSide });
+  const copperAll = clipped({ color: RAIL.color, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.5, side: THREE.DoubleSide });
   const slabMat = new THREE.MeshStandardMaterial({ color: "#b5a898", roughness: 1 });
   const plantAll = clipped({ color: "#8d8d88", roughness: 0.6, metalness: 0.3 });
   const box = new THREE.BoxGeometry(1, 1, 1);
   // the walk-through: a ceiling, and a soft lamp that goes with the visitor
   const lamp = new THREE.PointLight("#ffe9cf", 0, 20, 1.5);
   scene.add(lamp);
+  // the ceiling lights nearest the visitor light the room from where they are fixed: faint by day, the room's light after dark
+  const ceilLamps = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight("#ffd3a0", 0, 7.5, 2); l.userData = { at: -1, k: 0, on: false }; scene.add(l); return l; });
+  let spotWant = [], spotTick = 0, spotFor = "";
+  // indoors by day the light falls off away from the glass, and shade gathers in the corners (light.js)
+  const dayK = { value: 0 }, corner = cornerShade(renderer, small);
 
   const towers = TOWERS.map((t) => {
     const L = layout(t), H = t.floors * FH, tex = planTextures(t, L), hw = t.w / 2, hd = t.d / 2;
+    const field = daylightField(L, t.w, t.d, PAD), place = new THREE.Vector4(t.x, t.z, Math.cos(t.rot), Math.sin(t.rot)), lightOf = (m) => daylit(m, field, place, dayK);
     // each tower has its own cutting plane, so one can be opened at a floor while the other stands whole beside it
     const tcut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), tabove = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const own = (m) => { const c = m.clone(); c.clippingPlanes = [tcut]; return c; };
-    const clipped = (o) => glowing(new THREE.MeshStandardMaterial({ clippingPlanes: [tcut], clipShadows: true, envMapIntensity: 0.2, ...o }));
-    const stone = own(stoneAll), terracotta = own(terracottaAll), railMat = own(railAll), wallMat = own(wallAll), linerMat = own(linerAll), plantMat = own(plantAll);
+    const clipped = (o) => lightOf(glowing(new THREE.MeshStandardMaterial({ clippingPlanes: [tcut], clipShadows: true, envMapIntensity: 0.2, ...o })));
+    const stone = own(stoneAll), tile = own(tileAll), terracotta = own(terracottaAll), railMat = own(railAll), copper = own(copperAll), wallMat = lightOf(own(wallAll)), linerMat = own(linerAll), plantMat = own(plantAll);
     const g = new THREE.Group();
     g.position.set(t.x, 0, t.z); g.rotation.y = t.rot;
     scene.add(g);
@@ -542,7 +742,9 @@ export function createSection(canvas, shade) {
     const tglass = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
     const glassMap = glassTex(t), glassMat = new THREE.MeshStandardMaterial({ map: glassMap, emissiveMap: glassMap, emissive: "#ffb46a", emissiveIntensity: 0, roughness: 0.16, metalness: 0.55, envMapIntensity: 1.25, side: THREE.DoubleSide, clippingPlanes: [tglass], clipShadows: true });
     glows.push([glassMat, 0, 0.55]);   // after dark the homes behind the glass are lit
-    g.add(lit(new THREE.Mesh(shell(glassRing, 0, H), glassMat)));
+    const glassWall = lit(new THREE.Mesh(shell(glassRing, 0, H), glassMat));
+    glassWall.userData.unseen = true;   // not counted when the shade in corners is worked out: indoors it is cut away at the floor
+    g.add(glassWall);
     const f0 = Math.ceil(POD.h / FH), n = t.floors - f0 + 1;
     const perFloor = (geo, mat, count = n) => {
       const m = lit(new THREE.InstancedMesh(geo, mat, count));
@@ -550,9 +752,16 @@ export function createSection(canvas, shade) {
       g.add(m);
       return m;
     };
-    perFloor(plate(skinRing, null, [glassRing]), stone);                                          // balcony floors
+    perFloor(plate(skinRing, null, [glassRing]), tile);                                           // balcony floors
     perFloor(shell(skinRing, -SLAB, 0), terracotta);                                              // their terracotta edge
-    perFloor(shell(grow(skinRing, -0.07), 0, 1.05, 46), railMat, n - 1);                // balustrades
+    // balustrades: on every floor a handrail, and under it the rods as a picture of themselves; on the floor the visitor
+    // has chosen the rods are real ones instead (they ride with that floor, further down)
+    const railRing = grow(skinRing, -RAIL.inset);
+    const rails = perFloor(shell(railRing, 0, RAIL.h - RAIL.thick, Math.round(around(railRing) / (RAIL.step * RAIL.bay))), railMat, n - 1);
+    rails.castShadow = false;
+    perFloor(barGeo(skinRing), copper, n - 1);
+    const rods = lit(new THREE.Mesh(rodsGeo(railRing), copper));
+    rods.visible = false;
     const fins = lit(new THREE.InstancedMesh(box, terracotta, L.fins.length));   // the walls between homes run out across the balconies
     L.fins.forEach(([x1, z1, x2, z2], i) => {
       dummy.position.set((x1 + x2) / 2, H / 2, (z1 + z2) / 2); dummy.rotation.set(0, Math.atan2(z1 - z2, x2 - x1), 0); dummy.scale.set(Math.hypot(x2 - x1, z2 - z1), H, 0.3);
@@ -581,7 +790,7 @@ export function createSection(canvas, shade) {
     });
     lit(walls);
     level.add(walls, new THREE.Mesh(shell(glassRing, 0, WH), linerMat));
-    const floor = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshStandardMaterial({ map: tex.floor, roughness: 0.58, envMapIntensity: 0.3 }));
+    const floor = new THREE.Mesh(plate(skinRing, tex.uv), lightOf(new THREE.MeshStandardMaterial({ map: tex.floor, roughness: 0.58, envMapIntensity: 0.3 })));
     floor.position.y = 0.03; floor.receiveShadow = true;
     const hl = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.pick["1br"], transparent: true, depthWrite: false, toneMapped: false }));
     hl.position.y = 0.06; hl.visible = false;
@@ -639,16 +848,16 @@ export function createSection(canvas, shade) {
     // the walk-through starts just inside the front door of the chosen type of home, looking into it
     const start = {};
     for (const type in stand) { const u = stand[type].unit; start[type] = { x: u.door[0], z: u.door[1], a: u.face }; }
-    const ceil = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.ceil, side: THREE.BackSide, transparent: true, opacity: 0, toneMapped: false }));
+    const ceil = new THREE.Mesh(plate(skinRing, tex.uv), lightOf(new THREE.MeshBasicMaterial({ map: tex.ceil, side: THREE.BackSide, transparent: true, opacity: 0, toneMapped: false })));
     ceil.position.y = WH - 0.04; ceil.visible = false;
     // the slab overhead is not drawn, but it keeps the sun off the floor, so daylight comes in through the glass alone
     const lid = new THREE.Mesh(plate(skinRing), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));
     lid.position.y = WH + 0.02; lid.castShadow = true; lid.visible = false;
     // furniture, doors, lifts, skirting and window frames, standing where the architect drew them
     const fit = fitOut({ L, clipped, WH, CUT_AT }), furn = fit.group;
-    level.add(ceil, lid, furn);
+    level.add(ceil, lid, furn, rods);
 
-    return { t, L, H, tex, level, hl, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, lid, furn, fit, lines, liner: linerMat, glass: tglass, hh: 0 };
+    return { t, L, H, tex, level, hl, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, lid, furn, fit, field, lines, liner: linerMat, glass: tglass, hh: 0, rails, rods, f0, railAt: -1 };
   });
 
   function setText(names) {
@@ -664,6 +873,7 @@ export function createSection(canvas, shade) {
   // ---- Free rotation: drag anywhere on the picture ---------------------------
   let yaw = 0, pitch = 0, lookYaw = 0, lookPitch = 0, looking = false, drag = null, active = false;
   // walking a floor: where the visitor stands (metres from the centre of the plate), which way they face, and where they were asked to go
+  let liftAt = -1, liftT = null, ride = null;   // the lift car the visitor stands in; a ride under way: { T, car, go, stage, t }
   let walking = false, wx = 0, wz = 0, wa = 0, wp = 0, goal = null, walkKey = "", steerF = 0, steerT = 0, lastTap = null;
   const keys = {}, KEYS = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "tl", ArrowRight: "tr", KeyA: "sl", KeyD: "sr" };
   const api = { onDouble: null };
@@ -688,7 +898,7 @@ export function createSection(canvas, shade) {
     return best;
   }
   addEventListener("pointerdown", (e) => {
-    if (!active || !(e.target instanceof Element) || e.target.closest("button,a,input,label,.panel,.dock,#planCard,#modes,#sides,#pad,.modal,#top,footer")) return;
+    if (!active || !(e.target instanceof Element) || e.target.closest("button,a,input,label,.panel,.dock,#planCard,#modes,#sides,#pad,#car,.modal,#top,footer")) return;
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId, mouse: e.pointerType === "mouse", moved: 0 };
   });
   addEventListener("pointermove", (e) => {
@@ -760,6 +970,7 @@ export function createSection(canvas, shade) {
   function resize() {
     W = window.innerWidth; Hh = window.innerHeight;
     renderer.setSize(W, Hh, false);
+    corner.resize(W, Hh, renderer.getPixelRatio());
     camera.aspect = W / Hh;
     fov0 = camera.fov = W < Hh ? 50 : 38;
     camera.updateProjectionMatrix();
@@ -819,7 +1030,7 @@ export function createSection(canvas, shade) {
     cityU.night.value = nt;
     for (const [m, d, n] of glows) m.emissiveIntensity = lerp(d, n, nt);
     sun.color.lerpColors(sunDay, sunNight, nt); sun.intensity = lerp(3.0, 0.75, nt); fill.intensity = lerp(0.22, 0.07, nt);
-    renderer.toneMappingExposure = lerp(1.12, 1.0, nt);
+    renderer.toneMappingExposure = lerp(1.12 + 0.1 * smooth(clamp(walkK)), 1.0, nt);   // indoors the eye opens up a little
 
     // the real surroundings come in for the home finder
     cityK = lerp(cityK, p && panoState === 2 ? 1 : 0, 0.06);
@@ -847,6 +1058,13 @@ export function createSection(canvas, shade) {
       T.wallCap.position.y = T.slabCap.position.y = hh - 0.01; T.edge.position.y = hh;
       T.ghost.visible = (cityK < 0.5 || (mine && open)) && walkK < 0.3;
       const sel = !!p && mine && !done, inside = mine && !done ? walkK : 0;
+      // the chosen floor wears real rods, and its picture of them steps aside
+      const near = sel && f >= T.f0 ? f - T.f0 : -1;
+      T.rods.visible = near >= 0;
+      if (near !== T.railAt) {
+        for (const [i, k] of [[T.railAt, 1], [near, 0]]) if (i >= 0 && i < T.rails.count) { dummy.position.set(0, (T.f0 + i) * FH, 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(k); dummy.updateMatrix(); T.rails.setMatrixAt(i, dummy.matrix); }
+        T.rails.instanceMatrix.needsUpdate = true; T.railAt = near;
+      }
       T.hl.visible = sel && inside < 0.98; T.hl.material.opacity = 1 - inside;
       T.ceil.visible = inside > 0.02; T.ceil.material.opacity = inside; T.ceil.material.color.lerpColors(ceilDay, ceilNight, nt); T.lid.visible = inside > 0.5;
       T.lines.visible = inside < 0.98; T.lines.material.opacity = 1 - inside;
@@ -894,10 +1112,19 @@ export function createSection(canvas, shade) {
       camera.position.lerp(eye, e); look.lerp(aim, e);
     }
     const w = smooth(clamp(walkK));
+    if (!(walk && p)) { liftAt = -1; if (ride) { ride.T.fit.hold(ride.car, false); ride = null; } }
     if (walk && p) {
       const key = p.tower + p.type;
       if (walkKey !== key) { walkKey = key; const st = T.start[p.type] || Object.values(T.start)[0]; wx = st.x; wz = st.z; wa = st.a; wp = -0.06; goal = null; }
-      const f = (keys.f ? 1 : 0) - (keys.b ? 1 : 0) + steerF, side = (keys.sr ? 1 : 0) - (keys.sl ? 1 : 0), turn = (keys.tl ? 1 : 0) - (keys.tr ? 1 : 0) + steerT;
+      liftAt = T.fit.car(wx, wz); liftT = T;
+      if (ride && (ride.T !== T || liftAt !== ride.car)) { ride.T.fit.hold(ride.car, false); ride = null; }
+      if (ride) {   // the doors close, the car goes to the level asked for, and they open again
+        ride.t += dt; goal = null;
+        if (ride.stage === 0 && T.fit.shut(ride.car) && ride.t > 0.5) { ride.stage = 1; ride.t = 0; ride.go(); }
+        else if (ride.stage === 1 && ride.t > 1.1 && ride.there() && Math.abs(T.hh - want) < 0.011) { T.fit.hold(ride.car, false); ride = null; }
+      }
+      const still = ride ? 0 : 1;
+      const f = ((keys.f ? 1 : 0) - (keys.b ? 1 : 0) + steerF) * still, side = ((keys.sr ? 1 : 0) - (keys.sl ? 1 : 0)) * still, turn = (keys.tl ? 1 : 0) - (keys.tr ? 1 : 0) + steerT;
       wa += turn * 1.9 * dt;
       if (f || side) goal = null;
       let mx = 0, mz = 0;
@@ -919,7 +1146,26 @@ export function createSection(canvas, shade) {
     }
     // indoors the light that comes back off the floor and walls is pale, not the dark of the ground outside
     // after dark the room is lit by its own lamps: warm, and stronger than the daytime fill
-    lamp.intensity = lerp(0.9, 3.4, nt) * w; lamp.color.lerpColors(lampDay, lampNight, nt);
+    const fx = T.fit.lights, lit4 = walk && !!p && w > 0.3 && fx.length > 0, key = p ? p.tower + ":" + T.level.position.y : "";
+    if (spotFor !== key) { spotFor = key; spotWant = []; spotTick = 0; for (const l of ceilLamps) { l.userData.at = -1; l.userData.k = 0; } }
+    if (lit4 && spotTick++ % 8 === 0)   // the four nearest that can be seen from where the visitor stands
+      spotWant = fx.map(([x, z], i) => [Math.hypot(x - wx, z - wz), i]).filter(([far, i]) => far < 7 && T.field.sees(wx, wz, fx[i][0], fx[i][1])).sort((a, b) => a[0] - b[0]).slice(0, ceilLamps.length).map((f) => f[1]);
+    let cover = 0;
+    for (const l of ceilLamps) {
+      const u = l.userData;
+      u.on = lit4 && spotWant.includes(u.at);
+      if (lit4 && !u.on && u.k < 0.02) {   // a light that has gone out is free to be the next one wanted
+        const next = spotWant.find((i) => !ceilLamps.some((o) => o.userData.at === i));
+        if (next !== undefined) { u.at = next; u.on = true; const [x, z] = fx[next]; l.position.set(focus.x + x * c + z * sn, 0, focus.z - x * sn + z * c); }
+      }
+      u.k = lerp(u.k, u.on ? 1 : 0, 0.1);
+      l.position.y = T.level.position.y + WH - 0.28;
+      l.intensity = u.k * lerp(0.8, 5.2, nt) * w; l.color.lerpColors(lampDay, lampNight, nt);
+      cover += u.k;
+    }
+    // the lamp that goes with the visitor is only a fill now, and less of one where fixed lights reach
+    lamp.intensity = lerp(0.4, lerp(3.4, 1.0, clamp(cover / 2)), nt) * w; lamp.color.lerpColors(lampDay, lampNight, nt);
+    dayK.value = w * (1 - nt);
     const litK = Math.max(w, openK * 0.9);   // an open floor is lit from within too, so its plan still reads after dark
     hemi.intensity = lerp(0.3 + 1.4 * w, 0.28 + 0.62 * litK, nt); hemi.groundColor.lerpColors(groundOut, groundIn, Math.max(w, litK * nt));
     hemi.color.lerpColors(skyDay, mixC.lerpColors(skyNightOut, skyNightIn, litK), nt);
@@ -948,7 +1194,14 @@ export function createSection(canvas, shade) {
     const env = inRoom && roomReady ? roomRT.texture : nightK > 0.5 ? skyNight : sky;
     if (scene.environment !== env) scene.environment = env;
     renderer.render(scene, camera);
+    corner.draw(scene, camera, Math.max(w, e), T.cut, dt);
   }
 
-  return Object.assign(api, { set, resize, setText, floorAt, prepare, has: (i, type) => towers[i].L.units.some((u) => u.type === type), city: () => panoState === 2, steer: (f, turn) => { steerF = f; steerT = turn; } });
+  return Object.assign(api, { set, resize, setText, floorAt, prepare, has: (i, type) => towers[i].L.units.some((u) => u.type === type), city: () => panoState === 2, steer: (f, turn) => { steerF = f; steerT = turn; },
+    // for checking a room and for filming: stand the visitor at a spot on the open floor's plan (metres), facing a
+    warp: (x, z, a = wa) => { wx = x; wz = z; wa = a; goal = null; },
+    // the lift: whether the visitor stands in a car, whether it is on its way, and a ride: `go` is called once the doors have shut
+    lift: () => liftAt >= 0, riding: () => !!ride,
+    ride: (go, there) => { if (liftAt < 0 || ride) return false; ride = { T: liftT, car: liftAt, go, there, stage: 0, t: 0 }; liftT.fit.hold(liftAt, true); return true; },
+    corner });
 }

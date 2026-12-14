@@ -1,8 +1,8 @@
 // Jabali Towers: page logic. Scroll position drives the film: the photoreal one in photo.js, or the 3D model in scene.js.
 import { createScene, TOWERS } from "./scene.js";
 import { createPhoto } from "./photo.js";
-import { createSection } from "./section.js?v=5";
-import { LANGS, FONTS, MORE } from "./lang.js?v=5";
+import { createSection } from "./section.js?v=9";
+import { LANGS, FONTS, MORE } from "./lang.js?v=9";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -42,7 +42,7 @@ const T = {
     h2p: "Work is under way on site in Tatu Central. Estimated completion: December 2028.",
     h3eyebrow: "04 · Facade", h3: "Warm terracotta, lit at dusk.",
     h3p: "A lattice crown marks both towers on the Tatu City skyline, above shops, restaurants and gardens at street level.",
-    fTitle: "Choose your home", fHow: "Scroll to move up and down · double-press a level to step inside", fOpen: "Open a home on floor {n}:", fLook: "Look out from here", fLookBack: "Back to the plan", fBack: "Back to the tower", hintTower: "Drag to rotate · towers placed on a real drone photo of the site", hintView: "Drag to look around · real 360° drone photo from the plot at 81 m, adjusted to this floor", fSub: "Four home types, from studios to three bedrooms.",
+    liftPick: "Choose a level", fTitle: "Choose your home", fHow: "Scroll to move up and down · double-press a level to step inside", fOpen: "Open a home on floor {n}:", fLook: "Look out from here", fLookBack: "Back to the plan", fBack: "Back to the tower", hintTower: "Drag to rotate · towers placed on a real drone photo of the site", hintView: "Drag to look around · real 360° drone photo from the plot at 81 m, adjusted to this floor", fSub: "Four home types, from studios to three bedrooms.",
     fTotalL: "Total area, m²", fAptL: "Apartment, m²", fBalL: "Balcony, m²", enlarge: "Tap to enlarge",
     premium: "Higher floors are priced at a premium.", price: "Ask for today's price",
     studio: "Studio", "1br": "One bedroom", "2br": "Two bedrooms", "3br": "Three bedrooms",
@@ -81,7 +81,7 @@ const T = {
     r4s: "Export and logistics", r4p: "Saudi export platform supplying construction materials to the project.",
     r5s: "Investment partner", r5p: "Part of Mabani Aljazeera Group, which has taken an equity stake in Jabali Towers.",
     kEyebrow: "Talk to us", kTitle: "Find the floor that is <em>yours.</em>", kP: "Swan Properties will walk you through availability, prices and payment plans.",
-    foot1: "Pictures of the finished towers are artist's impressions placed on real drone photographs of the site. Areas shown are for the plan types pictured. The floor layout in the section model is one typical floor of each tower from the architect's detail design plans (levels 13 to 19 of the taller tower, levels 8 to 16 of the other); other levels differ. The view from each floor is built from a real 360° drone photograph taken at the plot, 81 m above the ground, and is indicative. Finishes, furniture styling, decor and night lighting in the walk-through are indicative.", cutHint: "Drag to rotate · architect's typical floor plan", to3d: "Show the 3D model", toPhoto: "Show the photoreal film", rangeJoin: " to ", m3d: "3D", mTop: "From above", mWalk: "Walk inside", mView: "View out", day: "Day", night: "Night", nightNote: "night lighting is an imitation", sides: "Other sides", sidePrev: "Previous side", sideNext: "Next side", flUp: "Up one floor", flDown: "Down one floor", hintWalk: "Arrow keys or the pad to walk · drag to look · ▼ ▲ to change floor · finishes and decor indicative",
+    foot1: "Pictures of the finished towers are artist's impressions placed on real drone photographs of the site. Areas shown are for the plan types pictured. The floor layout in the section model is one typical floor of each tower from the architect's detail design plans (levels 13 to 19 of the taller tower, levels 8 to 16 of the other); other levels differ. The view from each floor is built from a real 360° drone photograph taken at the plot, 81 m above the ground, and is indicative. Interior finishes in the homes follow the interior designer's detailed design schedule and are subject to sample approval and approved equivalents. The shape and styling of furniture, decor, the lobbies, the outside of the towers and night lighting in the walk-through are indicative.", cutHint: "Drag to rotate · architect's typical floor plan", to3d: "Show the 3D model", toPhoto: "Show the photoreal film", rangeJoin: " to ", m3d: "3D", mTop: "From above", mWalk: "Walk inside", mView: "View out", day: "Day", night: "Night", nightNote: "night lighting is an imitation", sides: "Other sides", sidePrev: "Previous side", sideNext: "Next side", flUp: "Up one floor", flDown: "Down one floor", hintWalk: "Arrow keys or the pad to walk · drag to look · ▼ ▲ to change floor · finishes per the interior design · furniture and decor indicative",
   },
   ar: {
     loading: "نرفع الطابق", navHomes: "الوحدات", navInside: "من الداخل", navAmen: "المرافق", navTatu: "تاتو سيتي", navInvest: "التملّك",
@@ -94,7 +94,7 @@ const T = {
     h2p: "العمل جارٍ في الموقع في تاتو سنترال. الإنجاز المتوقع: ديسمبر 2028.",
     h3eyebrow: "04 · الواجهة", h3: "دفء التيراكوتا في ضوء الغروب.",
     h3p: "تاجٌ معدني مشبّك يميّز البرجين في أفق تاتو سيتي، وتحتهما متاجر ومطاعم وحدائق على مستوى الشارع.",
-    fTitle: "اختر وحدتك", fHow: "مرّر للصعود والنزول · اضغط مرتين على طابق للدخول إليه", fOpen: "افتح وحدة في الطابق {n}:", fLook: "شاهد الإطلالة من هنا", fLookBack: "العودة إلى المخطط", fBack: "العودة إلى البرج", hintTower: "اسحب للتدوير · الأبراج موضوعة على صورة جوية حقيقية للموقع", hintView: "اسحب لتنظر حولك · صورة جوية حقيقية 360° من الموقع على ارتفاع 81 م، معدّلة لهذا الطابق", fSub: "أربعة أنواع من الوحدات، من الاستوديو إلى ثلاث غرف نوم.",
+    liftPick: "اختر الطابق", fTitle: "اختر وحدتك", fHow: "مرّر للصعود والنزول · اضغط مرتين على طابق للدخول إليه", fOpen: "افتح وحدة في الطابق {n}:", fLook: "شاهد الإطلالة من هنا", fLookBack: "العودة إلى المخطط", fBack: "العودة إلى البرج", hintTower: "اسحب للتدوير · الأبراج موضوعة على صورة جوية حقيقية للموقع", hintView: "اسحب لتنظر حولك · صورة جوية حقيقية 360° من الموقع على ارتفاع 81 م، معدّلة لهذا الطابق", fSub: "أربعة أنواع من الوحدات، من الاستوديو إلى ثلاث غرف نوم.",
     fTotalL: "المساحة الإجمالية م²", fAptL: "مساحة الشقة م²", fBalL: "مساحة البلكونة م²", enlarge: "اضغط للتكبير",
     premium: "الطوابق العليا أعلى سعرًا.", price: "اسأل عن السعر اليوم",
     studio: "استوديو", "1br": "غرفة نوم واحدة", "2br": "غرفتا نوم", "3br": "ثلاث غرف نوم",
@@ -133,7 +133,7 @@ const T = {
     r4s: "التصدير والخدمات اللوجستية", r4p: "منصة تصدير سعودية تورّد مواد البناء للمشروع.",
     r5s: "الشريك المستثمر", r5p: "إحدى شركات مجموعة مباني الجزيرة التي استثمرت في أبراج جبالي.",
     kEyebrow: "تواصل معنا", kTitle: "اختر الطابق الذي <em>يناسبك.</em>", kP: "فريق «سوان العقارية» يشرح لك المتاح والأسعار وخطط الدفع.",
-    foot1: "صور الأبراج المكتملة تصوّرات فنية مركّبة على صور جوية حقيقية للموقع. المساحات المذكورة تخص نماذج المخططات المعروضة. مخطط الطابق في المجسّم المقطعي هو طابق نموذجي واحد لكل برج من مخططات التصميم التفصيلي للمعماري (المستويات 13 إلى 19 في البرج الأعلى، و8 إلى 16 في الآخر)، وتختلف بقية الطوابق. الإطلالة من كل طابق مبنية على صورة جوية حقيقية 360° التُقطت من الموقع على ارتفاع 81 م فوق الأرض، وهي استرشادية. التشطيبات وشكل الأثاث والديكور وإضاءة الليل في الجولة الداخلية استرشادية.", cutHint: "اسحب للتدوير · مخطط الطابق النموذجي للمعماري", to3d: "عرض المجسّم الثلاثي الأبعاد", toPhoto: "عرض الفيلم الواقعي", rangeJoin: " و", m3d: "ثلاثي الأبعاد", mTop: "من الأعلى", mWalk: "تجوّل في الداخل", mView: "الإطلالة", day: "نهار", night: "ليل", nightNote: "إضاءة الليل محاكاة", sides: "جهات أخرى", sidePrev: "الجهة السابقة", sideNext: "الجهة التالية", flUp: "طابق للأعلى", flDown: "طابق للأسفل", hintWalk: "الأسهم أو القرص للمشي · اسحب للنظر · ▼ ▲ لتغيير الطابق · التشطيبات والديكور استرشادية",
+    foot1: "صور الأبراج المكتملة تصوّرات فنية مركّبة على صور جوية حقيقية للموقع. المساحات المذكورة تخص نماذج المخططات المعروضة. مخطط الطابق في المجسّم المقطعي هو طابق نموذجي واحد لكل برج من مخططات التصميم التفصيلي للمعماري (المستويات 13 إلى 19 في البرج الأعلى، و8 إلى 16 في الآخر)، وتختلف بقية الطوابق. الإطلالة من كل طابق مبنية على صورة جوية حقيقية 360° التُقطت من الموقع على ارتفاع 81 م فوق الأرض، وهي استرشادية. التشطيبات الداخلية للوحدات تتبع جدول التصميم التفصيلي لمصمم الديكور الداخلي، وهي خاضعة لاعتماد العينات والبدائل المعتمدة. شكل الأثاث وتنسيقه والديكور والردهات وواجهات الأبراج وإضاءة الليل في الجولة الداخلية استرشادية.", cutHint: "اسحب للتدوير · مخطط الطابق النموذجي للمعماري", to3d: "عرض المجسّم الثلاثي الأبعاد", toPhoto: "عرض الفيلم الواقعي", rangeJoin: " و", m3d: "ثلاثي الأبعاد", mTop: "من الأعلى", mWalk: "تجوّل في الداخل", mView: "الإطلالة", day: "نهار", night: "ليل", nightNote: "إضاءة الليل محاكاة", sides: "جهات أخرى", sidePrev: "الجهة السابقة", sideNext: "الجهة التالية", flUp: "طابق للأعلى", flDown: "طابق للأسفل", hintWalk: "الأسهم أو القرص للمشي · اسحب للنظر · ▼ ▲ لتغيير الطابق · التشطيبات حسب التصميم الداخلي · الأثاث والديكور استرشاديان",
   },
 };
 
@@ -205,6 +205,36 @@ $("#modes").addEventListener("click", (e) => {
 });
 $("#closeHome").addEventListener("click", closeHome);
 for (const id of ["#foldUp", "#foldDown"]) $(id).addEventListener("click", () => { folded = !folded; drawFinder(); });
+// The lift. Standing in a car brings up its panel of levels; a level pressed there closes the doors, takes the car to
+// that level and opens them again. The levels are the floors of homes of the tower the visitor is in.
+const car = document.createElement("div");
+car.id = "car";
+car.innerHTML = '<span data-t="liftPick"></span><b id="carNow"></b><div id="carKeys"></div>';
+document.body.appendChild(car);
+let carOn = false, carTower = -1, carShown = -1;
+function drawCar() {
+  const top = TOWERS[tower].floors, rows = [];
+  for (let f = FLOOR_MIN; f <= top; f += 6) rows.unshift(Array.from({ length: Math.min(6, top - f + 1) }, (_, i) => f + i));   // the highest levels along the top, as on a real panel
+  $("#carKeys").innerHTML = rows.map((r) => r.map((n) => `<button data-n="${n}" aria-label="${floorText(n)}">${n}</button>`).join("") + "<i></i>".repeat(6 - r.length)).join("");
+  car.querySelector("span").textContent = t("liftPick");
+  carTower = tower; carShown = -1;
+}
+$("#carKeys").addEventListener("click", (e) => {
+  const b = e.target.closest("button"), n = b ? +b.dataset.n : 0;
+  if (!b || n === floor || !sect || sect.riding()) return;
+  if (sect.ride(() => goFloor(n), () => floor === n)) b.classList.add("go");
+});
+function tickCar() {
+  const on = !!sect && walking && sect.lift();
+  if (on !== carOn) { carOn = on; car.classList.toggle("on", on); document.documentElement.classList.toggle("incar", on); if (on) drawCar(); }
+  if (!on) return;
+  if (carTower !== tower) drawCar();
+  const riding = sect.riding();
+  if (carShown !== floor || !riding) {
+    carShown = floor; $("#carNow").textContent = floor;
+    for (const b of $("#carKeys").children) if (b.dataset.n) { b.classList.toggle("on", +b.dataset.n === floor); if (!riding) b.classList.remove("go"); }
+  }
+}
 $("#flUp").addEventListener("click", () => goFloor(floor + 1));
 $("#flDown").addEventListener("click", () => goFloor(floor - 1));
 $("#sideNext").addEventListener("click", () => side++);
@@ -336,6 +366,7 @@ const lab = {};
 
 function frame(now) {
   requestAnimationFrame(frame);
+  tickCar();
   sy += (scrollY - sy) * (reduce ? 1 : 0.11);
   if (Math.abs(scrollY - sy) < 0.3) sy = scrollY;
   mx += (tmx - mx) * 0.05; my += (tmy - my) * 0.05;
@@ -495,4 +526,4 @@ requestAnimationFrame(frame);
   }, 42);
 }
 addEventListener("load", measure);
-window.jabali = { goTo, state: () => ({ sy, tops, heights }) };
+window.jabali = { goTo, state: () => ({ sy, tops, heights }), warp: (x, z, a) => sect && sect.warp(x, z, a), light: () => sect && sect.corner };

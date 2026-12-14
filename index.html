@@ -220,6 +220,19 @@ html.walklock,html.walklock body{touch-action:none;overscroll-behavior:none}
 #sides button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);font-size:20px;line-height:1;padding-bottom:3px;transition:background .2s,color .2s}
 #sides button:hover{background:var(--paper);color:var(--brown)}
 html[dir=rtl] #sides button{transform:scaleX(-1)}
+/* inside a lift car: the panel of levels; pressing one takes the car there */
+#car{position:fixed;z-index:5;inset-inline-end:var(--pad);top:46%;transform:translateY(-50%) scale(.96);display:grid;gap:10px;justify-items:center;padding:14px 14px 16px;background:linear-gradient(160deg,rgba(64,44,33,.94),rgba(22,12,9,.94));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(221,162,131,.45);border-radius:18px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,transform .35s,visibility .35s}
+#car.on{opacity:1;visibility:visible;pointer-events:auto;transform:translateY(-50%)}
+#car span{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--brass)}
+#car b{min-width:78px;padding:3px 12px;text-align:center;font-family:var(--display);font-weight:400;font-size:26px;line-height:1.3;color:#ffd9a8;background:#0d0705;border:1px solid var(--line);border-radius:8px}
+#carKeys{display:grid;grid-template-columns:repeat(6,34px);gap:6px;direction:ltr}
+#carKeys button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(221,162,131,.5);font-size:13px;line-height:1;transition:background .2s,color .2s,box-shadow .2s}
+#carKeys button:hover{background:var(--paper);color:var(--brown)}
+#carKeys button.on{background:var(--brass);border-color:var(--brass);color:var(--ink)}
+#carKeys button.go{color:#ffd9a8;border-color:#ffd9a8;box-shadow:0 0 0 2px rgba(255,217,168,.5),0 0 16px rgba(255,180,94,.7)}
+#rail{transition:opacity .3s}
+html.incar #rail{opacity:0;pointer-events:none}
+@media(max-width:560px){#car{top:40%}#carKeys{grid-template-columns:repeat(6,30px);gap:5px}#carKeys button{width:30px;height:30px;font-size:12px}}
 #pad{inset-inline-start:0;width:100px;height:100px;border-radius:50%;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);touch-action:none;cursor:grab;display:grid;place-items:center}
 #pad::before{content:"▲";position:absolute;top:7px;font-size:8px;color:var(--brass);opacity:.8}
 #pad i{width:40px;height:40px;border-radius:50%;background:var(--paper);opacity:.92;box-shadow:0 6px 18px rgba(0,0,0,.4);pointer-events:none}
@@ -653,6 +666,6 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 <div class="modal" id="player"><button class="x" aria-label="Close">✕</button><video controls playsinline></video></div>
 <div class="modal" id="planView"><button class="x" aria-label="Close">✕</button><img alt=""></div>
 
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
