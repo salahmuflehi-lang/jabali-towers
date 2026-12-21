@@ -367,6 +367,15 @@ export function wetRooms(L) {
     for (const k of cells) grid[k] = 2;
     rooms.push({ cells, toilet: [x, z] });
   }
+  // a shower bay the search did not reach (behind a narrow gap beside a column) belongs to the bathroom next to it
+  for (const [hx, hz, k] of L.showers || []) {
+    const x = hx + [0, -1, 0, 1][k] * 0.35, z = hz + [1, 0, -1, 0][k] * 0.35, s = cell(x, z);
+    if (s < 0 || grid[s] || !rooms.length) continue;
+    const room = rooms.reduce((p, q) => (Math.hypot(q.toilet[0] - x, q.toilet[1] - z) < Math.hypot(p.toilet[0] - x, p.toilet[1] - z) ? q : p)), q = [s];
+    grid[s] = 2;
+    for (let h = 0; h < q.length; h++) for (const n of near4(q[h])) if (ok(n) && !grid[n] && Math.abs(x0 + (n % nx) * C - x) < 0.85 && Math.abs(z0 + Math.floor(n / nx) * C - z) < 0.85) { grid[n] = 2; q.push(n); }
+    room.cells.push(...q);
+  }
   const runs = [];
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (grid[j * nx + i] === 2) { const a = i; while (i < nx && grid[j * nx + i] === 2) i++; runs.push([x0 + a * C, z0 + j * C, x0 + i * C, z0 + (j + 1) * C]); }
   return (L.wet = { grid, nx, nz, x0, z0, C, runs, rooms, has: (x, z) => grid[cell(x, z)] === 2, area: runs.reduce((s, r) => s + (r[2] - r[0]) * C, 0) });
@@ -409,6 +418,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     niche: { color: "#c98d63", roughness: 0.95, map: T.cloud },                          // the coloured recess behind a bedroom TV (Minimalistic)
     oakd: { color: "#6c5839", roughness: 0.85 },                                         // the shadow inside a round door pull
     jetslat: { color: "#35363b", roughness: 0.55, map: T.slats, ...relief(T.slats, 2.5), ...two },   // black slatted wardrobe front (Industrial)
+    frosted: { color: "#edf1f0", roughness: 0.85, transparent: true, opacity: 0.86 },
     bedpanel: wood("#cdb999"), screen: { color: "#dfe8e8", roughness: 0.05, metalness: 0.2, envMapIntensity: 1, transparent: true, opacity: 0.2, depthWrite: false, ...two },   // the panel behind the bed; clear glass
     bath: { color: WALL.bath, roughness: 0.95, map: T.cloud },                            // bathroom walls: textured beige decorative paint
     plaster: { color: WALL.white, roughness: 0.95 }, plasteri: { color: WALL.studio, roughness: 0.95, map: T.cloud },
@@ -847,10 +857,10 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       b(oak ? "wardo" : "ward", 0, 0, 0, W, H, D);
       b("dark", 0, 0, D / 2 - 0.004, W, 0.07, 0.012);
       for (let i = 1; i < n; i++) b("dark", (i / n - 0.5) * W, 0.07, D / 2 - 0.004, 0.006, H - 0.09, 0.012);
-      if (oak) {   // beside a TV: timber doors, each pair pulled by a round recess where they meet, under a row of top cupboards
+      if (oak) {   // beside a TV: timber doors with slim handles where each pair meets, under a row of top cupboards
         const split = H - 0.52;
         b("dark", 0, split, D / 2 - 0.004, W, 0.006, 0.012);
-        for (let i = 1; i <= n; i += 2) { const sx = (i / n - 0.5) * W - (i === n ? 0.07 : 0); for (const y of [1.02, split + 0.08]) disc("oakd", sx, y, D / 2 + 0.001, 0.058, 0.006); }
+        for (let i = 0; i < n; i++) { const sx = ((i + 0.5) / n - 0.5) * W + (i % 2 ? -1 : 1) * (W / n / 2 - 0.045); b("handle", sx, 0.92, D / 2 + 0.012, 0.014, 0.36, 0.02); b("handle", sx, split + 0.05, D / 2 + 0.012, 0.014, 0.14, 0.02); }
       } else if (look === MIN) for (let i = 0; i < n; i++) b("handle", ((i + 0.5) / n - 0.5) * W + (i % 2 ? -1 : 1) * (W / n / 2 - 0.045), 0.92, D / 2 + 0.012, 0.014, 0.36, 0.02);
     },
     washer(W, D) {   // the laundry: a washing machine and a dryer side by side, under a top with a cupboard over it
@@ -960,7 +970,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       if (kind === "side" && lone) extra0 = Math.max(w, d) < 0.7 && indoors(x, z) ? "pouf" : undefined;
     }
     let extra = extra0;
-    if (extra === "hob") { if (hobs.some(([hx, hz]) => Math.hypot(hx - x, hz - z) < 3.4)) extra = "sink"; else hobs.push([x, z]); }
+    if (extra === "cook") extra = "hob";   // read from the sheet: a cooker whatever stands behind the wall
+    else if (extra === "hob") { if (hobs.some(([hx, hz]) => Math.hypot(hx - x, hz - z) < 3.4)) extra = "sink"; else hobs.push([x, z]); }
     // A TV that faces a bed is a bedroom's: it hangs in the coloured recess over a console, and the wardrobes of that room
     // are the timber ones that go with it (FF-05 of the schedule). The other wardrobes are the painted ones (FF-03).
     if (kind === "tv" && extra !== "flat" && seat(x, z, ...FRONT[back0]) === "bed") extra = "niche";
@@ -968,7 +979,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     let back = back0, wall = false;
     if (kind === "counter") {   // a kitchen run backs onto the wall behind it; an island has none
       const hits = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dz]) => inWall(x + dx * (w / 2 + 0.15), z + dz * (d / 2 + 0.15)));
-      const order = w >= d ? [0, 2, 1, 3] : [1, 3, 0, 2], found = order.find((k) => hits[k] && !hits[(k + 2) % 4]) ?? order.find((k) => hits[k]);
+      const order = w >= d ? [0, 2, 1, 3] : [1, 3, 0, 2], found = back0 ? back0 : order.find((k) => hits[k] && !hits[(k + 2) % 4]) ?? order.find((k) => hits[k]);
       wall = found !== undefined; back = wall ? found : order[0];
       // The square unit at the end of a run, as the plans draw the fridge, is built tall: one in each kitchen, where the
       // floor in front of it is open. The designer's kitchens have tall units; which unit it is here is indicative.
@@ -1020,7 +1031,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
         for (const sg of [-1, 1]) { let e = 0; while (e < W / 2 + 0.7 && clear(sg * (e + 0.1))) e += 0.1; wall[sg < 0 ? "l" : "r"] = e; }
       }
     }
-    at(px, pz, TURN[back]);
+    at(px, pz, TURN[back] ?? (-back * Math.PI) / 2);   // a chair can stand cornerwise
     look = lookAt(x, z);
     if (extra === "tall+" || extra === "tall-") {   // a run whose end unit is the tall one: built as the two parts it is
       const sg = extra === "tall+" ? 1 : -1, [fx, fz] = FRONT[back], tw = 0.6;
@@ -1118,18 +1129,39 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     }
   }
 
-  // ---- showers. The plans draw none, so every bathroom large enough gets one where it fits: in the corner or recess
-  // left clear by the basin, the toilet and the door. Where it stands is this site's own choice, and indicative; the
-  // wall tile, the glass screen and the black shower fittings are the ones scheduled. ----
+  // ---- showers. Where the sheet's shower head was read (L.showers), the shower stands round it. The others, whose
+  // realistic pictures were made before, keep the place found for them: the corner or recess left clear by the basin,
+  // the toilet and the door. How large each is, and its screen, are this site's own and indicative; the wall tile, the glass screen and the black shower fittings are the ones scheduled. ----
   {
     const { grid, nx, x0: gx, z0: gz, C } = wet;
     const fixt = L.pieces.filter(([k]) => k === "vanity" || k === "toilet").map(([, x, z, w, d, back]) => {
       const [fx, fz] = FRONT[back], reach = 0.55;   // the fixture, and room to stand in front of it
       return [x - w / 2 + Math.min(0, fx * reach) - 0.05, z - d / 2 + Math.min(0, fz * reach) - 0.05, x + w / 2 + Math.max(0, fx * reach) + 0.05, z + d / 2 + Math.max(0, fz * reach) + 0.05];
     });
+    // a shower round the head the sheet draws: out from its wall about a metre, and along the wall to whatever stops it
+    const body = L.pieces.filter(([k]) => k === "vanity" || k === "toilet").map(([, x, z, w, d]) => [x - w / 2 - 0.06, z - d / 2 - 0.06, x + w / 2 + 0.06, z + d / 2 + 0.06]);
+    const round = (hx, hz, k) => {
+      const go = (x, z, dx, dz, far) => {   // how far it is free that way, and what is there: 1 a wall or the glass, 0 nothing
+        for (let t = 0, last = 0; t <= far + 0.001; t += 0.01) {
+          const px = x + dx * t, pz = z + dz * t;
+          if (inWall(px, pz)) return [t - 0.01, 1];
+          if (within(body, px, pz)) return [t - 0.01, 0];
+          if (grid[cellOf(px, pz)] === 2) last = t; else if (t - last > 0.16) return [last, 1];
+        }
+        return [far, 0];
+      };
+      const [ox, oz] = FRONT[k], back = go(hx, hz, -ox, -oz, 1), bx = hx - ox * back[0], bz = hz - oz * back[0], front = go(bx + ox * 0.02, bz + oz * 0.02, ox, oz, 1.3), deep = front[1] ? front[0] + 0.02 : Math.min(0.95, front[0] + 0.02);
+      const side = (sg) => [0.12, 0.45, deep - 0.08].map((e) => go(bx + ox * e, bz + oz * e, oz * sg, -ox * sg, 0.8)).reduce((p, q) => (q[0] < p[0] ? q : p)), a = side(-1), b2 = side(1);
+      for (const e of [a, b2]) if (!e[1]) e[0] = Math.min(e[0], 0.5);
+      const p = [bx - oz * a[0], bz + ox * a[0]], q = [bx + oz * b2[0] + ox * deep, bz - ox * b2[0] + oz * deep], walled = [false, false, false, false], at4 = (dx, dz) => (dx < 0 ? 0 : dx > 0 ? 1 : dz < 0 ? 2 : 3);
+      walled[at4(-ox, -oz)] = true; walled[at4(ox, oz)] = !!front[1]; walled[at4(-oz, ox)] = !!a[1]; walled[at4(oz, -ox)] = !!b2[1];
+      return { score: 0, walled, r: [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])] };
+    };
+    const cellOf = (x, z) => Math.floor((z - gz) / C) * nx + Math.floor((x - gx) / C);
     const wallAt = (x, z) => L.walls.find(([a, b2, c2, d]) => x > a && x < c2 && z > b2 && z < d);
     for (const room of wet.rooms) {
-      if (room.cells.length * C * C < 2.6) continue;   // a cloakroom has no shower
+      const has = (x, z) => room.cells.includes(cellOf(x, z)), head = (L.showers || []).map(([x, z, k]) => [x + FRONT[k][0] * 0.35, z + FRONT[k][1] * 0.35, k]).find(([x, z]) => has(x, z));
+      if (!head && room.cells.length * C * C < 2.6) continue;   // a cloakroom has no shower
       let i0 = nx, i1 = 0, j0 = 1e9, j1 = 0;
       for (const k of room.cells) { const i = k % nx, j = (k - i) / nx; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
       const w = i1 - i0 + 1, h = j1 - j0 + 1, S = new Int32Array((w + 1) * (h + 1)), mine = new Uint8Array(w * h);
@@ -1141,8 +1173,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       const count = (a, b2, c2, d) => S[d * (w + 1) + c2] - S[b2 * (w + 1) + c2] - S[d * (w + 1) + a] + S[b2 * (w + 1) + a];
       const shut = (i, j) => { const gi = i0 + i, gj = j0 + j; return gi < 0 || gj < 0 || gi >= nx || gj * nx + gi >= grid.length || grid[gj * nx + gi] === 1; };
       const door = L.doors.map(([a, b2, c2, d]) => [(a + c2) / 2, (b2 + d) / 2]);
-      let best = null;
-      for (const [cw, ch] of [[18, 18], [18, 22], [22, 18], [18, 26], [26, 18], [18, 30], [30, 18], [16, 22], [22, 16], [16, 16]]) {
+      let best = head && round(...head);
+      if (!best) for (const [cw, ch] of [[18, 18], [18, 22], [22, 18], [18, 26], [26, 18], [18, 30], [30, 18], [16, 22], [22, 16], [16, 16]]) {
         if (best && cw * ch <= 16 * 22) break;   // the smaller sizes are only for a room where nothing larger fits
         for (let b2 = 0; b2 + ch <= h; b2++) for (let a = 0; a + cw <= w; a++) {
           if (count(a, b2, a + cw, b2 + ch) !== cw * ch) continue;
@@ -1169,6 +1201,18 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
         return wl ? (ox ? (ox < 0 ? wl[2] : wl[0]) : oz < 0 ? wl[3] : wl[1]) : null;
       });
       SIDE.forEach(([sx, sz, ox, oz, len], k) => {
+        if (head && best.walled[k]) {   // the wall may step in or out along the shower: each stretch is tiled on its own face
+          const near = (a) => { for (let t = -0.04; t < 0.42; t += 0.01) if (inWall(ox ? sx + ox * t : sx + a, ox ? sz + a : sz + oz * t)) return Math.round(t * 100); return null; };
+          for (let a = -len / 2 + 0.01, from = -len / 2, was = near(a); ; a += 0.02) {
+            const now = a > len / 2 ? undefined : near(a);
+            if (now === was) continue;
+            const to = Math.min(len / 2, a - 0.01), mid = (from + to) / 2;
+            if (was !== null && to - from > 0.03) put("showerw", box, ox ? sx + ox * (was / 100 - 0.016) : sx + mid, WH / 2, ox ? sz + mid : sz + oz * (was / 100 - 0.016), ox ? 0.022 : to - from, WH, ox ? to - from : 0.022);
+            if (now === undefined) break;
+            from = to; was = now;
+          }
+          return;
+        }
         if (faces[k] === null) return;
         const f = faces[k] - (ox || oz) * 0.011;   // tiles from floor to ceiling
         put("showerw", box, ox ? f : sx, WH / 2, ox ? sz : f, ox ? 0.022 : len, WH, ox ? len : 0.022);
@@ -1185,8 +1229,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
         solids.push(ox ? [px - 0.02, pz - part / 2, px + 0.02, pz + part / 2] : [px - part / 2, pz - 0.02, px + part / 2, pz + 0.02]);
       }
       // the shower itself, on a tiled wall: a riser with a square head over it, the mixer and a hand shower, and a long drain in the floor
-      const on = [0, 1, 2, 3].filter((k) => faces[k] !== null).sort((p, q) => SIDE[p][4] - SIDE[q][4])[0];
-      if (on !== undefined) {
+      const on = head ? [2, 1, 3, 0][head[2]] : [0, 1, 2, 3].filter((k) => faces[k] !== null).sort((p, q) => SIDE[p][4] - SIDE[q][4])[0];
+      if (on !== undefined && faces[on] !== null) {
         const [sx, sz, ox, oz, len] = SIDE[on], f = faces[on] - (ox || oz) * 0.022;
         at(ox ? f : sx, ox ? sz : f, TURN[BACK[on]]);
         c("mblack", 0, 0.98, 0.05, 0.011, 1.18); b("mblack", 0, 2.14, 0.2, 0.02, 0.02, 0.32); b("mblack", 0, 2.1, 0.31, 0.29, 0.014, 0.18);
@@ -1197,6 +1241,25 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       }
     }
     look = MIN;
+  }
+
+  // ---- bathroom windows: frosted, so nobody looks in and the window does not read as a way out to the balcony. The
+  // bathrooms with a realistic picture keep the clear glass of that picture. ----
+  {
+    const own = wet.rooms.filter((r) => (L.showers || []).some(([x, z, k]) => r.cells.includes(Math.floor((z + FRONT[k][1] * 0.35 - wet.z0) / wet.C) * wet.nx + Math.floor((x + FRONT[k][0] * 0.35 - wet.x0) / wet.C)))), cells = new Set(own.flatMap((r) => r.cells));
+    const wetAt = (x, z) => cells.has(Math.floor((z - wet.z0) / wet.C) * wet.nx + Math.floor((x - wet.x0) / wet.C));
+    L.glass.forEach((p, i) => {
+      const q = L.glass[(i + 1) % L.glass.length], len = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / len, uz = (q[1] - p[1]) / len, ry = Math.atan2(-uz, ux);
+      if (len < 0.3) return;
+      for (const sg of [1, -1]) for (let t = 0, from = -1; t <= len + 0.05; t += 0.05) {
+        const okay = t <= len && wetAt(p[0] + ux * t - uz * sg * 0.14, p[1] + uz * t + ux * sg * 0.14);
+        if (okay && from < 0) from = t;
+        if (okay || from < 0) continue;
+        const mid = (from + t) / 2;
+        if (t - from > 0.2) put("frosted", box, p[0] + ux * mid - uz * sg * 0.05, WH / 2, p[1] + uz * mid + ux * sg * 0.05, t - from, WH - 0.1, 0.012, ry);
+        from = -1;
+      }
+    });
   }
 
   // ---- curtains: at each end of every window wall of a home, a heavy drape drawn back with a sheer beside it ----

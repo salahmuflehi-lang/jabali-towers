@@ -6,6 +6,7 @@
 // Window spacing, planting, furniture and the pergolas are indicative.
 import * as THREE from "./vendor/three.module.min.js";
 import { canvasTex } from "./scene.js";
+import { OUT } from "./signs.js?v=1";
 
 // Positions are read off the sheets and turned into metres: x east, z south, with the origin between the towers.
 const K = 0.0705556, OX = 57, OZ = 58;
@@ -245,6 +246,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   // [ax, az, bx, bz, how far off to stay]. Kept as the things themselves are placed.
   const boxes = [], posts = [], rims = [];
   const block = (x, z, w, d, rot = 0) => boxes.push([x, z, w / 2, d / 2, Math.sin(rot), Math.cos(rot)]);
+  block(OUT.board.x, OUT.board.z, 0.5, 0.3);                                                      // the board that points the way (signs.js)
   for (const p of [POOL, BOX2]) block((p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2, p[2][0] - p[0][0], p[2][1] - p[0][1]);
   // umbrellas, loungers and two pergolas
   const lounger = (x, y, z, rot) => { const s = Math.sin(rot), c = Math.cos(rot); put("white", x + s * 0.3, y + 0.26, z + c * 0.3, 0.66, 0.13, 1.3, rot); put("white", x - s * 0.6, y + 0.43, z - c * 0.6, 0.66, 0.12, 0.72, rot, 0.6); put("orange", x - s * 0.42, y + 0.4, z - c * 0.42, 0.46, 0.12, 0.28, rot, 0.6); put("blue", x + s * 0.72, y + 0.38, z + c * 0.72, 0.68, 0.025, 0.34, rot); put("timber", x, y + 0.19, z, 0.7, 0.07, 1.9, rot); for (const k of [-0.7, 0.7]) put("timber", x + s * k, y, z + c * k, 0.62, 0.2, 0.07, rot); block(x, z, 0.75, 1.9, rot); };
@@ -314,6 +316,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   // Paving, lawns, court and playground are pieces of their own with their own pictures, sharp at eye level.
   const Y0 = 0.07, gBoxes = [], gPosts = [], gBlock = (x, z, w, d, rot = 0) => gBoxes.push([x, z, w / 2, d / 2, Math.sin(rot), Math.cos(rot)]);
   add(plate(PLOT, by(7.2)), roof, Y0).castShadow = false;
+  gBlock(OUT.stand.x, OUT.stand.z, 0.34, 0.86);                                                   // the standing sign (signs.js)
   const disc = ([x, z], a, b) => Array.from({ length: 28 }, (_, i) => [x + Math.cos((i / 28) * 2 * Math.PI) * a, z + Math.sin((i / 28) * 2 * Math.PI) * b]);
   const greens = [
     [[1086, 48], [1830, 48], [1830, 1040], [1086, 1040]], [[1046, 48], [1086, 48], [1086, 915], [1050, 915]],   // the north-east corner, left empty on the sheet, and the bed along it
@@ -502,8 +505,14 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     at: { x: 24, z: 14, rot: 0 }, y: 0, levels: [Y0], rim: PLOT, start: face(G(520, 1290), G(300, 1405)), swing: G(318, 1066),
   };
   plaza.doors = [plaza.start, plaza.start];                                                       // the lifts' own lobbies are inside, so a visitor comes out by the court
+  // where the signs hang outdoors: on the wall under the bar terrace, beside a restaurant's door, and for the restrooms of level 1
+  // on the end of the tower's own wall that stands by their door
+  const [bx, bz] = L(960, 627), [fx, fz] = [G(622, 1040)[0], 17.55], signs = {
+    ground: Y0, level: FLAT, wall: { x: bx, y: FLAT + 0.92, z: bz + 0.03, n: [0, 1] }, food: { x: fx - 0.01, y: 1.62, z: fz, n: [-1, 0] },
+    wc: [-0.065, 0.065].map((k) => { const c = Math.cos(SITE[1].rot), s = Math.sin(SITE[1].rot); return { x: SITE[1].x + 15.46 * c + (k - 2.12) * s, y: DECK + 1.5, z: SITE[1].z - 15.46 * s + (k - 2.12) * c, n: [c, -s] }; }),
+  };
   return {
-    group, caps, deck, plaza,
+    group, caps, deck, plaza, signs,
     cutAt(h) { for (const c of caps.children) c.visible = h > c.userData.a + 0.02 && h < c.userData.b; caps.position.y = h - 0.03; },
   };
 }

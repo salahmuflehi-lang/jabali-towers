@@ -9,11 +9,12 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { TOWERS as FILM, FH, shell, canvasTex, latticeTex } from "./scene.js";
 import { PLANS } from "./plans.js";
-import { withTVs, realDoors } from "./tvs.js?v=5";
-import { fitOut, wetRooms } from "./fitout.js?v=16";
+import { withTVs, realDoors, showersOf } from "./tvs.js?v=7";
+import { fitOut, wetRooms } from "./fitout.js?v=18";
 import { daylightField, daylit, cornerShade } from "./light.js?v=9";
-import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=16";
-import { buildLife } from "./life.js?v=12";
+import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=17";
+import { buildLife } from "./life.js?v=13";
+import { floorSigns, outdoorSigns } from "./signs.js?v=1";
 import { REAL, realOf, realPic, realDrop, realGlow, TOP, topPic } from "./real360.js?v=32";
 
 // The towers here take the size of the real floors and stand where the architect's level 1 sheet puts them (podium.js).
@@ -78,7 +79,7 @@ const inPoly = (poly, x, z) => {
 function layout(t) {
   const P = t.plan;
   if (!P.open) P.open = openDoors(P);
-  return { edge: P.edge, glass: P.glass, core: P.core, units: P.units, walls: P.open.walls, pieces: withTVs(P.pieces, PLANS.indexOf(P)), doors: realDoors(P.open.doors, PLANS.indexOf(P)), lifts: P.lifts, fins: P.fins };
+  return { edge: P.edge, glass: P.glass, core: P.core, units: P.units, walls: P.open.walls, pieces: withTVs(P.pieces, PLANS.indexOf(P)), showers: showersOf(PLANS.indexOf(P)), doors: realDoors(P.open.doors, PLANS.indexOf(P)), lifts: P.lifts, fins: P.fins };
 }
 // Corrections read off the architect's sheets by hand (plans/work/overlay.py lays the walls and doors over the sheet).
 // The plan reading took some symbols for walls (an entrance arrow, an open leaf, a shower head), took shower screens,
@@ -830,6 +831,9 @@ export function createSection(canvas, shade) {
   // what moves by itself: the cars, and what stands among the realistic pictures
   const life = buildLife({ grow, plot: PLOT, clipped, swing: plaza.swing, small, still: noMotion, floors: (place, x, z) => ((place === "plaza" ? plaza : podium.deck).heightAt(x, z) ?? 0) + 0.02 }), lifeEye = new THREE.Vector3();
   scene.add(life.group); realG.add(life.actors);
+  // the signs outdoors stand among the realistic pictures too, so they are drawn the way the people are
+  const signsOut = outdoorSigns({ cast: life.cast, small, ...podium.signs });
+  life.actors.add(signsOut.group);
 
   // ---- Towers ---------------------------------------------------------------
   const lattice = latticeTex();
@@ -1018,12 +1022,15 @@ export function createSection(canvas, shade) {
     // furniture, doors, lifts, skirting and window frames, standing where the architect drew them
     const fit = fitOut({ L, clipped, WH, CUT_AT }), furn = fit.group;
     level.add(ceil, lid, furn, rods);
+    // the numbers beside the front doors, and the boards by the lifts and in the corridors that say which way they run
+    const signs = floorSigns({ L, clipped, small, first: t === TOWERS[0] ? [[1.6, 1.68, 1, 0], [1.6, -5, 0, -1], [0.6, 7, 0, 1]] : [[1.6, -2.85, 1, 0], [1.6, -8.6, 0, -1], [1.6, 4.4, 0, 1]] });
+    level.add(signs.mesh);
     // the glass of the floor on its own, just inside its frames, drawn only to find where the windows of a realistic room are (lookOut)
     const pane = new THREE.Mesh(shell(grow(glassRing, -0.045), 0, WH), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
     const paneIs = (v) => (r, s, c, g, m) => { if (m.uniforms?.pane) { m.uniforms.pane.value = v; m.uniformsNeedUpdate = true; } };
     pane.visible = false; pane.onBeforeRender = paneIs(1); pane.onAfterRender = paneIs(2); level.add(pane);
 
-    return { t, L, H, tex, level, hl, hlTop, over: overT, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, lid, furn, fit, field, lines, liner: linerMat, glass: tglass, hh: 0, rails, rods, pane, f0, railAt: -1 };
+    return { t, L, H, tex, level, hl, hlTop, over: overT, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, lid, furn, fit, signs, field, lines, liner: linerMat, glass: tglass, hh: 0, rails, rods, pane, f0, railAt: -1 };
   });
 
   function setText(names) {
@@ -1365,6 +1372,7 @@ export function createSection(canvas, shade) {
       T.lines.visible = inside < 0.98; T.lines.material.opacity = 1 - inside;
       const caller = life.resident(T, dt, wx, wz, walk && mine && !done && !pod && !ride && !realBall.visible && inside > 0.5);
       if (T.fit.update(dt, wx, wz, walk && mine && !done && !pod, caller) || T.hh !== was || hop) stirred = true;
+      if (sel && (T.hh === was || !T.signs.mesh.visible)) T.signs.floor(f + 1);
       T.liner.opacity = lerp(0.4, 0.12, inside); T.liner.roughness = lerp(0.08, 0.7, inside);
       T.glass.constant = inside > 0.5 ? Math.min(hh, y0) : hh;
       if (sel && T.hlType !== p.type) { T.hlType = p.type; T.hl.material.map = T.tex.pick[p.type]; T.hl.material.needsUpdate = true; }
@@ -1566,7 +1574,7 @@ export function createSection(canvas, shade) {
     // once the picture covers everything, nothing behind it is drawn; a ring is then shown only where no wall stands between
     const covered = realK === 1 && realOn;
     if (realOn && realShown.out && w > 0.9985) life.measure(renderer, scene, realShown.id, lifeEye.set(realShown.pos[0], camera.position.y, realShown.pos[1]), [realG, dome, land]);
-    life.actors.visible = pod && (!realBall.visible || !!realShown.out);
+    life.actors.visible = pod && (!realBall.visible || !!realShown.out); if (pod) signsOut.open();
     life.tick(dt, nt, cityK * (1 - siteK), covered && realShown.out ? lifeEye : null, camera.position, pod ? (yard === plaza ? "plaza" : "deck") : "");
     if (covered) rings.forEach((r, i) => { if (r.visible) r.visible = pod || T.field.sees(wx, wz, ringSpots[i].lx, ringSpots[i].lz); });
     pacePixels(gap, now, covered, stirred || (walk && w < 0.9985));

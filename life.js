@@ -225,7 +225,7 @@ export function buildLife({ grow, plot, clipped, swing, small, still, floors }) 
   }
 
   let t = 0;
-  return { group, actors, measure, resident,
+  return { group, actors, measure, resident, cast,
     // nt: how far into the night; show: how much of the surroundings are up; over the picture of a spot: `spot` where its eye is
     tick(dt, nt, show, spot, eye, place) {
       night.value = nt; group.visible = show > 0.02; group.userData.road.opacity = show; kinds[4].material.opacity = nt * 0.9 * show; kinds[4].visible = nt > 0.05;
