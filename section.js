@@ -10,7 +10,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { TOWERS as FILM, FH, shell, canvasTex, latticeTex } from "./scene.js";
 import { PLANS } from "./plans.js";
 import { withTVs, realDoors } from "./tvs.js?v=5";
-import { fitOut, wetRooms } from "./fitout.js?v=15";
+import { fitOut, wetRooms } from "./fitout.js?v=16";
 import { daylightField, daylit, cornerShade } from "./light.js?v=9";
 import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=16";
 import { buildLife } from "./life.js?v=12";
@@ -80,10 +80,64 @@ function layout(t) {
   if (!P.open) P.open = openDoors(P);
   return { edge: P.edge, glass: P.glass, core: P.core, units: P.units, walls: P.open.walls, pieces: withTVs(P.pieces, PLANS.indexOf(P)), doors: realDoors(P.open.doors, PLANS.indexOf(P)), lifts: P.lifts, fins: P.fins };
 }
-// Corrections read off the sheets by hand, where the plan reading closed a way through that the architect drew open.
-// tb: the front door of home B-1301, at the west end of the corridor north of the lifts. The reading took the open leaf
-// and the notes beside it for walls and found no door there: `clear` is the patch of floor they stood on, `doors` the door.
-const FIXES = { tb: { clear: [[-2.05, -6.65, -1.45, -5.45]], doors: [[-1, -6.45, -0.7, -5.65, -0.85, -5.65, -1, 0]] } };
+// Corrections read off the architect's sheets by hand (plans/work/overlay.py lays the walls and doors over the sheet).
+// The plan reading took some symbols for walls (an entrance arrow, an open leaf, a shower head), took shower screens,
+// niches and wall panels for doors, and missed doors whose number is written across the opening.
+//   clear  patches of floor where nothing stands        drop   [x, z] the middle of a door that is not there
+//   doors  the doors as drawn, in the full depth of their wall: as in plans.js
+const FIXES = {
+  tb: {
+    clear: [[-2.05, -6.65, -1.45, -5.45], [-1.6, -6.74, -1.05, -6.4], [3.55, -7.65, 3.76, -7.43], [-2.85, 6.98, -2.64, 7.2], [-3.65, 7.75, -3.42, 8.16],
+      [3.22, 7.8, 3.45, 8.1], [3.22, 6.88, 4.3, 7.12], [3.22, 4.9, 3.5, 5.1], [3.22, 5.75, 4.4, 6.15]],
+    drop: [[-5.35, -9.42], [-6.55, -8.97], [7.3, -10.3], [9.12, -7.95], [8.3, -13.1], [12.75, -3.9], [-5.5, 7.25], [3.6, 6.7], [3.65, 7], [3.7, 6], [3.62, 8.62], [-6.72, 10.52],
+      [-7.9, 11.2], [-12.07, 8.85], [12.75, 8.85]],
+    doors: [
+      [-1, -6.45, -0.7, -5.65, -0.85, -5.65, -1, 0],          // B-1301 front door
+      [-5.83, -12.82, -4.95, -12.5, -4.95, -12.66, 0, -1],    // B-1301.3
+      [-4.86, -12.5, -4.57, -11.63, -4.72, -11.63, 1, 0],     // B-1301.4
+      [2.76, -7.43, 3.67, -7.1, 2.76, -7.27, 0, -1],          // B-1303 front door
+      [9.62, -5.4, 9.88, -4.68, 9.75, -5.4, 1, 0],            // B-1303.5
+      [-2.62, 7, -2.33, 7.98, -2.48, 7.98, -1, 0],            // B-1302 front door
+      [-7.38, -0.84, -7.12, 0, -7.25, -0.84, -1, 0],          // B-1302.1
+      [2.9, 7.03, 3.2, 7.98, 3.05, 7.03, 1, 0],               // B-1306 front door
+      [7.85, 0.5, 8.12, 1.32, 7.98, 0.5, 1, 0],               // B-1306.1
+      [-6.95, 8.8, -6.69, 9.62, -6.82, 8.8, -1, 0],           // B-1304.1
+      [7.1, 8.79, 7.37, 9.62, 7.23, 8.79, 1, 0],              // B-1304.6
+      [1.17, -5.44, 2.25, -4.96, 1.17, -5.2, 0, 1],           // core, in the full depth of the concrete
+      [2.7, -4.35, 3.1, -3.4, 2.9, -3.4, 1, 0],
+      [-3.68, -2.68, -2.66, -2.38, -3.68, -2.53, 0, 1],
+      [-3.72, -0.85, -2.66, -0.48, -2.66, -0.67, 0, 1],
+      [1.17, -0.85, 2.25, -0.48, 2.25, -0.67, 0, 1],
+      [1.17, 6.15, 2.25, 6.66, 1.17, 6.4, 0, -1],
+      [2.86, 5.03, 3.21, 6.1, 3.03, 6.1, 1, 0],
+    ],
+  },
+  ta: {
+    clear: [[-3.2, 5.98, -2.6, 6.75], [-3.1, 5.6, -2.16, 5.99], [-5.8, -8.72, -5.59, -8.48], [-3.15, -10.45, -2.92, -10.18], [6.26, -8.72, 6.45, -8.48], [5.2, -10.75, 5.52, -10.18],
+      [-3.82, -1.25, -2.66, -0.66], [-6.2, 4.25, -5.6, 4.75], [2.84, -7.62, 3.2, -6.54], [3.2, -6.62, 3.5, -6.36], [6.26, 4.28, 6.45, 4.5],
+      [-5.22, 5.99, -5.05, 6.2], [-4.5, 6.72, -4.16, 6.96], [4.12, 5.99, 4.3, 6.2], [8.35, 5.99, 8.6, 6.32], [12.6, 5.99, 12.85, 6.32]],
+    drop: [[9.87, -11.85], [9.9, -10.9], [-10.82, -11.15], [-5.65, 4], [-5.32, 8.88], [-5.32, 9.55], [12.73, 6.75], [8.48, 6.78], [-4.23, 6.35]],
+    doors: [
+      [-5.7, -11.54, -4.85, -11.26, -5.7, -11.4, 0, -1],      // A-803.1
+      [-7.88, -11.14, -7.61, -10.32, -7.75, -10.32, -1, 0],   // A-803.3
+      [-5.58, -9.57, -5.28, -8.6, -5.44, -9.57, -1, 0],       // A-801 front door
+      [5.91, -9.57, 6.24, -8.6, 6.07, -9.57, 1, 0],           // A-807 front door
+      [-5.58, 4.35, -5.28, 5.29, -5.44, 5.29, -1, 0],         // A-802 front door
+      [5.91, 4.35, 6.24, 5.29, 6.07, 5.29, 1, 0],             // A-810 front door
+      [8.8, 0.3, 9.08, 1.14, 8.93, 1.14, 1, 0],               // A-810.3
+      [-5.21, 5.62, -4.24, 5.98, -4.24, 5.8, 0, 1],           // A-804 front door
+      [-3.12, 5.62, -2.16, 5.98, -2.16, 5.8, 0, 1],           // A-806 studio front door
+      [-2.1, 6.68, -1.8, 7.45, -1.95, 7.45, 1, 0],            // A-806 studio bathroom
+      [4.18, 5.62, 5.14, 5.98, 5.14, 5.8, 0, 1],              // A-808 front door
+      [8.2, 7.61, 8.47, 8.47, 8.33, 7.61, 1, 0],              // A-808 main bedroom
+      [-7.99, 11.25, -7.09, 11.5, -7.99, 11.38, 0, 1],        // A-804 second bedroom
+      [-3.71, -1.02, -2.66, -0.67, -2.66, -0.85, 0, -1],      // core
+      [-3.7, 0.88, -2.69, 1.17, -3.7, 1.03, 0, -1],
+      [2.86, -7.62, 3.2, -6.54, 3.03, -7.62, 1, 0],
+      [1.15, -1.02, 2.25, -0.67, 2.25, -0.85, 0, -1],
+    ],
+  },
+};
 // what is left of the rectangle w once the rectangle c is taken out of it
 const minus = (w, c) => {
   if (w[0] >= c[2] || w[2] <= c[0] || w[1] >= c[3] || w[3] <= c[1]) return [w];
@@ -115,7 +169,11 @@ function openDoors(P) {
       return thick <= 0.12 && across >= 0.5 ? minus(w, gap) : [w];
     });
   }
-  return { walls, doors: doors.concat(fix.doors || []) };
+  // the corrected doors: each stands in for whatever was read near it
+  const mine = fix.doors || [], mid = ([a, b, c, d]) => [(a + c) / 2, (b + d) / 2], near = (p, q, r) => Math.hypot(p[0] - q[0], p[1] - q[1]) < r;
+  for (const [a, b, c, d] of mine) walls = walls.flatMap((w) => minus(w, [a + 0.01, b + 0.01, c - 0.01, d - 0.01]));
+  const kept = doors.filter((d) => !(fix.drop || []).some((q) => near(mid(d), q, 0.2)) && !mine.some((m) => near(mid(d), mid(m), 0.5)));
+  return { walls, doors: kept.concat(mine) };
 }
 
 // A flat plate with the given outline, lying at y = 0 and facing up. uv(x, z) gives its texture coordinates.
@@ -1157,6 +1215,11 @@ export function createSection(canvas, shade) {
   // they open to whoever walks up to them. A spot that cannot be reached is walked towards as near as one can get.
   function route(ax, az, bx, bz, free, C = 0.16) {   // C: the step it looks in; finer if nothing is found, for a narrow doorway
     const line = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.08); let X = x0, Z = z0; for (let i = 1; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; if (!free(x, z, X, Z)) return false; X = x; Z = z; } return true; };
+    // standing too close to a railing or a piece of furniture to set off (a realistic spot by the balcony's edge): first the step that clears it
+    if (!free(ax, az, ax, az)) for (const r of [0.15, 0.3, 0.45, 0.6]) for (let q = 0; q < 16; q++) {
+      const x = ax + r * Math.cos(q * Math.PI / 8), z = az + r * Math.sin(q * Math.PI / 8);
+      if (free(x, z, x, z)) { const R = route(x, z, bx, bz, free, C); if (R.sure) return { way: [[x, z], ...R.way], sure: true }; q = 16; }
+    }
     const D = Math.hypot(bx - ax, bz - az), open = free(bx, bz, bx, bz), near = open ? 0.3 : 0.6;
     if (D < near || line(ax, az, bx, bz)) return { way: [], sure: true };
     const cells = new Map(), key = (i, j) => i * 4096 + j, first = { i: 0, j: 0, x: ax, z: az, g: 0, h: D, up: null }, heap = [first]; cells.set(0, first);

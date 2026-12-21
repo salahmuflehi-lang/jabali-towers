@@ -1075,7 +1075,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       const a0 = alongX ? x0 : z0, a1 = alongX ? x1 : z1;
       let from = 0, kind = "";
       for (let a = a0 + 0.025; ; a += 0.05) {
-        const u = alongX ? a : face + out * 0.08, v = alongX ? face + out * 0.08 : a;
+        // beside a small step in the wall the point 8 cm out is inside the step: then the point just off the face counts, so the edge is painted like the rest
+        const far = inWall(alongX ? a : face + out * 0.08, alongX ? face + out * 0.08 : a) ? 0.03 : 0.08, u = alongX ? a : face + out * far, v = alongX ? face + out * far : a;
         const lk = a >= a1 || inWall(u, v) ? null : lookAt(u, v);
         const k = a >= a1 ? "" : wet.has(u, v) ? "bath" : lk === IND ? "plasteri" : lk === ORG ? "plastero" : lk && lobby(u, v) ? "wpanel" : "";
         if (k !== kind) {
@@ -1084,7 +1085,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
             const n = Math.max(1, Math.round((to - from) / 0.9)), w = (to - from) / n, off = face + out * 0.009;
             put("dark", box, alongX ? (from + to) / 2 : face + out * 0.003, WH / 2, alongX ? face + out * 0.003 : (from + to) / 2, alongX ? to - from : 0.006, WH, alongX ? 0.006 : to - from);
             for (let i = 0; i < n; i++) { const mid = from + (i + 0.5) * w; put(kind, box, alongX ? mid : off, WH / 2, alongX ? off : mid, alongX ? w - 0.012 : 0.012, WH, alongX ? 0.012 : w - 0.012); }
-          } else if (kind && to - from > 0.1) { const mid = (from + to) / 2, off = face + out * 0.008; put(kind, box, alongX ? mid : off, WH / 2, alongX ? off : mid, alongX ? to - from : 0.016, WH, alongX ? 0.016 : to - from); }
+          } else if (kind && kind !== "wpanel" && to - from > 0.02) { const mid = (from + to) / 2, off = face + out * 0.008; put(kind, box, alongX ? mid : off, WH / 2, alongX ? off : mid, alongX ? to - from : 0.016, WH, alongX ? 0.016 : to - from); }
           from = to; kind = k;
         }
         if (a >= a1) break;
