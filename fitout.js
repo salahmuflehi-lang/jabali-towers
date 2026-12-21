@@ -684,7 +684,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       const top = my + 0.22, [bx, bz] = world(0, 0), seed = Math.abs(Math.round(bx * 97 + bz * 53)) + 11, dz = -D * 0.14;
       put("duvet", cover(W + 0.01, dz, D / 2 + 0.012, 0.25, 0.25, seed, 0.032, 0.018), 0, top + 0.034, 0, 1, 1, 1);
       s("duvet", 0, top + 0.006, dz + 0.1, W + 0.04, 0.062, 0.27, 0.03);
-      put("throw", cover(W + 0.01, dz, D / 2 + 0.012, 0.25, 0.25, seed, 0.032, 0.018, { from: D * 0.2, to: D * 0.45, side: 0.36, lift: 0.014 }), 0, top + 0.034, 0, 1, 1, 1);
+      put("throw", cover(W + 0.01, dz, D / 2 + 0.012, 0.25, 0.25, seed, 0.032, 0.018, { from: D * 0.2, to: D * 0.45, side: 0.36, lift: 0.026 }), 0, top + 0.034, 0, 1, 1, 1);
       for (let i = 0; i < n; i++) {
         const px = (i - (n - 1) / 2) * (pw + 0.06);
         put("white", pillow(), px, top + 0.215, z0 + (ind ? 0.2 : 0.23), pw, 0.15, 0.46, 0, 1.2);
@@ -853,9 +853,24 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
         for (let i = 1; i <= n; i += 2) { const sx = (i / n - 0.5) * W - (i === n ? 0.07 : 0); for (const y of [1.02, split + 0.08]) disc("oakd", sx, y, D / 2 + 0.001, 0.058, 0.006); }
       } else if (look === MIN) for (let i = 0; i < n; i++) b("handle", ((i + 0.5) / n - 0.5) * W + (i % 2 ? -1 : 1) * (W / n / 2 - 0.045), 0.92, D / 2 + 0.012, 0.014, 0.36, 0.02);
     },
+    washer(W, D) {   // the laundry: a washing machine and a dryer side by side, under a top with a cupboard over it
+      const n = Math.max(1, Math.round(W / 0.66)), m = W / n, H = 0.86, f = D / 2 - 0.02;
+      for (let i = 0; i < n; i++) {
+        const x = ((i + 0.5) / n - 0.5) * W;
+        b("ceramic", x, 0.02, -0.02, m - 0.05, H - 0.03, D - 0.04); b("dark", x, 0.76, f + 0.001, m - 0.12, 0.05, 0.006);
+        disc("steel", x, 0.42, f + 0.006, 0.2, 0.014); disc("dark", x, 0.42, f + 0.012, 0.155, 0.014);
+      }
+      b("ctop", 0, H, 0, W, 0.03, D); b("ward", 0, 1.5, -D / 2 + 0.18, W, 0.8, 0.36);
+      for (let i = 1; i < n; i++) b("dark", (i / n - 0.5) * W, 1.5, -D / 2 + 0.357, 0.006, 0.8, 0.008);
+    },
     tv(W, D, extra) {
+      if (extra === "flat") {   // the screen on a thin panel, where there is no room for a console
+        const pw = Math.min(W, 1.5), z0 = -D / 2, sw = pw * 0.84;
+        b("niche", 0, 0.6, z0 + 0.012, pw, 1.2, 0.024); b("black", 0, 0.95, z0 + 0.045, sw, sw * 0.5625, 0.03);
+        return;
+      }
       const z0 = -D / 2, cd = Math.min(0.4, Math.max(0.3, D)), zc = z0 + 0.04 + cd / 2, PH = Math.min(2.4, WH - 0.3), ind = look === IND, niche = extra === "niche" && !ind;
-      let cwid = W - 0.06, topY = 0.56, sw = Math.min(1.45, W * 0.6);
+      let cwid = W - 0.06, topY = 0.56, sw = Math.min(1.45, Math.max(W * 0.6, Math.min(W * 0.85, 1.1)));
       if (ind) { b("console", 0, 0.4, zc, cwid, 0.13, cd); b("ctop", 0, 0.53, zc, cwid + 0.02, 0.03, cd + 0.01); }   // studios: on the bare wall, over a long shelf hung clear of the floor
       else if (niche) {   // bedrooms: in a coloured recess beside the wardrobe, over a hung console with a stone top
         b("niche", 0, 0, z0 + 0.012, W, PH, 0.024);
@@ -907,8 +922,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     },
   };
 
-  const BACKED = { bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, tv: 1, vanity: 1, toilet: 1 }, FRONT = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-  const BLOCKS = { bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, table: 1, tv: 1, vanity: 1, toilet: 1 };
+  const BACKED = { bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, tv: 1, vanity: 1, toilet: 1, washer: 1 }, FRONT = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+  const BLOCKS = { bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, table: 1, tv: 1, vanity: 1, toilet: 1, washer: 1 };
   // what a TV looks at: the nearest bed or sofa on the side it faces
   const seat = (x, z, fx, fz) => {
     let near = null, far = 4.5;
@@ -948,7 +963,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     if (extra === "hob") { if (hobs.some(([hx, hz]) => Math.hypot(hx - x, hz - z) < 3.4)) extra = "sink"; else hobs.push([x, z]); }
     // A TV that faces a bed is a bedroom's: it hangs in the coloured recess over a console, and the wardrobes of that room
     // are the timber ones that go with it (FF-05 of the schedule). The other wardrobes are the painted ones (FF-03).
-    if (kind === "tv" && seat(x, z, ...FRONT[back0]) === "bed") extra = "niche";
+    if (kind === "tv" && extra !== "flat" && seat(x, z, ...FRONT[back0]) === "bed") extra = "niche";
     if (kind === "wardrobe" && L.pieces.some(([k, ox, oz, , , ob]) => k === "tv" && Math.hypot(ox - x, oz - z) < 3.3 && [1, -1].some((sd) => { const [fx, fz] = FRONT[ob]; return ((x - ox) * fx + (z - oz) * fz) * sd > 0 && seat(ox, oz, fx * sd, fz * sd) === "bed"; }))) extra = "oak";
     let back = back0, wall = false;
     if (kind === "counter") {   // a kitchen run backs onto the wall behind it; an island has none
@@ -982,7 +997,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     if (BACKED[kind]) {   // a piece drawn a little into the wall behind it is brought forward to stand against the wall's face
       const [fx, fz] = FRONT[back];
       let into = 0, first = -1;   // the plan's outline of a piece can reach into, or through, a wall behind it
-      const deep = kind === "tv" || kind === "vanity" ? 0.7 : 0.37, keep = kind === "tv" ? 0.18 : 0.3;
+      const deep = kind === "tv" || kind === "vanity" ? 0.7 : 0.37, keep = extra === "flat" ? 0.06 : kind === "tv" ? 0.18 : 0.3;
       for (let k = 0; k < deep && k < D - keep; k += 0.01) for (const u of [-0.25, 0, 0.25]) if (inWall(x - fx * (D / 2 - k - 0.005) + fz * u * W, z - fz * (D / 2 - k - 0.005) + fx * u * W)) { into = k + 0.012; if (first < 0) first = k; }
       if (kind === "tv" && first > 0.18) rear = first;   // a TV drawn across a wall is two, hung back to back
       if (into > 0) { D -= into; px += fx * into / 2; pz += fz * into / 2; }
@@ -1268,7 +1283,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     const panels = [-1, 1].map((k) => { const m = new THREE.Mesh(box, liftd); m.scale.set(ow / 2, DOOR_H, 0.04); m.position.set(k * ow / 4, DOOR_H / 2, t / 2 - 0.02); m.castShadow = m.receiveShadow = true; m.userData.k = k; pair.add(m); return m; });
     group.add(pair);
     const pad = 0.05, gate = along ? [a0 - pad, Math.min(oz, oz + nz * t) , a1 + pad, Math.max(oz, oz + nz * t)] : [Math.min(ox, ox + nx * t), a0 - pad, Math.max(ox, ox + nx * t), a1 + pad];
-    lifts.push({ panels, ow, open: 0, hold: false, gate, door: [ox + nx * t, oz + nz * t], shaft: [x0, z0, x1, z1] });
+    lifts.push({ service: !!service, out: [nx, nz], panels, ow, open: 0, hold: false, gate, door: [ox + nx * t, oz + nz * t], shaft: [x0, z0, x1, z1] });
   }
   at(0, 0);
 
@@ -1293,7 +1308,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   }
 
   // the lift doors part when a visitor walking the floor comes near, or stands in the car
-  function update(dt, x, z, walking) {
+  // caller: the lift a resident is using, held open for them
+  function update(dt, x, z, walking, caller = null) {
     let moved = false;
     for (const door of doors) {
       const far = Math.hypot(x - door.at[0], z - door.at[1]);
@@ -1306,11 +1322,12 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     if (moved) for (const st of doorSets.values()) for (const m of Object.values(st)) m.instanceMatrix.needsUpdate = true;
     for (const lift of lifts) {
       const [x0, z0, x1, z1] = lift.shaft, near = walking && (Math.hypot(x - lift.door[0], z - lift.door[1]) < 2.3 || (x > x0 - 0.3 && x < x1 + 0.3 && z > z0 - 0.3 && z < z1 + 0.3));
-      const to = near && !lift.hold ? 1 : 0;
+      const to = (near || (walking && caller === lift)) && !lift.hold ? 1 : 0;
       if (lift.open === to) continue;
-      lift.open = Math.abs(to - lift.open) < 0.01 ? to : lerp(lift.open, to, Math.min(1, dt * 3.2));
+      lift.open = Math.abs(to - lift.open) < 0.01 ? to : lerp(lift.open, to, Math.min(1, dt * 3.2)); moved = true;
       for (const m of lift.panels) m.position.x = m.userData.k * (lift.ow / 4 + lift.open * lift.ow * 0.48);
     }
+    return moved;
   }
   // closed doors stop a visitor like a wall does
   const gates = () => lifts.filter((l) => l.open < 0.7).map((l) => l.gate).concat(doors.filter((d) => d.open < 0.55).map((d) => d.gate));

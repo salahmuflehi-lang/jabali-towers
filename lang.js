@@ -15,6 +15,7 @@ export const FONTS = {
 
 export const MORE = {
   fr: {
+    podium: "Podium", ground: "Rez-de-chaussée", mWalkGf: "Visiter le rez-de-chaussée", gfStep: "Visitez la place et le terrain, ou ouvrez un logement :", mWalkPod: "Visiter le podium", podStep: "Visitez le podium ou ouvrez un logement :", sound: "Son", dayTime: "Heure du jour", dusk: "Crépuscule", hintPod: "Flèches ou pavé pour marcher · glissez pour regarder · touchez le sol pour y aller · arrêtez-vous sur un anneau ✦ pour un rendu réaliste · plan selon les dessins du projet · plantations et mobilier indicatifs",
     loading: "Montée de l'étage", navHomes: "Logements", navInside: "Visite intérieure", navAmen: "Services", navTatu: "Tatu City", navInvest: "Acquisition",
     book: "Réserver un appel", choose: "Choisissez votre logement", hint: "Faites défiler pour construire", madeBy: "Réalisé par", floorLbl: "Étage", of: "sur",
     h0eyebrow: "Tatu City · Kenya", h0: "Vivre au-dessus <em>de l'ordinaire.</em>",
@@ -70,6 +71,7 @@ export const MORE = {
   },
 
   zh: {
+    podium: "裙楼平台", ground: "首层", mWalkGf: "漫步首层", gfStep: "漫步广场与球场，或打开户型：", mWalkPod: "漫步平台", podStep: "漫步平台，或打开户型：", sound: "声音", dayTime: "时间", dusk: "黄昏", hintPod: "方向键或摇杆行走 · 拖动环顾 · 点击地面前往 · 停在 ✦ 圆环上可看写实效果图 · 布局依项目图纸 · 绿化与家具仅供参考",
     loading: "正在建造楼层", navHomes: "户型", navInside: "走进室内", navAmen: "配套设施", navTatu: "塔图城", navInvest: "购置产权",
     book: "预约通话", choose: "选择您的家", hint: "向下滚动，开始建造", madeBy: "制作", floorLbl: "楼层", of: "共", floorN: "第 {n} 层", ofN: "共 {n} 层",
     h0eyebrow: "塔图城 · 肯尼亚", h0: "居于<em>不凡之上。</em>",
@@ -125,6 +127,7 @@ export const MORE = {
   },
 
   ru: {
+    podium: "Подиум", ground: "Первый этаж", mWalkGf: "Пройтись по первому этажу", gfStep: "Пройдитесь по площади и площадке или откройте квартиру:", mWalkPod: "Пройтись по подиуму", podStep: "Пройдитесь по подиуму или откройте квартиру:", sound: "Звук", dayTime: "Время суток", dusk: "Сумерки", hintPod: "Стрелки или джойстик — идти · тяните, чтобы осмотреться · нажмите на землю, чтобы подойти · встаньте на кольцо ✦ — реалистичный рендер · планировка по чертежам проекта · озеленение и мебель условные",
     loading: "Строим этаж", navHomes: "Квартиры", navInside: "Внутри", navAmen: "Инфраструктура", navTatu: "Тату-Сити", navInvest: "Владение",
     book: "Заказать звонок", choose: "Выберите квартиру", hint: "Листайте, чтобы строить", madeBy: "Автор сайта", floorLbl: "Этаж", of: "из",
     h0eyebrow: "Тату-Сити · Кения", h0: "Жизнь выше <em>обыденного.</em>",
@@ -180,6 +183,7 @@ export const MORE = {
   },
 
   hi: {
+    podium: "पोडियम", ground: "भूतल", mWalkGf: "भूतल पर घूमें", gfStep: "प्रांगण और कोर्ट में घूमें, या घर खोलें:", mWalkPod: "पोडियम पर घूमें", podStep: "पोडियम पर घूमें, या घर खोलें:", sound: "ध्वनि", dayTime: "दिन का समय", dusk: "शाम", hintPod: "चलने के लिए तीर कुंजियाँ या पैड · देखने के लिए खींचें · वहाँ जाने के लिए ज़मीन दबाएँ · वास्तविक जैसी तस्वीर के लिए ✦ घेरे पर रुकें · लेआउट परियोजना के नक्शों से · पौधे और फ़र्नीचर सांकेतिक",
     loading: "निर्माणाधीन मंज़िल", navHomes: "घर", navInside: "अंदर चलें", navAmen: "सुविधाएँ", navTatu: "टाटू सिटी", navInvest: "स्वामित्व",
     book: "कॉल बुक करें", choose: "अपना घर चुनें", hint: "निर्माण देखने के लिए स्क्रॉल करें", madeBy: "निर्माता", floorLbl: "मंज़िल", of: "कुल", ofN: "{n} में से",
     h0eyebrow: "टाटू सिटी · केन्या", h0: "साधारण से <em>ऊपर जिएँ।</em>",
@@ -235,6 +239,7 @@ export const MORE = {
   },
 
   sw: {
+    podium: "Podiamu", ground: "Ghorofa ya chini", mWalkGf: "Tembea ghorofa ya chini", gfStep: "Tembea kwenye uwanja na korti, au fungua nyumba:", mWalkPod: "Tembea kwenye podiamu", podStep: "Tembea kwenye podiamu, au fungua nyumba:", sound: "Sauti", dayTime: "Wakati wa siku", dusk: "Machweo", hintPod: "Vitufe vya mishale au kitufe cha duara ili kutembea · buruta ili kutazama · bonyeza ardhi kwenda hapo · simama kwenye pete ya ✦ kuona picha halisi · mpangilio kutoka michoro ya mradi · mimea na fanicha ni vya kielelezo",
     loading: "Tunajenga ghorofa ya", navHomes: "Nyumba", navInside: "Ingia ndani", navAmen: "Huduma", navTatu: "Tatu City", navInvest: "Umiliki",
     book: "Panga simu", choose: "Chagua nyumba yako", hint: "Sogeza chini ili kujenga", madeBy: "Imetengenezwa na", floorLbl: "Ghorofa", of: "kati ya", floorN: "Ghorofa ya {n}",
     h0eyebrow: "Tatu City · Kenya", h0: "Ishi juu ya <em>kawaida.</em>",

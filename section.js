@@ -7,14 +7,17 @@
 // homes, furniture, doors and lifts, from the general arrangement plans (the 3D pieces themselves are modelled in fitout.js). One typical floor stands for every level of its tower;
 // the other levels of the real towers differ, and the page says so.
 import * as THREE from "./vendor/three.module.min.js";
-import { TOWERS as FILM, POD, FH, shell, canvasTex, latticeTex, podiumTex } from "./scene.js";
+import { TOWERS as FILM, FH, shell, canvasTex, latticeTex } from "./scene.js";
 import { PLANS } from "./plans.js";
-import { fitOut, wetRooms } from "./fitout.js?v=9";
+import { withTVs, realDoors } from "./tvs.js?v=5";
+import { fitOut, wetRooms } from "./fitout.js?v=15";
 import { daylightField, daylit, cornerShade } from "./light.js?v=9";
+import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=16";
+import { buildLife } from "./life.js?v=12";
+import { REAL, realOf, realPic, realDrop, realGlow, TOP, topPic } from "./real360.js?v=32";
 
-// The towers here take the size of the real floors, which are larger than the ones in the opening film, so they stand
-// further apart: about as far as on the architect's site plan.
-const TOWERS = FILM.map((t, i) => ({ ...t, plan: PLANS[i], w: PLANS[i].w, d: PLANS[i].d, x: i ? 28.5 : -28, z: 0 }));
+// The towers here take the size of the real floors and stand where the architect's level 1 sheet puts them (podium.js).
+const TOWERS = FILM.map((t, i) => ({ ...t, plan: PLANS[i], w: PLANS[i].w, d: PLANS[i].d, ...SITE[i] }));
 const SMALL = Math.min(window.innerWidth, window.innerHeight) < 820;
 
 const SLAB = 0.45;                 // thickness of a floor slab
@@ -75,7 +78,7 @@ const inPoly = (poly, x, z) => {
 function layout(t) {
   const P = t.plan;
   if (!P.open) P.open = openDoors(P);
-  return { edge: P.edge, glass: P.glass, core: P.core, units: P.units, walls: P.open.walls, pieces: P.pieces, doors: P.open.doors, lifts: P.lifts, fins: P.fins };
+  return { edge: P.edge, glass: P.glass, core: P.core, units: P.units, walls: P.open.walls, pieces: withTVs(P.pieces, PLANS.indexOf(P)), doors: realDoors(P.open.doors, PLANS.indexOf(P)), lifts: P.lifts, fins: P.fins };
 }
 // Corrections read off the sheets by hand, where the plan reading closed a way through that the architect drew open.
 // tb: the front door of home B-1301, at the west end of the corridor north of the lifts. The reading took the open leaf
@@ -450,32 +453,9 @@ function treeGeo(seed) {
   return g;
 }
 
-// The roof garden on the podium, seen from above: lawn, paths, planting beds and the pool deck.
-function gardenTex() {
-  const S = 10;
-  return canvasTex(POD.w * S, POD.d * S, (g, w, h) => {
-    g.setTransform(S, 0, 0, S, w / 2, h / 2);
-    g.fillStyle = "#6f9552"; g.fillRect(-POD.w / 2, -POD.d / 2, POD.w, POD.d);
-    const r = rnd(11);
-    for (let i = 0; i < 260; i++) { g.fillStyle = r() < 0.5 ? "rgba(88,128,64,.5)" : "rgba(128,160,86,.4)"; g.beginPath(); g.arc((r() - 0.5) * POD.w, (r() - 0.5) * POD.d, 0.6 + r() * 1.6, 0, 7); g.fill(); }
-    g.strokeStyle = "#d9c8a8"; g.lineWidth = 1.5; g.lineCap = "round";
-    g.beginPath(); g.moveTo(-46, 14); g.bezierCurveTo(-30, 22, -12, 8, 0, 16); g.bezierCurveTo(14, 24, 34, 20, 46, 12); g.stroke();
-    g.beginPath(); g.moveTo(-44, -16); g.bezierCurveTo(-34, -22, -8, -20, 0, -10); g.bezierCurveTo(8, -2, 0, 8, 1, 14); g.stroke();
-    g.beginPath(); g.moveTo(2, -8); g.bezierCurveTo(10, -18, 30, -20, 46, -14); g.stroke();
-    for (const [x, z, rad] of [[-40, 4, 3], [-2, -16, 2.6], [40, -6, 3], [-34, 18, 2.2], [20, 19, 2.4], [42, 17, 2]]) {
-      g.fillStyle = "#4f7a3d"; g.beginPath(); g.arc(x, z, rad, 0, 7); g.fill();
-      g.strokeStyle = "#cdb890"; g.lineWidth = 0.3; g.stroke();
-    }
-    g.fillStyle = "#b98f66"; g.fillRect(-11.5, 4.4, 21.5, 11.4);               // timber deck round the pool
-    g.strokeStyle = "rgba(90,58,34,.35)"; g.lineWidth = 0.08;
-    for (let x = -11.5; x < 10; x += 0.6) { g.beginPath(); g.moveTo(x, 4.4); g.lineTo(x, 15.8); g.stroke(); }
-    g.fillStyle = "#f4ead8"; for (let x = -10; x < 8.5; x += 2.4) g.fillRect(x, 5, 1.7, 0.7);   // sun loungers
-  });
-}
-
 // A soft sky for the glass to reflect.
-function skyTex(night) {
-  const t = canvasTex(512, 256, (g, w, h) => {
+function skyTex(night, size) {   // size: a quarter of it is the size of the room's own reflections, so materials are prepared once for both
+  const t = canvasTex(size, size / 2, (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
     (night ? [[0, "#070c1c"], [0.46, "#18213c"], [0.5, "#2b2f47"], [0.56, "#15100d"], [1, "#0a0706"]] : [[0, "#9fc0e4"], [0.46, "#e8eef2"], [0.5, "#f6e7d2"], [0.56, "#8a6b55"], [1, "#4a3428"]]).forEach(([k, c]) => gr.addColorStop(k, c));
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -499,7 +479,9 @@ function labelTex(text) {
 export function createSection(canvas, shade) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   const small = Math.min(window.innerWidth, window.innerHeight) < 820;        // phones: a lighter picture
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75));
+  const fullRatio = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 1.75);
+  renderer.setPixelRatio(fullRatio);
+  renderer.debug.checkShaderErrors = false;   // asking for errors makes the page wait for every material
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -510,12 +492,12 @@ export function createSection(canvas, shade) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 1, 3000);
-  const sky = skyTex(), skyNight = skyTex(true);
+  const sky = skyTex(false, small ? 512 : 1024), skyNight = skyTex(true, small ? 512 : 1024);
   scene.environment = sky;
   // Day and night. After dark the sun becomes a low moon, the homes are lit from inside, whatever gives off light is
   // turned up, and the photograph of the surroundings is darkened with a scatter of lights. An imitation, not a record.
   const C = (hex) => new THREE.Color(hex);
-  const sunDay = C("#fff1dc"), sunNight = C("#9db6ea"), skyDay = C("#fff3e2"), skyNightOut = C("#33436f"), skyNightIn = C("#ffcf9c"), lampDay = C("#ffe9cf"), lampNight = C("#ffc78a"), ceilDay = C("#ffffff"), ceilNight = C("#a98a68"), mixC = C("#000");
+  const sunDay = C("#fff1dc"), sunNight = C("#9db6ea"), skyDay = C("#fff3e2"), skyNightOut = C("#33436f"), skyNightIn = C("#ffcf9c"), lampDay = C("#ffe9cf"), lampNight = C("#ffc78a"), sunDusk = C("#ff9a55"), hemiDusk = C("#e6b79e"), ceilDay = C("#ffffff"), ceilNight = C("#a98a68"), mixC = C("#000");
   const glows = [];   // [material, strength by day, strength by night]
   const glowing = (m, k = 2.6) => { if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0) glows.push([m, m.emissiveIntensity, m.emissiveIntensity * k]); return m; };
   let nightK = 0, roomNight = 0;
@@ -530,7 +512,7 @@ export function createSection(canvas, shade) {
   const sun = new THREE.DirectionalLight("#fff1dc", 3.0); sun.position.set(-210, 235, 85); sun.target.position.set(0, 40, 0);   // from the left, so the taller tower throws its shadow across the garden
   sun.castShadow = true;
   sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -95, right: 95, top: 125, bottom: -115, near: 20, far: 640 });
+  Object.assign(sun.shadow.camera, { left: -100, right: 100, top: 125, bottom: -115, near: 20, far: 640 });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
   scene.add(sun, sun.target);
@@ -542,9 +524,13 @@ export function createSection(canvas, shade) {
     if (sunFor === key) return;
     sunFor = key;
     const sc = sun.shadow.camera;
-    if (!key) {
-      sun.position.set(-210, 235, 85); sun.target.position.set(0, 40, 0);
-      Object.assign(sc, { left: -95, right: 95, top: 125, bottom: -115, near: 20, far: 640 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
+    if (key === "deck" || key === "plaza") {   // the whole deck, or the plaza, with the towers' shadows across it
+      if (key === "deck") sun.position.set(-206, 211, 81); else sun.position.set(x + 105, 235, z + 75);   // over the plaza a morning sun, clear of the tower
+      sun.target.position.set(x, y, z);
+      Object.assign(sc, { left: -50, right: 50, top: 46, bottom: -46, near: 20, far: 640 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12;
+    } else if (!key) {
+      sun.position.set(-198, 235, 85); sun.target.position.set(12, 40, 0);
+      Object.assign(sc, { left: -100, right: 100, top: 125, bottom: -115, near: 20, far: 640 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
     } else {
       sun.target.position.set(x, y, z); sun.position.set(x, y, z).addScaledVector(sunLow, 58);
       Object.assign(sc, { left: -28, right: 28, top: 28, bottom: -28, near: 18, far: 98 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = small ? 0.05 : 0.025;
@@ -563,26 +549,28 @@ export function createSection(canvas, shade) {
   const grid = new THREE.GridHelper(640, 64, "#dda283", "#dda283");
   grid.material.transparent = true; grid.material.opacity = 0.1; grid.material.depthWrite = false;
   scene.add(grid);
+  const [SX, SZ, SW, SD] = ((x, z) => [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...z) + Math.max(...z)) / 2, Math.max(...x) - Math.min(...x), Math.max(...z) - Math.min(...z)])(PLOT.map((p) => p[0]), PLOT.map((p) => p[1]));   // the plot: its middle and size
   const rectLoop = (w, d, y, opacity) => {
     const p = [-w / 2, y, -d / 2, w / 2, y, -d / 2, w / 2, y, d / 2, -w / 2, y, d / 2];
     return new THREE.LineLoop(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(p, 3)), new THREE.LineBasicMaterial({ color: "#f0a763", transparent: true, opacity }));
   };
-  const plotLoop = rectLoop(POD.w + 16, POD.d + 16, 0.1, 0.55);
+  const plotLoop = new THREE.LineLoop(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(grow(PLOT, 1).flatMap(([x, z]) => [x, 0.12, z]), 3)), new THREE.LineBasicMaterial({ color: "#f0a763", transparent: true, opacity: 0.55 }));
   scene.add(plotLoop);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(520, 520), new THREE.ShadowMaterial({ opacity: 0.42 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = 0.04; ground.receiveShadow = true; ground.renderOrder = -18;
   scene.add(ground);
   const sheet = new THREE.Group();
-  const sheetFill = new THREE.Mesh(new THREE.PlaneGeometry(POD.w + 44, POD.d + 44), new THREE.MeshBasicMaterial({ color: "#f0a763", transparent: true, opacity: 0.055, side: THREE.DoubleSide, depthWrite: false }));
+  const sheetFill = new THREE.Mesh(new THREE.PlaneGeometry(SW + 30, SD + 30), new THREE.MeshBasicMaterial({ color: "#f0a763", transparent: true, opacity: 0.055, side: THREE.DoubleSide, depthWrite: false }));
   sheetFill.rotation.x = -Math.PI / 2;
-  sheet.add(sheetFill, rectLoop(POD.w + 44, POD.d + 44, 0, 0.6));
-  scene.add(sheet);
+  sheet.add(sheetFill, rectLoop(SW + 30, SD + 30, 0, 0.6));
+  sheet.position.set(SX, 0, SZ); scene.add(sheet);
 
   // ---- The real surroundings ------------------------------------------------
+  // The drone's place is set so that the excavated plot in the photograph lies under the plot line of the drawings.
   // A 360-degree drone photograph taken at the plot, 81 m above the ground. Below the horizon it is laid
   // onto the ground as seen from where the drone was, so the view changes correctly with the height of the
   // floor; above the horizon it is a dome. Used in the home finder only. See PANO for where the drone was.
-  const PANO = { origin: new THREE.Vector3(-58, 81, 13), yaw: 65.5, far: 2600 };
+  const PANO = { origin: new THREE.Vector3(-31, 81, 20), yaw: 65.5, far: 2600 };
   const cityU = { map: { value: null }, origin: { value: PANO.origin }, yaw: { value: PANO.yaw / 360 }, reach: { value: PANO.far }, k: { value: 0 }, night: { value: 0 } };
   const cityVert = "varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }";
   const cityLook = `
@@ -604,6 +592,8 @@ export function createSection(canvas, shade) {
         n += vec3(1.0, 0.7, 0.36) * smoothstep(0.2, 0.04, r) * step(1.0 - 0.016 * away * away, hash(id)) * (0.35 + 0.65 * hash(id + 9.0));
         n += vec3(0.8, 0.86, 1.0) * smoothstep(0.18, 0.03, r) * step(0.9985, hash(id * 1.3 + 4.0)) * smoothstep(0.54, 0.66, v) * 0.75;
         g = mix(g, n, night);
+        float dusk = 4.0 * night * (1.0 - night), west = 0.5 + 0.5 * dot(normalize(d.xz + 1e-5), vec2(-0.927, 0.375));   // the glow of the evening, strongest where the sun goes down
+        g = g * mix(vec3(1.0), vec3(1.08, 0.9, 0.82), dusk) + vec3(0.62, 0.25, 0.06) * dusk * (0.22 + 0.78 * west * west) * exp(-abs(v - 0.5) * (v > 0.5 ? 11.0 : 34.0));
       }
       return pow(g, vec3(2.2));
     }`;
@@ -618,6 +608,115 @@ export function createSection(canvas, shade) {
   }`));
   land.rotation.x = -Math.PI / 2; land.position.set(PANO.origin.x, 0.01, PANO.origin.z); land.renderOrder = -19; land.visible = false;
   scene.add(dome, land);
+
+  // ---- The realistic rooms (real360.js) -----------------------------------------
+  // a sphere round the spot, painted inside with its 360 picture and drawn over the model, lined up with it, and a
+  // ring on the floor at each spot of the home. The ball is drawn last and ignores depth; the rings keep it, so walls
+  // and furniture of the model hide them just as the picture's own walls would.
+  const realG = new THREE.Group();
+  const realBall = new THREE.Mesh(new THREE.SphereGeometry(3, 96, 48).scale(-1, 1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+  realBall.renderOrder = 30; realBall.frustumCulled = false; realBall.visible = false;
+  // After dark the same picture is graded to match: the view beyond the glass goes to night, the room to lamplight. Which
+  // is which comes from the model: how far away things are, all round the spot, with glass and curtains left out.
+  const realNight = { value: 0 }, realOpen = { value: 0 }, realLit = { value: 0 }, realLight = { value: null }, realTime = { value: 0 }, realAlive = { value: 0 }, outRT = new THREE.WebGLCubeRenderTarget(small ? 512 : 1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), outCam = new THREE.CubeCamera(0.1, 2600, outRT);
+  const outMat = new THREE.ShaderMaterial({ uniforms: { pane: { value: 0 } }, clipping: true, side: THREE.DoubleSide,
+    vertexShader: "#include <common>\n#include <clipping_planes_pars_vertex>\nvarying vec3 vFar;\nvoid main(){\n#ifdef USE_INSTANCING\n vec4 q = instanceMatrix * vec4(position, 1.0);\n#else\n vec4 q = vec4(position, 1.0);\n#endif\n vec4 mvPosition = modelViewMatrix * q; vFar = mvPosition.xyz; gl_Position = projectionMatrix * mvPosition;\n#include <clipping_planes_vertex>\n}",
+    fragmentShader: "#include <clipping_planes_pars_fragment>\nuniform float pane; varying vec3 vFar;\nvoid main(){\n#include <clipping_planes_fragment>\n gl_FragColor = vec4(vec3(pane == 1.0 ? 1.0 : pane == 2.0 ? 0.0 : smoothstep(13.0, 17.0, length(vFar))), 1.0); }" });
+  let outFor = "";
+  function lookOut(spot, y, plane, skip, pane) {   // skip: the balustrades, too fine for this; they go with the view. pane: the glass itself, which decides for a window left open
+    if (outFor === spot.id) return;
+    outFor = spot.id;
+    const hidden = [], auto = renderer.shadowMap.autoUpdate, a = renderer.getClearAlpha(), c = renderer.getClearColor(new THREE.Color());
+    scene.traverseVisible((o) => { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (o === realG || skip.includes(o) || (m && (!o.isMesh || o.userData.unseen || m.depthWrite === false || m.colorWrite === false))) { o.visible = false; hidden.push(o); } });
+    outMat.clippingPlanes = plane ? [plane] : null; scene.overrideMaterial = outMat; renderer.shadowMap.autoUpdate = false; renderer.setClearColor(0xffffff, 1);
+    pane.visible = !!spot.open; outMat.uniforms.pane.value = spot.open ? 2 : 0;
+    outCam.position.set(spot.pos[0], y, spot.pos[1]); outCam.updateMatrixWorld(); outCam.update(renderer, scene);
+    pane.visible = false;
+    renderer.setClearColor(c, a); renderer.shadowMap.autoUpdate = auto; scene.overrideMaterial = null;
+    for (const o of hidden) o.visible = true;
+  }
+  // outdoors and from above: how much light each part of a picture has at dusk (the lower half of its light picture) and at night (the upper), next to midday
+  const timeOfDay = `vec2 q = vec2(vMapUv.x, vMapUv.y * 0.496 + 0.002);
+        vec3 d = pow(texture2D(realLight, q).rgb, vec3(2.2)) * 6.0, n = pow(texture2D(realLight, q + vec2(0.0, 0.5)).rgb, vec3(2.2)) * 6.0;
+        vec3 k = realNight < 0.5 ? mix(vec3(1.0), d, realNight * 2.0) : mix(d, n, realNight * 2.0 - 1.0);
+        diffuseColor.rgb = max(vec3(0.0), (diffuseColor.rgb + 0.004) * k - 0.004);`;
+  // a rendered floor, or the whole site, seen from straight above: a flat picture laid over the model, at the height of the cut, once
+  // the camera looks straight down. ease: metres over which its border melts into the ground around
+  function overhead(geometry, name, ease) {
+    const light = { value: null }, m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, { realNight, realLight: light });
+      sh.fragmentShader = "uniform float realNight; uniform sampler2D realLight;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+      if (realNight > 0.0) { ${timeOfDay} }
+      ${ease ? `vec2 e = min(vMapUv, 1.0 - vMapUv) * vec2(${TOP[name].w.toFixed(1)}, ${TOP[name].h.toFixed(1)}); diffuseColor.a *= smoothstep(0.0, ${ease.toFixed(1)}, min(e.x, e.y));` : ""}`);
+    };
+    m.customProgramCacheKey = () => "overhead" + name;
+    const mesh = new THREE.Mesh(geometry, m); mesh.name = "overhead"; mesh.renderOrder = 2; mesh.visible = false; mesh.frustumCulled = false;
+    let asked = false, k = 0;
+    return { mesh, show(want, on, dt) {   // want: fetch it; on: how much of it is to be seen
+      if (want && !asked) { asked = true; topPic(name).then(([t, l]) => { m.map = t; light.value = l; m.needsUpdate = true; renderer.initTexture(t); }).catch(() => (asked = false)); }
+      k = m.map ? clamp(k + dt / 0.6) : 0; m.opacity = on * smooth(k); mesh.visible = m.opacity > 0.004; return m.opacity;
+    } };
+  }
+  realBall.material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { realNight, realOpen, realLit, realLight, realTime, realAlive, realOut: { value: outRT.texture } });
+    sh.vertexShader = "varying vec3 vDir;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vDir = (modelMatrix * vec4(position, 0.0)).xyz;");
+    sh.fragmentShader = "uniform float realNight, realOpen, realLit, realTime, realAlive; uniform samplerCube realOut; uniform sampler2D realLight; varying vec3 vDir;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
+      if (realAlive > 0.0) {   // outdoors the still picture stirs: leaves (what is green) sway a little, and the pool (turquoise, below the eye) ripples
+        vec3 a = normalize(vDir), s = texture2D(map, vMapUv, 3.0).rgb;
+        float leaf = smoothstep(0.004, 0.05, s.g - 1.08 * max(s.r, s.b)) * smoothstep(-0.3, -0.05, a.y);
+        float pool = smoothstep(0.02, 0.12, min(s.g, s.b) - 1.7 * s.r) * smoothstep(0.62, 0.8, s.g / (s.b + 0.001)) * smoothstep(-0.02, -0.06, a.y);
+        if (leaf + pool > 0.01) {
+          float g = 0.6 + 0.4 * sin(realTime * 0.31 + a.x * 2.0), t = realTime;
+          vec2 sway = vec2(sin(t * 1.25 + a.x * 23.0 + a.y * 17.0) + 0.5 * sin(t * 2.3 + a.z * 41.0 + a.y * 29.0), 0.6 * sin(t * 1.6 + a.z * 27.0 + a.x * 19.0)) * 0.00042 * g * leaf;
+          vec2 p = a.xz / max(0.05, -a.y) * 1.6;
+          vec2 w = vec2(sin(p.x * 5.1 + t * 1.4) + sin(p.y * 7.3 - t * 1.9 + p.x * 2.0), sin(p.y * 6.2 + t * 1.1) + sin(p.x * 8.4 + t * 1.7 - p.y * 3.0));
+          diffuseColor.rgb = texture2D(map, vMapUv + sway + w * 0.0007 * pool * min(1.0, -a.y * 3.0)).rgb;
+          diffuseColor.rgb *= 1.0 + 0.13 * pool * w.x * w.y * 0.5;
+        }
+      }
+      if (realLit > 0.0) {
+        ${timeOfDay}
+      } else if (realNight > 0.0) {
+        vec3 c = diffuseColor.rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float beyond = smoothstep(0.25, 0.75, textureCube(realOut, vDir, 1.0).r);
+        vec3 lamps = c * vec3(0.78, 0.58, 0.38) / (1.0 + 0.7 * l), dark = vec3(0.006, 0.010, 0.024) + c * vec3(0.03, 0.04, 0.075) + c * vec3(0.2, 0.15, 0.1) * smoothstep(0.75, 1.5, (c.r - c.b) / (l + 0.02));
+        float dusk = 4.0 * realNight * (1.0 - realNight);
+        diffuseColor.rgb = mix(c, mix(lamps, dark, beyond), realNight) * mix(vec3(1.0), mix(vec3(1.04, 0.95, 0.84), vec3(1.5, 0.95, 0.68), beyond), dusk);
+      }
+      if (realOpen > 0.0) diffuseColor.a *= 1.0 - smoothstep(0.3, 0.7, textureCube(realOut, vDir, 0.0).r);   // a window left open: the model's own view shows through`);
+  };
+  // the ring: terracotta edged in white by day, so it stands out on a pale floor; glowing gold after dark. A low wall of
+  // light stands on it, seen over furniture from across the room, and a wave runs out from it
+  const ringTex = (night) => {
+    const c = document.createElement("canvas"); c.width = c.height = 512;
+    const g = c.getContext("2d"), m = 256, star = (R, r) => { g.beginPath(); for (let i = 0; i < 8; i++) { const q = i % 2 ? r : R, a = (i * Math.PI) / 4; g.lineTo(m + Math.sin(a) * q, m - Math.cos(a) * q); } g.closePath(); g.fill(); };
+    const rgb = night ? "255,196,120" : "150,52,14";
+    const glow = g.createRadialGradient(m, m, 0, m, m, 254); glow.addColorStop(0, `rgba(${rgb},${night ? 0.34 : 0.22})`); glow.addColorStop(0.62, `rgba(${rgb},${night ? 0.3 : 0.2})`); glow.addColorStop(0.74, `rgba(${rgb},0.6)`); glow.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = glow; g.fillRect(0, 0, 512, 512);
+    g.lineWidth = 40; g.strokeStyle = night ? "rgba(255,190,105,0.85)" : "#fffaf2"; g.beginPath(); g.arc(m, m, 184, 0, 7); g.stroke();
+    g.lineWidth = 22; g.strokeStyle = night ? "#fff6e2" : "#c4481a"; g.beginPath(); g.arc(m, m, 184, 0, 7); g.stroke();
+    g.fillStyle = night ? "rgba(255,190,105,0.85)" : "#fffaf2"; star(104, 30);
+    g.fillStyle = night ? "#fff6e2" : "#c4481a"; star(80, 21);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  };
+  const beamTex = (() => {
+    const c = document.createElement("canvas"); c.width = 4; c.height = 128;
+    const g = c.getContext("2d"), f = g.createLinearGradient(0, 0, 0, 128); f.addColorStop(0, "rgba(255,255,255,0)"); f.addColorStop(0.6, "rgba(255,255,255,0.28)"); f.addColorStop(1, "rgba(255,255,255,0.95)");
+    g.fillStyle = f; g.fillRect(0, 0, 4, 128); return new THREE.CanvasTexture(c);
+  })();
+  const ringDay = new THREE.Color("#d2521f"), ringNight = new THREE.Color("#ffc878");
+  const flat = (map, o) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, fog: false, ...o });
+  const ringMats = { day: flat(ringTex(false)), night: flat(ringTex(true)), beam: flat(beamTex, { side: THREE.DoubleSide }), wave: flat(null, { side: THREE.DoubleSide }) };
+  const ringGeo = { disc: new THREE.PlaneGeometry(1.1, 1.1).rotateX(-Math.PI / 2), beam: new THREE.CylinderGeometry(0.4, 0.4, 0.75, 48, 1, true).translate(0, 0.375, 0), wave: new THREE.RingGeometry(0.37, 0.4, 64).rotateX(-Math.PI / 2) };
+  const noMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let ringK = 0;
+  const rings = Array.from({ length: 8 }, () => {
+    const r = new THREE.Group(); r.visible = false;
+    [["disc", "day"], ["disc", "night"], ["wave", "wave"], ["beam", "beam"]].forEach(([g, m], i) => { const q = new THREE.Mesh(ringGeo[g], ringMats[m]); q.renderOrder = 31 + i; r.add(q); });
+    return r;
+  });
+  realG.add(realBall, ...rings); scene.add(realG);
   let panoState = 0;   // 0 not asked for, 1 loading, 2 ready, 3 failed (the drafting table stays)
   function prepare() {
     if (panoState) return;
@@ -630,63 +729,49 @@ export function createSection(canvas, shade) {
   }
 
   // ---- Podium ---------------------------------------------------------------
-  const pt = podiumTex();
-  const podSide = clipped({ map: pt, roughness: 0.85 });
-  const podTop = clipped({ map: gardenTex(), roughness: 1 });
-  const pod = lit(new THREE.Mesh(new THREE.BoxGeometry(POD.w, POD.h, POD.d), [podSide, podSide, podTop, podTop, podSide, podSide]));
-  pod.position.set(POD.x, POD.h / 2, POD.z);
-  scene.add(pod);
-  const parapet = lit(new THREE.Mesh(shell([[-POD.w / 2, -POD.d / 2], [POD.w / 2, -POD.d / 2], [POD.w / 2, POD.d / 2], [-POD.w / 2, POD.d / 2]], POD.h, POD.h + 1.1), clipped({ color: "#8a5a3c", roughness: 0.9, side: THREE.DoubleSide })));
-  scene.add(parapet);
-  const holes = TOWERS.map((t) => {
-    const c = Math.cos(t.rot), s = Math.sin(t.rot);
-    return grow(t.plan.edge, 0.4).map(([x, z]) => [t.x + x * c + z * s, t.z - x * s + z * c]);
-  });
-  const podRect = (g) => [[-POD.w / 2 + g, -POD.d / 2 + g], [POD.w / 2 - g, -POD.d / 2 + g], [POD.w / 2 - g, POD.d / 2 - g], [-POD.w / 2 + g, POD.d / 2 - g]];
   const hatch = canvasTex(64, 64, (g) => {
     g.fillStyle = "#dccbb4"; g.fillRect(0, 0, 64, 64);
     g.strokeStyle = "rgba(74,42,22,.34)"; g.lineWidth = 2;
     for (let i = -64; i < 128; i += 16) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke(); }
   });
   hatch.wrapS = hatch.wrapT = THREE.RepeatWrapping;
-  const podCap = new THREE.Group();
-  podCap.add(
-    new THREE.Mesh(plate(podRect(0), (x, z) => [x / 5, z / 5], holes), new THREE.MeshBasicMaterial({ map: hatch, toneMapped: false })),
-    new THREE.Mesh(plate(podRect(0), null, [podRect(0.7)]), new THREE.MeshBasicMaterial({ color: POCHE, toneMapped: false }))
-  );
-  podCap.children[1].position.y = 0.01;
-  scene.add(podCap);
-  // the roof garden on the podium
-  const pool = new THREE.Mesh(new THREE.BoxGeometry(17, 0.4, 7.5), clipped({ color: "#49c3c0", roughness: 0.08, metalness: 0.1, envMapIntensity: 1.2, emissive: "#1c6f6c", emissiveIntensity: 0.35 }));
-  pool.position.set(-0.5, POD.h + 0.05, 10); pool.receiveShadow = true;
-  scene.add(pool);
-  const spots = [];
-  for (let i = 0; i < 90 && spots.length < 30; i++) {
-    const x = (((i * 37) % 91) / 91 - 0.5) * (POD.w - 8), z = (((i * 53) % 43) / 43 - 0.5) * (POD.d - 6);
-    if (TOWERS.some((t) => Math.abs(x - t.x) < t.w / 2 + 2.5 && Math.abs(z - t.z) < t.d / 2 + 2.5)) continue;
-    if (Math.abs(x + 0.8) < 11.5 && Math.abs(z - 10) < 6.2) continue;
-    spots.push([x, z, 1.2 + ((i * 7) % 5) * 0.25]);
-  }
+  const holes = TOWERS.map((t) => {
+    const c = Math.cos(t.rot), s = Math.sin(t.rot);
+    return grow(t.plan.glass, 0.25).map(([x, z]) => [t.x + x * c + z * s, t.z - x * s + z * c]);
+  });
   const treeMat = clipped({ vertexColors: true, roughness: 1, map: leafTex(), alphaTest: 0.42, side: THREE.DoubleSide });
-  const garden = new THREE.InstancedMesh(treeGeo(7), treeMat, spots.length);
-  lit(garden); garden.userData.unseen = true;   // leaves are outlines on flat sprays: left out when the shade in corners is worked out
-  spots.forEach(([x, z, s], i) => { const k = s * 0.72; dummy.position.set(x, POD.h, z); dummy.scale.set(k * (0.9 + (i % 3) * 0.1), k, k * (1.05 - (i % 4) * 0.05)); dummy.rotation.set(0, i * 2.3, 0); dummy.updateMatrix(); garden.setMatrixAt(i, dummy.matrix); });
-  scene.add(garden);
+  const podium = buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows, hatch, poche: POCHE, small, holes });
+  scene.add(podium.group, podium.caps);
+  // The podium as a level of its own: the visitor walks its deck, level 1, among the towers. Its `at` is the point it is seen
+  // round and walked from; the light along its edge marks it while a level is being chosen.
+  // The ground floor, with its court, is walked the same way: `yard` is whichever of the two the visitor is on.
+  const deck = podium.deck, plaza = podium.plaza; let yard = deck;
+  const siteTop = overhead(new THREE.PlaneGeometry(TOP.site.w, TOP.site.h).rotateX(-Math.PI / 2), "site", 9); siteTop.mesh.position.set(TOP.site.x, 0, TOP.site.z); scene.add(siteTop.mesh); let siteK = 0; const towerGroups = [];
+  const towerOff = (x, z) => Math.min(...TOWERS.map((t) => { const dx = x - t.x, dz = z - t.z, c = Math.cos(t.rot), n = Math.sin(t.rot); return edgeDist(t, dx * c - dz * n, dx * n + dz * c); }));
+  const edgeGlow = (place, tagAt) => {
+    const all = new THREE.Group(), Y = place.y;
+    for (const [out, y0, y1, o] of [[0.5, -2.6, 1.3, 0.5], [1.6, -3.6, 2.2, 0.18], [0.6, -0.2, 0.2, 1], [0.6, 1.1, 1.35, 1]]) { const m = new THREE.Mesh(shell(grow(place.rim, out), Y + (Y ? y0 : Math.max(0.1, y0)), Y + y1), new THREE.MeshBasicMaterial({ color: "#ffd9a3", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.userData.o = o; m.renderOrder = 4; all.add(m); }
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    tag.position.set(...tagAt); tag.scale.set(24, 6, 1); tag.renderOrder = 6; all.add(tag); all.visible = false; scene.add(all);
+    return { place, all, tag };
+  };
+  const glowsOut = [edgeGlow(deck, [46, DECK + 4, 4]), edgeGlow(plaza, [40, 5, 40])];
   // the model stands on a base board, as an architect's model does, with street trees along the pavement
-  const base = new THREE.Mesh(new THREE.BoxGeometry(POD.w + 16, 0.6, POD.d + 16), new THREE.MeshStandardMaterial({ color: "#4b3526", roughness: 0.95, envMapIntensity: 0.15, transparent: true }));
-  base.position.set(0, -0.28, 0);
+  const board = grow(PLOT, 7), baseMat = new THREE.MeshStandardMaterial({ color: "#4b3526", roughness: 0.95, envMapIntensity: 0.15, transparent: true, side: THREE.DoubleSide });
+  const base = new THREE.Group(); base.add(new THREE.Mesh(plate(board), baseMat), new THREE.Mesh(shell(board, -0.6, 0), baseMat)); base.position.y = 0.02;
   scene.add(base);
-  const street = [], sx = POD.w / 2 + 4.2, sz = POD.d / 2 + 4.2;
-  const nx = Math.round((2 * sx) / 9), nz = Math.round((2 * sz) / 9);
-  for (let i = 0; i <= nx; i++) street.push([-sx + (2 * sx * i) / nx, -sz], [-sx + (2 * sx * i) / nx, sz]);
-  for (let i = 1; i < nz; i++) street.push([-sx, -sz + (2 * sz * i) / nz], [sx, -sz + (2 * sz * i) / nz]);
+  const street = [], kerb = grow(PLOT, 3.6);
+  kerb.forEach((a, i) => { const b = kerb[(i + 1) % kerb.length], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9); for (let k = 0; k < n; k++) street.push([lerp(a[0], b[0], (k + 0.5) / n), lerp(a[1], b[1], (k + 0.5) / n)]); });
   const avenue = lit(new THREE.InstancedMesh(treeGeo(23), treeMat, street.length));
   street.forEach(([x, z], i) => {
     const k = (2.5 + 2 * (1.45 + ((i * 7) % 5) * 0.11)) / 3.5;
     dummy.rotation.set(0, i * 1.7, 0); dummy.position.set(x, 0, z); dummy.scale.set(k * (0.92 + (i % 3) * 0.08), k, k); dummy.updateMatrix(); avenue.setMatrixAt(i, dummy.matrix);
   });
-  avenue.userData.unseen = true;
+  avenue.userData.far = "leaf"; avenue.userData.unseen = true;
   scene.add(avenue);
+  // what moves by itself: the cars, and what stands among the realistic pictures
+  const life = buildLife({ grow, plot: PLOT, clipped, swing: plaza.swing, small, still: noMotion, floors: (place, x, z) => ((place === "plaza" ? plaza : podium.deck).heightAt(x, z) ?? 0) + 0.02 }), lifeEye = new THREE.Vector3();
+  scene.add(life.group); realG.add(life.actors);
 
   // ---- Towers ---------------------------------------------------------------
   const lattice = latticeTex();
@@ -712,6 +797,7 @@ export function createSection(canvas, shade) {
   const railAll = clipped({ color: RAIL.color, alphaMap: railTex(), transparent: true, depthWrite: false, roughness: 0.5, metalness: 0.15, envMapIntensity: 0.5, side: THREE.DoubleSide });
   const copperAll = clipped({ color: RAIL.color, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.5, side: THREE.DoubleSide });
   const slabMat = new THREE.MeshStandardMaterial({ color: "#b5a898", roughness: 1 });
+  const underAll = clipped({ color: "#f0e0cc", roughness: 0.95, side: THREE.BackSide });   // the underside of the balcony slabs, seen from the podium and the street
   const plantAll = clipped({ color: "#8d8d88", roughness: 0.6, metalness: 0.3 });
   const box = new THREE.BoxGeometry(1, 1, 1);
   // the walk-through: a ceiling, and a soft lamp that goes with the visitor
@@ -730,10 +816,10 @@ export function createSection(canvas, shade) {
     const tcut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), tabove = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const own = (m) => { const c = m.clone(); c.clippingPlanes = [tcut]; return c; };
     const clipped = (o) => lightOf(glowing(new THREE.MeshStandardMaterial({ clippingPlanes: [tcut], clipShadows: true, envMapIntensity: 0.2, ...o })));
-    const stone = own(stoneAll), tile = own(tileAll), terracotta = own(terracottaAll), railMat = own(railAll), copper = own(copperAll), wallMat = lightOf(own(wallAll)), linerMat = own(linerAll), plantMat = own(plantAll);
+    const stone = own(stoneAll), tile = own(tileAll), terracotta = own(terracottaAll), railMat = own(railAll), copper = own(copperAll), under = own(underAll), wallMat = lightOf(own(wallAll)), linerMat = own(linerAll), plantMat = own(plantAll);
     const g = new THREE.Group();
     g.position.set(t.x, 0, t.z); g.rotation.y = t.rot;
-    scene.add(g);
+    scene.add(g); towerGroups.push(g);
     const skinRing = L.edge, glassRing = L.glass;
 
     // the finished outside: a glass wall set back behind a balcony on every floor, with terracotta fins
@@ -743,9 +829,9 @@ export function createSection(canvas, shade) {
     const glassMap = glassTex(t), glassMat = new THREE.MeshStandardMaterial({ map: glassMap, emissiveMap: glassMap, emissive: "#ffb46a", emissiveIntensity: 0, roughness: 0.16, metalness: 0.55, envMapIntensity: 1.25, side: THREE.DoubleSide, clippingPlanes: [tglass], clipShadows: true });
     glows.push([glassMat, 0, 0.55]);   // after dark the homes behind the glass are lit
     const glassWall = lit(new THREE.Mesh(shell(glassRing, 0, H), glassMat));
-    glassWall.userData.unseen = true;   // not counted when the shade in corners is worked out: indoors it is cut away at the floor
+    glassWall.userData.far = true; glassWall.userData.unseen = true;   // not counted when the shade in corners is worked out: indoors it is cut away at the floor
     g.add(glassWall);
-    const f0 = Math.ceil(POD.h / FH), n = t.floors - f0 + 1;
+    const f0 = Math.round(DECK / FH), n = t.floors - f0 + 1;
     const perFloor = (geo, mat, count = n) => {
       const m = lit(new THREE.InstancedMesh(geo, mat, count));
       for (let i = 0; i < count; i++) { dummy.position.set(0, (f0 + i) * FH, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }
@@ -753,6 +839,23 @@ export function createSection(canvas, shade) {
       return m;
     };
     perFloor(plate(skinRing, null, [glassRing]), tile);                                           // balcony floors
+    // the underside is painted plaster: darker towards the glass, with small downlights, lit after dark
+    const sx = skinRing.map((v) => v[0]), sz = skinRing.map((v) => v[1]), ux = Math.min(...sx), uz = Math.min(...sz), us = Math.max(Math.max(...sx) - ux, Math.max(...sz) - uz), UN = small ? 1024 : 2048;
+    const soffit = plate(skinRing, (x, z) => [(x - ux) / us, 1 - (z - uz) / us], [glassRing]).translate(0, -SLAB, 0);
+    const paint = (night) => canvasTex(night ? UN / 2 : UN, night ? UN / 2 : UN, (g, w) => {
+      const k = w / us, path = (r, o = 0) => { g.beginPath(); r.forEach(([x, z], i) => { const X = (x - ux) * k + o, Z = (z - uz) * k; if (i) g.lineTo(X, Z); else g.moveTo(X, Z); }); g.closePath(); };
+      g.fillStyle = night ? "#000" : "#fff"; g.fillRect(0, 0, w, w); g.lineJoin = "round";
+      if (!night) {
+        for (const [reach, a] of [[7, 0.6], [2.6, 0.45], [0.7, 0.55]]) { g.save(); g.shadowColor = `rgba(38,24,16,${a})`; g.shadowBlur = reach * k; g.shadowOffsetX = 4 * w; path(glassRing, -4 * w); g.fill(); g.restore(); }   // only the blur falls on the picture
+      }
+      const line = grow(skinRing, -0.8); let left = 1;
+      line.forEach((a, i) => { const b = line[(i + 1) % line.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; left < l; left += 2.4) { const x = (a[0] + ((b[0] - a[0]) * left) / l - ux) * k, z = (a[1] + ((b[1] - a[1]) * left) / l - uz) * k;
+        if (night) { const p = g.createRadialGradient(x, z, 0, x, z, 1.1 * k); p.addColorStop(0, "#ffe2b4"); p.addColorStop(0.07, "#ffd49a"); p.addColorStop(0.1, "rgba(150,98,52,1)"); p.addColorStop(1, "rgba(60,36,16,0)"); g.fillStyle = p; g.fillRect(x - 1.1 * k, z - 1.1 * k, 2.2 * k, 2.2 * k); }
+        else { g.beginPath(); g.arc(x, z, 0.085 * k, 0, 7); g.fillStyle = "#6d5a4c"; g.fill(); g.beginPath(); g.arc(x, z, 0.055 * k, 0, 7); g.fillStyle = "#fff6e6"; g.fill(); } }
+        left -= l; });
+    });
+    under.map = paint(false); under.emissiveMap = paint(true); under.emissive.set("#ffffff"); under.emissiveIntensity = 0; glows.push([under, 0, 0.45]);
+    perFloor(soffit, under).name = "soffit";                   // and their underside, so each is a solid slab carried out from the building
     perFloor(shell(skinRing, -SLAB, 0), terracotta);                                              // their terracotta edge
     // balustrades: on every floor a handrail, and under it the rods as a picture of themselves; on the floor the visitor
     // has chosen the rods are real ones instead (they ride with that floor, further down)
@@ -792,7 +895,8 @@ export function createSection(canvas, shade) {
     level.add(walls, new THREE.Mesh(shell(glassRing, 0, WH), linerMat));
     const floor = new THREE.Mesh(plate(skinRing, tex.uv), lightOf(new THREE.MeshStandardMaterial({ map: tex.floor, roughness: 0.58, envMapIntensity: 0.3 })));
     floor.position.y = 0.03; floor.receiveShadow = true;
-    const hl = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.pick["1br"], transparent: true, depthWrite: false, toneMapped: false }));
+    const hl = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.pick["1br"], transparent: true, depthWrite: false, toneMapped: false })); hl.name = "pick"; const hlTop = hl.clone(); hlTop.material = hl.material.clone(); hlTop.material.depthTest = false; hlTop.renderOrder = 3; hlTop.visible = false; level.add(hlTop);
+    const topUv = TOP["t" + TOWERS.indexOf(t)], overT = overhead(plate(skinRing, (x, z) => [x / topUv.w + 0.5, 0.5 - z / topUv.h]), "t" + TOWERS.indexOf(t), 0); g.add(overT.mesh);
     hl.position.y = 0.06; hl.visible = false;
     const lines = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshStandardMaterial({ map: tex.lines, transparent: true, depthWrite: false, roughness: 0.9, envMapIntensity: 0.2 }));
     lines.position.y = 0.045; lines.receiveShadow = true;
@@ -826,21 +930,21 @@ export function createSection(canvas, shade) {
     const band = new THREE.Group();
     band.add(glow(0.5, 0, FH, 0.42), glow(1.4, -0.6, FH + 0.6, 0.14), glow(0.58, -0.12, 0.12, 0.95), glow(0.58, FH - 0.12, FH + 0.12, 0.95));
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-    tag.position.set((t.x < 0 ? -1 : 1) * (hw + 15), FH / 2, hd); tag.scale.set(24, 6, 1); tag.renderOrder = 6;
+    tag.position.set((t === TOWERS[0] ? -1 : 1) * (hw + 15), FH / 2, hd); tag.scale.set(24, 6, 1); tag.renderOrder = 6;
     band.add(tag);
     band.visible = false;
     g.add(band);
 
     // where a visitor stands to look out from each home: on its balcony, facing away from the tower. Kept as an angle
     // round the floor (th) and the way they face (fa), in order round the tower, so the view can step on to the next home's side.
-    const stand = {}, ring = [];
+    const stand = {}, ring = [], o = TOWERS.find((q) => q !== t);
     for (const u of L.units) {
       const [ux, uz] = u.at, side = Math.abs(ux) / hw > Math.abs(uz) / hd;
       const ex = side ? Math.sign(ux) * (hw - 0.6) : ux, ez = side ? uz : Math.sign(uz) * (hd - 0.6), th = Math.atan2(ex, ez);
       const spot = { th, fa: th + turnTo(th, side ? Math.sign(ux) * Math.PI / 2 : uz > 0 ? 0 : Math.PI) };
       ring.push(spot);
       // of the homes of one type, the visitor is shown the one that looks away from the other tower
-      const open = Math.sin(spot.fa + t.rot) * Math.sign(t.x);
+      const open = (Math.sin(spot.fa + t.rot) * (t.x - o.x) + Math.cos(spot.fa + t.rot) * (t.z - o.z)) / Math.hypot(t.x - o.x, t.z - o.z);
       if (!stand[u.type] || open > stand[u.type].open + 0.01) { stand[u.type] = spot; spot.open = open; spot.unit = u; }
     }
     ring.sort((a, b) => a.th - b.th);
@@ -856,8 +960,12 @@ export function createSection(canvas, shade) {
     // furniture, doors, lifts, skirting and window frames, standing where the architect drew them
     const fit = fitOut({ L, clipped, WH, CUT_AT }), furn = fit.group;
     level.add(ceil, lid, furn, rods);
+    // the glass of the floor on its own, just inside its frames, drawn only to find where the windows of a realistic room are (lookOut)
+    const pane = new THREE.Mesh(shell(grow(glassRing, -0.045), 0, WH), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const paneIs = (v) => (r, s, c, g, m) => { if (m.uniforms?.pane) { m.uniforms.pane.value = v; m.uniformsNeedUpdate = true; } };
+    pane.visible = false; pane.onBeforeRender = paneIs(1); pane.onAfterRender = paneIs(2); level.add(pane);
 
-    return { t, L, H, tex, level, hl, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, lid, furn, fit, field, lines, liner: linerMat, glass: tglass, hh: 0, rails, rods, f0, railAt: -1 };
+    return { t, L, H, tex, level, hl, hlTop, over: overT, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, lid, furn, fit, field, lines, liner: linerMat, glass: tglass, hh: 0, rails, rods, pane, f0, railAt: -1 };
   });
 
   function setText(names) {
@@ -874,7 +982,11 @@ export function createSection(canvas, shade) {
   let yaw = 0, pitch = 0, lookYaw = 0, lookPitch = 0, looking = false, drag = null, active = false;
   // walking a floor: where the visitor stands (metres from the centre of the plate), which way they face, and where they were asked to go
   let liftAt = -1, liftT = null, ride = null;   // the lift car the visitor stands in; a ride under way: { T, car, go, stage, t }
-  let walking = false, wx = 0, wz = 0, wa = 0, wp = 0, goal = null, walkKey = "", steerF = 0, steerT = 0, lastTap = null;
+  let strolling = false, wasOut = false, blink = 0, outY = DECK + 1.62, arrive = -1;   // out on the podium; just gone in or out; the blink that covers it; eye height there; the tower whose lift brought them
+  let walking = false, wx = 0, wz = 0, wa = 0, wp = 0, goal = null, faceTo = null, walkKey = "", steerF = 0, steerT = 0, lastTap = null;
+  // the realistic rooms: the home's spots (with plan metres lx, lz), the one stood on, the one just left (offered
+  // again once the visitor is well clear of it), the one in the picture, how far it has faded in, how long still
+  let realKey = "", realSpots = [], ringSpots = [], realAt = null, realLeft = null, realShown = null, realK = 0, realIdle = 0, realBusy = false;
   const keys = {}, KEYS = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "tl", ArrowRight: "tr", KeyA: "sl", KeyD: "sr" };
   const api = { onDouble: null };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -895,10 +1007,14 @@ export function createSection(canvas, shade) {
       }
       if (t0 <= t1 && (!best || t0 < best.at)) best = { tower: i, at: t0, floor: clamp(Math.floor((r.origin.y + r.direction.y * t0) / FH) + 1, 1, t.floors) };
     });
+    const k = (DECK - r.origin.y) / r.direction.y;   // the podium's deck, where no tower stands in front of it
+    if (k > 0 && (!best || k < best.at) && inPoly(deck.rim, r.origin.x + r.direction.x * k, r.origin.z + r.direction.z * k)) best = { tower: -1, at: k, floor: 0 };
+    const g = -r.origin.y / r.direction.y;           // and the open ground beside it
+    if (g > 0 && (!best || g < best.at) && plaza.heightAt(r.origin.x + r.direction.x * g, r.origin.z + r.direction.z * g) !== null) best = { tower: -2, at: g, floor: 0 };
     return best;
   }
   addEventListener("pointerdown", (e) => {
-    if (!active || !(e.target instanceof Element) || e.target.closest("button,a,input,label,.panel,.dock,#planCard,#modes,#sides,#pad,#car,.modal,#top,footer")) return;
+    if (!active || !(e.target instanceof Element) || e.target.closest("button,a,input,label,.panel,.dock,#planCard,#modes,#sky,#sides,#pad,#car,.modal,#top,footer")) return;
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId, mouse: e.pointerType === "mouse", moved: 0 };
   });
   addEventListener("pointermove", (e) => {
@@ -906,11 +1022,11 @@ export function createSection(canvas, shade) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.moved += Math.abs(dx) + Math.abs(dy);
     if (walking) {   // inside the floor: turn the head
-      wa += dx * 0.004;
-      wp = clamp(wp + dy * 0.003, -0.75, 0.6);
+      wa += dx * 0.004; faceTo = null;
+      wp = clamp(wp + dy * 0.003, -1.1, 1.42);   // down to the feet, and up to the sky
     } else if (looking) {   // on the balcony: turn the head
       lookYaw = clamp(lookYaw + dx * 0.003, -1.5, 1.5);
-      lookPitch = clamp(lookPitch + dy * 0.0024, -0.5, 0.35);
+      lookPitch = clamp(lookPitch + dy * 0.0024, -0.5, 1.45);   // down to the feet, and up to the sky
     } else {
       yaw -= dx * 0.0065;
       if (drag.mouse) pitch = clamp(pitch + dy * 0.004, -0.32, 1.32);   // all the way up to looking straight down
@@ -926,9 +1042,20 @@ export function createSection(canvas, shade) {
     if (walking) {   // a press on the floor: walk to that spot
       const r = aimRay(e.clientX, e.clientY), y0 = camera.position.y - 1.57;
       if (r.direction.y > -0.04) return;
+      if (strolling) {   // the deck has several heights: the first floor the press meets
+        for (const y of yard.levels) {
+          const k = (y - r.origin.y) / r.direction.y, X = r.origin.x + r.direction.x * k, Z = r.origin.z + r.direction.z * k, at = k > 0 && k < 60 ? yard.heightAt(X, Z) : null;
+          if (at !== null && Math.abs(at - y) < 0.08) { const s = realSpots.find((s) => Math.hypot(s.pos[0] - X, s.pos[1] - Z) < 0.9); goal = s ? { x: s.lx, z: s.lz, stuck: 0, real: s } : { x: X - yard.at.x, z: Z - yard.at.z, stuck: 0 }; if (s) realLeft = null; return; }
+        }
+        return;
+      }
       const k = (y0 - r.origin.y) / r.direction.y, c = Math.cos(focus.rot), sn = Math.sin(focus.rot);
       const X = r.origin.x + r.direction.x * k - focus.x, Z = r.origin.z + r.direction.z * k - focus.z, lx = X * c - Z * sn, lz = X * sn + Z * c;
-      if (k < 45 && edgeDist(focus, lx, lz) < -0.3) goal = { x: lx, z: lz, stuck: 0 };
+      if (k < 45 && edgeDist(focus, lx, lz) < -0.3) {   // a press on or by a ring goes to its spot
+        const s = realSpots.find((s) => Math.hypot(s.lx - lx, s.lz - lz) < 0.6);
+        goal = s ? { x: s.lx, z: s.lz, stuck: 0, real: s } : { x: lx, z: lz, stuck: 0 };
+        if (s) realLeft = null;
+      }
     } else if (twice) api.onDouble?.(hit(e.clientX, e.clientY));   // a double press on a level goes straight inside it
   });
   addEventListener("pointercancel", () => (drag = null));
@@ -940,7 +1067,13 @@ export function createSection(canvas, shade) {
   addEventListener("keyup", (e) => { const k = KEYS[e.code]; if (k) keys[k] = false; });
   addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
   // keeps the visitor clear of the walls and inside the balustrade
-  function keepClear(T, x, z) {
+  // whether a visitor can stand at a point of a floor, doors taken as open; walls and furniture are looked up by square metre
+  function canStand(T, x, z) {
+    const at = T.near ||= (() => { const m = new Map(), put = (rects, R) => { for (const q of rects) { const e = [...q, R - 0.02]; for (let i = Math.floor(q[0] - R); i <= Math.floor(q[2] + R); i++) for (let j = Math.floor(q[1] - R); j <= Math.floor(q[3] + R); j++) { const k = i * 1000 + j; m.has(k) ? m.get(k).push(e) : m.set(k, [e]); } } }; put(T.fit.solids, 0.16); put(T.L.walls, 0.27); return m; })();
+    for (const [x0, z0, x1, z1, R] of at.get(Math.floor(x) * 1000 + Math.floor(z)) || []) { const dx = x - clamp(x, x0, x1), dz = z - clamp(z, z0, z1); if (dx * dx + dz * dz < R * R) return false; }
+    return edgeDist(T.t, x, z) + 0.55 < 0.02;
+  }
+  function keepClear(T, x, z, way) {   // way: on a way that was found clear, only shut doors stop them
     const d0 = 0.05, gates = T.fit.gates();
     const clear = (rects, R) => {
       for (const [x0, z0, x1, z1] of rects) {
@@ -954,8 +1087,9 @@ export function createSection(canvas, shade) {
       }
     };
     for (let n = 0; n < 3; n++) {
+      clear(gates, 0.27);          // doors that are shut
+      if (way) continue;
       clear(T.fit.solids, 0.16);   // furniture, with a little less room kept than from a wall
-      clear(gates, 0.27);          // lift doors that are shut
       clear(T.L.walls, 0.27);
       const over = edgeDist(T.t, x, z) + 0.55;
       if (over > 0) {
@@ -978,6 +1112,98 @@ export function createSection(canvas, shade) {
   let fov0 = 38;
   resize();
 
+  // A slow computer gets a softer picture rather than a jerky one: while frames come late the model is drawn with fewer
+  // pixels, and with more again once there is time to spare. A realistic room costs little, so it is always drawn sharp.
+  // Busy moments (a flight in, a change of level) are not judged, and a step up that proves too much is not soon tried again.
+  let ease = 1, late = 1 / 60, easeAt = 0, easedAt = 0, calm = 0, patience = 2500, ratio = fullRatio;
+  function pacePixels(gap, now, covered, busy) {
+    calm = busy || covered || document.visibilityState !== "visible" || gap > 0.6 ? 0 : calm + gap;
+    if (calm === 0) late = 1 / 45;
+    else if (calm > 0.5) {
+      late += (gap - late) * 0.12;
+      if (now - easeAt > 700) {
+        if (late > 1 / 24 && ease > 0.56) { if (now - easedAt < 3000) patience = Math.min(60000, patience * 3); ease = Math.max(0.55, ease * (late > 1 / 12 ? 0.7 : 0.85)); easeAt = easedAt = now; }
+        else if (late < 1 / 38 && ease < 1 && now - easedAt > patience) { ease = Math.min(1, ease * 1.18); easeAt = easedAt = now; }
+      }
+    }
+    const to = covered ? fullRatio : Math.max(0.6, fullRatio * ease);
+    if (Math.abs(to - ratio) < 0.01) return;
+    ratio = to; renderer.setPixelRatio(ratio); corner.resize(W, Hh, ratio);
+  }
+
+  // Every material is prepared ahead, while the towers are on show, so stepping inside does not stop the page: once as
+  // drawn on the screen and once as drawn into the room's reflections. Materials are taken by how many planes cut them,
+  // which the renderer only knows from what it drew last.
+  let warmAt = 0;
+  function warm() {
+    const sets = new Map();
+    scene.traverse((o) => { for (const m of [].concat(o.material || [])) { const n = m.clippingPlanes?.length || 0, k = n + (m.clipIntersection ? "i" : ""); if (!sets.has(k)) sets.set(k, { n, both: m.clipIntersection, list: [] }); sets.get(k).list.push({ o }); } });
+    const speck = new THREE.Scene(), geo = new THREE.PlaneGeometry(0.001, 0.001);
+    for (const rt of [roomRT, null]) {
+      renderer.setRenderTarget(rt, 0);
+      for (const { n, both, list } of sets.values()) {
+        const q = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, clippingPlanes: n ? Array.from({ length: n }, () => cut) : null, clipIntersection: !!both }));
+        q.frustumCulled = false; speck.clear(); speck.add(q); renderer.render(speck, camera);
+        const objects = [...new Set(list.map((e) => e.o))];
+        renderer.compile({ traverse: (f) => objects.forEach(f), traverseVisible() {} }, camera, scene);
+        q.material.dispose();
+      }
+    }
+    renderer.setRenderTarget(null); geo.dispose();
+  }
+
+  // the way to a spot that was pressed: nothing if it can be walked straight, else the corners to turn at on the shortest way
+  // round what stands between. free(x, z, X, Z): whether one may stand at x, z having come from X, Z. Doors count as open, for
+  // they open to whoever walks up to them. A spot that cannot be reached is walked towards as near as one can get.
+  function route(ax, az, bx, bz, free, C = 0.16) {   // C: the step it looks in; finer if nothing is found, for a narrow doorway
+    const line = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.08); let X = x0, Z = z0; for (let i = 1; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; if (!free(x, z, X, Z)) return false; X = x; Z = z; } return true; };
+    const D = Math.hypot(bx - ax, bz - az), open = free(bx, bz, bx, bz), near = open ? 0.3 : 0.6;
+    if (D < near || line(ax, az, bx, bz)) return { way: [], sure: true };
+    const cells = new Map(), key = (i, j) => i * 4096 + j, first = { i: 0, j: 0, x: ax, z: az, g: 0, h: D, up: null }, heap = [first]; cells.set(0, first);
+    const less = (a, b) => a.g + a.h * 1.15 < b.g + b.h * 1.15, push = (c) => { let k = heap.push(c) - 1; while (k) { const u = (k - 1) >> 1; if (!less(heap[k], heap[u])) break; [heap[k], heap[u]] = [heap[u], heap[k]]; k = u; } };
+    const pull = () => { const c = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; let k = 0; for (;;) { let m = 2 * k + 1; if (m >= heap.length) break; if (m + 1 < heap.length && less(heap[m + 1], heap[m])) m++; if (!less(heap[m], heap[k])) break; [heap[k], heap[m]] = [heap[m], heap[k]]; k = m; } } return c; };
+    let best = first, end = null;
+    for (let n = 0; heap.length && n < (C > 0.1 ? 30000 : 14000); n++) {
+      const c = pull(); if (c.done) continue; c.done = true;
+      if (c.h < best.h) best = c;
+      if (c.h < near && (!open || line(c.x, c.z, bx, bz))) { end = c; break; }
+      for (let q = 0; q < 8; q++) {
+        const a = q * Math.PI / 4, di = Math.round(Math.cos(a)), dj = Math.round(Math.sin(a)), i = c.i + di, j = c.j + dj, K = key(i, j), g = c.g + C * Math.hypot(di, dj), was = cells.get(K);
+        if (was && (was.done || was.no || was.g <= g)) continue;
+        const x = ax + i * C, z = az + j * C;
+        if (!free(x, z, c.x, c.z)) { if (!was && free(x, z, x, z) === false) cells.set(K, { no: true }); continue; }
+        const t = { i, j, x, z, g, h: Math.hypot(bx - x, bz - z), up: c }; cells.set(K, t); push(t);
+      }
+    }
+    if (!end && C > 0.1 && !strolling) return route(ax, az, bx, bz, free, 0.07);
+    const pts = []; for (let c = end || best; c; c = c.up) pts.unshift([c.x, c.z]);
+    const way = []; for (let k = 0; k < pts.length - 1;) { let m = Math.min(pts.length - 1, k + Math.round(13 / C)); while (m > k + 1 && !line(...pts[k], ...pts[m])) m = k + Math.max(1, Math.floor((m - k) * 0.8)); way.push(pts[m]); k = m; }
+    return { way, sure: !!end };
+  }
+
+  // one frame of walking, from the keys, the pad or a spot pressed on the floor: how far to go, and whether by hand
+  function stride(dt, still, free) {
+    const f = ((keys.f ? 1 : 0) - (keys.b ? 1 : 0) + steerF) * still, side = ((keys.sr ? 1 : 0) - (keys.sl ? 1 : 0)) * still, turn = (keys.tl ? 1 : 0) - (keys.tr ? 1 : 0) + steerT;
+    wa += turn * 1.9 * dt;
+    // stopped on a ring with a `look`: the visitor is turned gently to what it is there to show, unless they turn or walk themselves
+    if (faceTo !== null) { if (turn || f || side || goal) faceTo = null; else { const o = turnTo(wa, faceTo); wa += o * Math.min(1, 2.4 * dt); if (Math.abs(o) < 0.01) faceTo = null; } }
+    if (f || side) goal = null;
+    let mx = 0, mz = 0;
+    if (goal) {
+      if (!goal.way) Object.assign(goal, route(wx, wz, goal.x, goal.z, free));
+      if (goal.real && ((!goal.sure && Math.hypot(goal.x - wx, goal.z - wz) > 1.2) || goal.stuck > 0.9)) {   // a ring no way leads to, as at the two corners behind the towers: there in a blink
+        wx = goal.x; wz = goal.z; wa = Math.PI - goal.real.yaw - (strolling ? yard.at : focus).rot; blink = 1; realAt = realLeft = null; realK = 0; goal = null;
+        return [0, 0, false];
+      }
+      const way = goal.way;
+      while (way.length && Math.hypot(way[0][0] - wx, way[0][1] - wz) < 0.1) way.shift();
+      const [tx, tz] = way[0] || [goal.x, goal.z], dx = tx - wx, dz = tz - wz, d = Math.hypot(dx, dz), step = Math.min(d, 3 * dt);
+      if ((d < 0.12 && !way.length) || goal.stuck > 0.9) goal = null;   // there, or held up for most of a second
+      else { mx = (dx / d) * step; mz = (dz / d) * step; wa += turnTo(wa, Math.atan2(dx, dz)) * Math.min(1, 3.5 * dt); }
+    } else { mx = (Math.sin(wa) * f - Math.cos(wa) * side) * 2.7 * dt; mz = (Math.cos(wa) * f + Math.sin(wa) * side) * 2.7 * dt; }
+    return [mx, mz, f || side];
+  }
+
   const floorAt = (struct) => Math.min(TOWERS[0].floors, Math.floor((struct * HTOP) / FH));
 
   // s: { vis, model, struct, pick, shift, lift, dir, mx }   vis fades the dark backdrop, model the model on it.
@@ -986,26 +1212,31 @@ export function createSection(canvas, shade) {
   //   open: the chosen tower is cut at that floor, showing its plan      top: that plan seen from straight above
   //   walk: the visitor is inside the floor, at eye height               view: the visitor stands on that home's balcony;
   //                                                                       side steps round to the other faces of the tower
-  let live = false, h = 0, homeK = 0, openK = 0, viewK = 0, walkK = 0, topK = 0, cityK = 0, bandK = 0, bandY = 0, eyeY = 0, focus = TOWERS[0];
-  let wasTop = false, vTh = 0, vHead = 0, lastT = 0;
+  let quiet = 0, live = false, h = 0, homeK = 0, openK = 0, viewK = 0, walkK = 0, topK = 0, cityK = 0, podK = 0, bandK = 0, bandY = 0, eyeY = 0, focus = TOWERS[0];
+  let lastEl = 0, wasTop = false, vTh = 0, vHead = 0, lastT = 0;
   const look = new THREE.Vector3(), eye = new THREE.Vector3(), aim = new THREE.Vector3(), tags = new Map();
   const smooth = (k) => k * k * (3 - 2 * k);
   function set(s) {
     if (s.vis < 0.004) {
-      if (live) { live = false; active = false; looking = walking = false; walkKey = ""; goal = null; drag = null; yaw = pitch = lookYaw = lookPitch = 0; canvas.style.opacity = shade.style.opacity = 0; canvas.style.visibility = "hidden"; document.body.classList.remove("cutting"); }
+      if (live) { live = false; active = false; looking = walking = strolling = wasOut = false; walkKey = ""; goal = null; drag = null; yaw = pitch = lookYaw = lookPitch = 0; canvas.style.opacity = shade.style.opacity = 0; canvas.style.visibility = "hidden"; document.body.classList.remove("cutting"); }
       return;
     }
-    const p = s.pick, walk = !!p && !!p.walk, view = !!p && !!p.view && !walk, open = !!p && (!!p.open || walk) && !view, top = open && !walk && !!p.top;
+    const p = s.pick, pod = !!p && !!p.podium, walk = !!p && !!p.walk, stroll = walk && pod, view = !!p && !!p.view && !walk && !pod, open = !!p && (!!p.open || walk) && !view, top = open && !walk && !!p.top;
     const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000);
+    const gap = (now - lastT) / 1000, beats = Math.min(0.3, gap) * 60, pace = (k) => 1 - Math.pow(1 - k, beats);   // glides take the same time on a slow computer as on a fast one
     lastT = now;
-    if (p) prepare();
+    if (p) { prepare(); if (warmAt >= 0 && ++warmAt > 20) { warmAt = -1; warm(); } }
     if (!live) {
       live = true; canvas.style.visibility = "visible";
-      h = p ? HTOP : s.struct * HTOP; homeK = p ? 1 : 0; openK = viewK = walkK = topK = bandK = 0; cityK = p && panoState === 2 ? 1 : 0;
+      h = p ? HTOP : s.struct * HTOP; homeK = p ? 1 : 0; openK = viewK = walkK = topK = bandK = 0; podK = pod ? 1 : 0; cityK = p && panoState === 2 ? 1 : 0;
       for (const T of towers) T.hh = h;
       if (p) bandY = eyeY = (p.floor - 1) * FH;
     }
-    shade.style.opacity = s.vis; canvas.style.opacity = s.model ?? s.vis;
+    const moved0 = pod && yard !== (p.ground ? plaza : deck); if (moved0) yard = p.ground ? plaza : deck;
+    const hop = walk && walking && (stroll !== wasOut || (stroll && moved0));   // from a floor out to the podium, or back in: a blink, not a flight through walls
+    wasOut = strolling = stroll;
+    if (hop) { blink = 1; realK = 0; realAt = realLeft = null; goal = null; } else blink = Math.max(0, blink - gap / 0.5);
+    shade.style.opacity = s.vis; canvas.style.opacity = (s.model ?? s.vis) * (1 - smooth(blink));
     if (active !== s.vis > 0.5) { active = s.vis > 0.5; document.body.classList.toggle("cutting", active); }
     if (looking !== view) {
       looking = view; lookYaw = lookPitch = 0;
@@ -1015,49 +1246,50 @@ export function createSection(canvas, shade) {
     if (walking !== walk) { walking = walk; steerF = steerT = 0; for (const k in keys) keys[k] = false; if (!walk) { walkKey = ""; goal = null; } }
 
     // where the cut is: it follows the scroll while the towers rise, and glides to the chosen floor when a home is opened
-    const yFloor = p ? (p.floor - 1) * FH : 0;
-    const want = p ? (open ? yFloor + (walk ? WH - 0.02 : CUT_AT) : HTOP) : s.struct * HTOP;   // a plan is cut at table height; to walk the floor its walls stand to the ceiling
-    h = lerp(h, want, p ? 0.085 : 0.35);
-    if (Math.abs(h - want) < 0.01) h = want;
+    const yFloor = pod ? yard.y : p ? (p.floor - 1) * FH : 0;
+    const want = p ? (open && !pod ? yFloor + (walk ? WH - 0.02 : CUT_AT) : HTOP) : s.struct * HTOP;   // a plan is cut at table height; to walk the floor its walls stand to the ceiling
+    h = lerp(h, want, pace(p ? 0.085 : 0.35));
+    if (hop || Math.abs(h - want) < 0.01) h = want;
     cut.constant = h; above.constant = -h;
     sheet.position.y = h - 0.06; sheet.visible = h < HTOP - 0.5 && walkK < 0.3;
-    podCap.visible = h < POD.h; podCap.position.y = h - 0.03;
+    podium.cutAt(h);
 
-    const nWant = s.night ? 1 : 0;
-    nightK = lerp(nightK, nWant, 0.07);
+    const nWant = clamp(+s.night || 0);   // the time of day: 0 by day, 1 after dark, and the evening between
+    nightK = lerp(nightK, nWant, pace(0.07));
     if (Math.abs(nightK - nWant) < 0.004) nightK = nWant;
-    const nt = smooth(nightK);
-    cityU.night.value = nt;
+    const nt = smooth(nightK), dusk = 4 * nt * (1 - nt);
+    cityU.night.value = nt; realNight.value = nt;
     for (const [m, d, n] of glows) m.emissiveIntensity = lerp(d, n, nt);
-    sun.color.lerpColors(sunDay, sunNight, nt); sun.intensity = lerp(3.0, 0.75, nt); fill.intensity = lerp(0.22, 0.07, nt);
+    sun.color.lerpColors(sunDay, sunNight, nt).lerp(sunDusk, dusk * 0.75); sun.intensity = lerp(3.0, 0.75, nt); fill.intensity = lerp(0.22, 0.07, nt);
     renderer.toneMappingExposure = lerp(1.12 + 0.1 * smooth(clamp(walkK)), 1.0, nt);   // indoors the eye opens up a little
 
     // the real surroundings come in for the home finder
-    cityK = lerp(cityK, p && panoState === 2 ? 1 : 0, 0.06);
+    cityK = lerp(cityK, p && panoState === 2 ? 1 : 0, pace(0.06));
     if (cityK < 0.003) cityK = 0;
     dome.visible = land.visible = cityK > 0;
     cityU.k.value = cityK;
     grid.material.opacity = 0.1 * (1 - cityK); plotLoop.material.opacity = 0.55 * (1 - cityK);
-    base.material.opacity = 1 - cityK; base.visible = cityK < 0.98;
+    baseMat.opacity = 1 - cityK; base.visible = cityK < 0.98;
 
-    homeK = lerp(homeK, p ? 1 : 0, 0.07); openK = lerp(openK, open ? 1 : 0, 0.07); viewK = lerp(viewK, view ? 1 : 0, 0.05);
-    walkK = lerp(walkK, walk ? 1 : 0, 0.06); topK = lerp(topK, top ? 1 : 0, 0.07);
+    homeK = lerp(homeK, p ? 1 : 0, pace(0.07)); openK = lerp(openK, open ? 1 : 0, pace(0.07)); viewK = lerp(viewK, view ? 1 : 0, pace(0.05));
+    walkK = lerp(walkK, walk ? 1 : 0, pace(0.06)); topK = lerp(topK, top ? 1 : 0, pace(0.07));
     if (walkK < 0.002) walkK = 0;
-    bandK = lerp(bandK, p && !open && !view ? 1 : 0, 0.14);
-    if (p) { bandY = lerp(bandY, yFloor, 0.22); eyeY = lerp(eyeY, yFloor, 0.1); }
+    bandK = lerp(bandK, p && !open && !view ? 1 : 0, pace(0.14));
+    if (p) { bandY = lerp(bandY, yFloor, pace(0.22)); eyeY = lerp(eyeY, yFloor, pace(0.1)); }
     const pulse = 0.86 + 0.14 * Math.sin(performance.now() / 420);
 
+    let stirred = false;   // whether anything that throws a shadow has moved
     towers.forEach((T, i) => {
-      const mine = !p || p.tower === i;
-      if (p) { const w = mine ? want : HTOP; T.hh = lerp(T.hh, w, walk && walkK > 0.9 ? 0.3 : 0.085); if (Math.abs(T.hh - w) < 0.01) T.hh = w; } else T.hh = h;   // inside a floor the lift is quick
+      const was = T.hh, mine = !p || p.tower === i;
+      if (p) { const w = pod ? (open && !walk ? DECK + CUT_AT : HTOP) : mine ? want : HTOP; if (hop) T.hh = w; T.hh = lerp(T.hh, w, pace(walk && walkK > 0.9 ? 0.3 : 0.085)); if (Math.abs(T.hh - w) < 0.01) T.hh = w; } else T.hh = h;   // inside a floor the lift is quick
       const hh = T.hh;
       T.cut.constant = hh; T.above.constant = -hh;
       const done = hh >= T.H, f = Math.min(T.t.floors - 1, Math.floor(hh / FH)), y0 = f * FH, inWall = hh - y0 < WH;
       T.level.visible = !done; T.level.position.y = y0;
       T.wallCap.visible = !done; T.slabCap.visible = false; T.edge.visible = !done && walkK < 0.4;   // the plan stays drawn at the cut the whole way up, so it never blinks between floors
       T.wallCap.position.y = T.slabCap.position.y = hh - 0.01; T.edge.position.y = hh;
-      T.ghost.visible = (cityK < 0.5 || (mine && open)) && walkK < 0.3;
-      const sel = !!p && mine && !done, inside = mine && !done ? walkK : 0;
+      T.ghost.visible = (cityK < 0.5 || ((mine || pod) && open)) && walkK < 0.3;
+      const sel = !!p && mine && !done && !pod, inside = mine && !done && !pod ? walkK : 0;
       // the chosen floor wears real rods, and its picture of them steps aside
       const near = sel && f >= T.f0 ? f - T.f0 : -1;
       T.rods.visible = near >= 0;
@@ -1068,13 +1300,14 @@ export function createSection(canvas, shade) {
       T.hl.visible = sel && inside < 0.98; T.hl.material.opacity = 1 - inside;
       T.ceil.visible = inside > 0.02; T.ceil.material.opacity = inside; T.ceil.material.color.lerpColors(ceilDay, ceilNight, nt); T.lid.visible = inside > 0.5;
       T.lines.visible = inside < 0.98; T.lines.material.opacity = 1 - inside;
-      T.fit.update(dt, wx, wz, walk && mine && !done);
+      const caller = life.resident(T, dt, wx, wz, walk && mine && !done && !pod && !ride && !realBall.visible && inside > 0.5);
+      if (T.fit.update(dt, wx, wz, walk && mine && !done && !pod, caller) || T.hh !== was || hop) stirred = true;
       T.liner.opacity = lerp(0.4, 0.12, inside); T.liner.roughness = lerp(0.08, 0.7, inside);
       T.glass.constant = inside > 0.5 ? Math.min(hh, y0) : hh;
       if (sel && T.hlType !== p.type) { T.hlType = p.type; T.hl.material.map = T.tex.pick[p.type]; T.hl.material.needsUpdate = true; }
       for (const sp of T.labels) sp.visible = sel && inWall && walkK < 0.3;
       // the band of light on the chosen floor
-      const glowOn = !!p && mine && bandK > 0.01;
+      const glowOn = !!p && mine && !pod && bandK > 0.01;
       T.band.visible = glowOn;
       if (glowOn) {
         T.band.position.y = bandY;
@@ -1087,17 +1320,40 @@ export function createSection(canvas, shade) {
       }
     });
 
+    // seen from straight above, the rendered floor (or the rendered site) lies over the model; tilting the view brings the model back
+    const down = smooth(clamp(topK)) * smooth(clamp((lastEl - 1.26) / 0.16));
+    towers.forEach((T, i) => {
+      const mine = !!p && !pod && p.tower === i, k = T.over.show(mine && open, mine ? down * (1 - walkK) * clamp(T.level.visible ? 1 : 0) : 0, dt);
+      T.over.mesh.position.y = T.hh + 0.02; T.hlTop.visible = k > 0.004;
+      if (T.hlTop.visible) { T.hlTop.position.y = T.hh - T.level.position.y + 0.03; T.hlTop.material.map = T.hl.material.map; T.hlTop.material.opacity = 0.45 * k; }
+    });
+    siteK = siteTop.show(pod && open && !walk, pod ? down * (1 - walkK) : 0, dt); siteTop.mesh.position.y = yard === plaza ? 0.12 : DECK + 0.1;
+
+    for (const { place, all: deckGlow, tag: deckTag } of glowsOut) {
+      deckGlow.visible = pod && place === yard && bandK > 0.01;
+      if (!deckGlow.visible) continue;
+      for (const m of deckGlow.children) m.material.opacity = (m.userData.o ?? 1) * bandK * (m === deckTag ? 1 : pulse);
+      if (p.label && deckGlow.userData.text !== p.label) { deckGlow.userData.text = p.label; if (!tags.has(p.label)) tags.set(p.label, labelTex(p.label)); deckTag.material.map = tags.get(p.label); deckTag.material.needsUpdate = true; }
+    }
+
     // camera: a wide orbit while the towers rise; the whole tower while a floor is being chosen; a close look
     // down onto the floor once a home is opened; and the visitor's own eyes on the balcony for the view
-    if (p) focus = TOWERS[p.tower];
+    if (p) focus = pod ? yard.at : TOWERS[p.tower];
+    podK = hop ? (pod ? 1 : 0) : lerp(podK, pod ? 1 : 0, pace(0.07));
     const tall = W < Hh, T = towers[p ? p.tower : 0];
-    const wholeY = lerp(T.H * 0.5, yFloor, 0.12), pickY = lerp(wholeY, h, openK), pickX = lerp(focus.x * 0.55, focus.x, openK), pickZ = lerp(focus.z * 0.55, focus.z, openK);
+    const wholeY = lerp(T.H * 0.5, yFloor, 0.12), pickY = lerp(wholeY, lerp(h, yard.y + 1, podK), openK), pickX = lerp(focus.x * 0.55, focus.x, openK), pickZ = lerp(focus.z * 0.55, focus.z, openK);
     look.set(lerp(0, pickX, homeK), lerp(clamp(h - 9, 5, HTOP), pickY, homeK), lerp(0, pickZ, homeK));   // the camera climbs with the cut, so the plan at the cut stays in view
     const tk = smooth(clamp(topK));
-    const dist = lerp(lerp(tall ? 168 : 128, lerp(tall ? 285 : 232, tall ? 108 : 86, openK), homeK), tall ? 108 : 74, tk);
+    let dist = lerp(lerp(tall ? 190 : 142, lerp(tall ? 285 : 232, tall ? 108 : 86, openK), homeK), tall ? 108 : 74, tk) * lerp(1, tall ? 1.6 : 1.62, podK * openK * (1 - tk));   // the podium is wider than a tower
     const el = clamp(lerp(lerp(0.74, lerp(0.2, 0.95, openK), homeK), 1.5, tk) + pitch, 0.06, 1.52);
-    const azFree = lerp(tall ? -1.2 + s.struct * 0.7 : -0.7 + s.struct * 1.0, -0.45 * (s.dir || 1), homeK) + (s.mx || 0) * 0.12;   // on a phone it looks along the podium, so the towers can be larger
-    const azPlan = focus.rot + Math.round((azFree - focus.rot) / (Math.PI / 2)) * (Math.PI / 2);                                // from above, the plan sits square on the screen
+    lastEl = el;
+    const azFree = lerp(tall ? 0.95 + s.struct * 0.35 : 0.4 + s.struct * 0.75, 0.95 - 0.12 * (s.dir || 1), homeK) + (s.mx || 0) * 0.12;   // from the south-east, where neither tower hides the other
+    const azPlan = pod ? (tall ? Math.PI / 2 : 0) : focus.rot + Math.round((azFree - focus.rot) / (Math.PI / 2)) * (Math.PI / 2);                                // from above, the plan sits square on the screen
+    if (pod && tk > 0) {   // the whole site (or the plaza, from the ground floor) in the free part of the screen, above the bar
+      const on = yard === plaza, far = tall ? (on ? 150 : 205) : on ? 128 : 184, high = 2 * far * Math.tan((camera.fov * Math.PI) / 360), cx = on ? 27 : 17, cz = on ? 9 : -4;
+      const up = tall ? 0 : (0.085 - (s.lift || 0)) * high, side = s.shift * high * (W / Hh);
+      dist = lerp(dist, far, tk); look.x = lerp(look.x, tall ? cx + up : cx + side, tk); look.z = lerp(look.z, tall ? cz - side : cz + up, tk);
+    }
     const az = lerp(azFree, azPlan, tk) + yaw;
     camera.position.set(look.x + dist * Math.sin(az) * Math.cos(el), look.y + dist * Math.sin(el), look.z + dist * Math.cos(az) * Math.cos(el));
     const e = smooth(clamp(viewK)), c = Math.cos(focus.rot), sn = Math.sin(focus.rot);
@@ -1106,16 +1362,37 @@ export function createSection(canvas, shade) {
     if (e > 0.001 && p) {
       // the balcony of the chosen home; `side` steps on round the tower, one home's balcony at a time
       const n = T.ring.length, i = T.ring.indexOf(T.stand[p.type] || T.ring[0]) + (p.side | 0), spot = T.ring[((i % n) + n) % n], turns = Math.floor(i / n) * 2 * Math.PI;
-      vTh = lerp(vTh, spot.th + turns, 0.07); vHead = lerp(vHead, spot.fa + turns, 0.07);
+      vTh = lerp(vTh, spot.th + turns, pace(0.07)); vHead = lerp(vHead, spot.fa + turns, pace(0.07));
       const [x, z] = ringAt(T.t, vTh, 0.95);
       onFloor(x, z, eyeY + 1.62); facing(vHead + focus.rot + lookYaw, -0.1 + lookPitch, 80);
       camera.position.lerp(eye, e); look.lerp(aim, e);
     }
     const w = smooth(clamp(walkK));
-    if (!(walk && p)) { liftAt = -1; if (ride) { ride.T.fit.hold(ride.car, false); ride = null; } }
-    if (walk && p) {
+    if (stroll && ride) arrive = TOWERS.indexOf(ride.T.t);   // the lift opens on to the podium
+    if (!(walk && p) || pod) { liftAt = -1; if (ride) { ride.T.fit.hold(ride.car, false); ride = null; } }
+    if (stroll) {
+      const yk = yard === plaza ? "plaza" : "deck";
+      if (walkKey !== yk) {
+        walkKey = yk; const s = arrive < 0 && REAL[yk]?.[0], st = s ? { x: s.pos[0], z: s.pos[1], a: Math.PI - s.yaw } : arrive >= 0 ? yard.doors[arrive] : yard.start; arrive = -1; realLeft = null;   // by the pool, on its realistic spot, or outside the lift that was taken
+        wx = st.x - yard.at.x; wz = st.z - yard.at.z; wa = st.a; wp = -0.04; goal = null; outY = yard.heightAt(st.x, st.z) + 1.62;
+      }
+      const [mx, mz, moved] = stride(dt, 1, (x, z, X, Z) => yard.free(x + yard.at.x, z + yard.at.z, yard.heightAt(X + yard.at.x, Z + yard.at.z), towerOff));
+      if (mx || mz) {
+        const [x, z] = goal?.sure ? [wx + mx + yard.at.x, wz + mz + yard.at.z] : yard.step(wx + yard.at.x, wz + yard.at.z, mx, mz, towerOff), X = x - yard.at.x, Z = z - yard.at.z;
+        if (goal) goal.stuck = Math.hypot(X - wx, Z - wz) < Math.hypot(mx, mz) * 0.25 ? goal.stuck + dt : 0;
+        wx = X; wz = Z;
+      }
+      outY = lerp(outY, (yard.heightAt(wx + yard.at.x, wz + yard.at.z) ?? outY - 1.62) + 1.62, pace(0.2));
+      realStep(p, dt, !!(moved || (goal && goal.real !== realAt)), true);
+    } else if (walk && p) {
       const key = p.tower + p.type;
-      if (walkKey !== key) { walkKey = key; const st = T.start[p.type] || Object.values(T.start)[0]; wx = st.x; wz = st.z; wa = st.a; wp = -0.06; goal = null; }
+      if (walkKey !== key) {   // a home walked into, or asked for again: on its first realistic spot, looking the way its picture does; else at its door
+        walkKey = key;
+        const st = T.start[p.type] || Object.values(T.start)[0], s = REAL[p.tower + ":" + p.type]?.[0];
+        if (s) { const dx = s.pos[0] - focus.x, dz = s.pos[1] - focus.z; wx = dx * c - dz * sn; wz = dx * sn + dz * c; wa = Math.PI - s.yaw - focus.rot; realLeft = null; }
+        else { wx = st.x; wz = st.z; wa = st.a; }
+        wp = -0.06; goal = null;
+      }
       liftAt = T.fit.car(wx, wz); liftT = T;
       if (ride && (ride.T !== T || liftAt !== ride.car)) { ride.T.fit.hold(ride.car, false); ride = null; }
       if (ride) {   // the doors close, the car goes to the level asked for, and they open again
@@ -1124,29 +1401,37 @@ export function createSection(canvas, shade) {
         else if (ride.stage === 1 && ride.t > 1.1 && ride.there() && Math.abs(T.hh - want) < 0.011) { T.fit.hold(ride.car, false); ride = null; }
       }
       const still = ride ? 0 : 1;
-      const f = ((keys.f ? 1 : 0) - (keys.b ? 1 : 0) + steerF) * still, side = ((keys.sr ? 1 : 0) - (keys.sl ? 1 : 0)) * still, turn = (keys.tl ? 1 : 0) - (keys.tr ? 1 : 0) + steerT;
-      wa += turn * 1.9 * dt;
-      if (f || side) goal = null;
-      let mx = 0, mz = 0;
-      if (goal) {
-        const dx = goal.x - wx, dz = goal.z - wz, d = Math.hypot(dx, dz), step = Math.min(d, 3 * dt);
-        if (d < 0.12 || goal.stuck > 18) goal = null;
-        else { mx = (dx / d) * step; mz = (dz / d) * step; wa += turnTo(wa, Math.atan2(dx, dz)) * Math.min(1, 3.5 * dt); }
-      } else { mx = (Math.sin(wa) * f - Math.cos(wa) * side) * 2.7 * dt; mz = (Math.cos(wa) * f + Math.sin(wa) * side) * 2.7 * dt; }
+      const [mx, mz, moved] = stride(dt, still, (x, z) => canStand(T, x, z));
       if (mx || mz) {
-        const [x, z] = keepClear(T, wx + mx, wz + mz);
-        if (goal) goal.stuck = Math.hypot(x - wx, z - wz) < Math.hypot(mx, mz) * 0.25 ? goal.stuck + 1 : 0;
+        // the last steps on to a realistic room's spot are taken as they are: the picture was taken there, even if it is close to a chair
+        const [x, z] = goal?.real && Math.hypot(goal.x - wx, goal.z - wz) < 0.7 ? [wx + mx, wz + mz] : keepClear(T, wx + mx, wz + mz, goal?.sure);
+        if (goal) goal.stuck = Math.hypot(x - wx, z - wz) < Math.hypot(mx, mz) * 0.25 ? goal.stuck + dt : 0;
         wx = x; wz = z;
       }
+      realStep(p, dt, !!(moved || (goal && goal.real !== realAt) || ride));
     }
     if (w > 0.001 && p) {
-      onFloor(wx, wz, T.level.position.y + 1.6); facing(wa + focus.rot, wp, 20);   // on the floor that is drawn, so going up or down a level is a clean step
+      onFloor(wx, wz, pod ? outY : T.level.position.y + 1.6); facing(wa + focus.rot, wp, 20);   // on the floor that is drawn, so going up or down a level is a clean step
       camera.position.lerp(eye, w); look.lerp(aim, w);
       lamp.position.copy(eye); lamp.position.y += 0.9;   // from up by the ceiling, as the room's own lights would be
     }
+    // the rings of the realistic rooms, but not the one stood on
+    const ringOn = walk && !!p && (!pod || stroll) && w > 0.9 && realSpots.length > 0 && (realKey === (yard === plaza ? "plaza" : "deck")) === pod && (pod || realKey !== "plaza" && realKey !== "deck");
+    ringK = !ringOn && pod ? 0 : lerp(ringK, ringOn ? 1 : 0, pace(0.12));
+    const wave = noMotion ? 1 : (performance.now() / 1900) % 1, beat = noMotion ? 1 : 0.9 + 0.1 * Math.sin(performance.now() / 380);
+    ringMats.day.opacity = ringK * (1 - nt); ringMats.night.opacity = ringK * nt * beat;
+    ringMats.beam.opacity = ringK * lerp(0.6, 0.5, nt) * beat; ringMats.beam.color.lerpColors(ringDay, ringNight, nt);
+    ringMats.wave.opacity = ringK * (1 - wave) * 0.9; ringMats.wave.color.copy(ringMats.beam.color);
+    ringSpots = ringOn ? realSpots.map((s) => [Math.hypot(s.lx - wx, s.lz - wz), s]).filter(([d]) => d < (pod ? 60 : 12)).sort((a, b) => a[0] - b[0]).slice(0, rings.length).map((q) => q[1]) : ringSpots;
+    rings.forEach((r, i) => {
+      const s = ringSpots[i];
+      r.visible = !!s && ringK > 0.01 && Math.hypot(s.lx - wx, s.lz - wz) > 0.55;
+      if (r.visible) { r.position.set(s.pos[0], pod ? yard.heightAt(...s.pos) + 0.1 : T.level.position.y + 0.058, s.pos[1]); r.children[2].scale.setScalar(1 + wave * 0.55); const f = pod ? THREE.MathUtils.smoothstep(Math.hypot(s.lx - wx, s.lz - wz), 5, 14) : 0; r.children[3].scale.set(1 - 0.75 * f, 1 + 3 * f, 1 - 0.75 * f); }   // just over the rugs; outside, a far one is a slim tall beam
+    });
     // indoors the light that comes back off the floor and walls is pale, not the dark of the ground outside
     // after dark the room is lit by its own lamps: warm, and stronger than the daytime fill
-    const fx = T.fit.lights, lit4 = walk && !!p && w > 0.3 && fx.length > 0, key = p ? p.tower + ":" + T.level.position.y : "";
+    const wi = pod ? 0 : w, wo = pod ? w : 0;   // indoors, and out on the podium
+    const fx = T.fit.lights, lit4 = walk && !!p && !pod && w > 0.3 && fx.length > 0, key = p ? p.tower + ":" + T.level.position.y : "";
     if (spotFor !== key) { spotFor = key; spotWant = []; spotTick = 0; for (const l of ceilLamps) { l.userData.at = -1; l.userData.k = 0; } }
     if (lit4 && spotTick++ % 8 === 0)   // the four nearest that can be seen from where the visitor stands
       spotWant = fx.map(([x, z], i) => [Math.hypot(x - wx, z - wz), i]).filter(([far, i]) => far < 7 && T.field.sees(wx, wz, fx[i][0], fx[i][1])).sort((a, b) => a[0] - b[0]).slice(0, ceilLamps.length).map((f) => f[1]);
@@ -1164,12 +1449,12 @@ export function createSection(canvas, shade) {
       cover += u.k;
     }
     // the lamp that goes with the visitor is only a fill now, and less of one where fixed lights reach
-    lamp.intensity = lerp(0.4, lerp(3.4, 1.0, clamp(cover / 2)), nt) * w; lamp.color.lerpColors(lampDay, lampNight, nt);
-    dayK.value = w * (1 - nt);
-    const litK = Math.max(w, openK * 0.9);   // an open floor is lit from within too, so its plan still reads after dark
-    hemi.intensity = lerp(0.3 + 1.4 * w, 0.28 + 0.62 * litK, nt); hemi.groundColor.lerpColors(groundOut, groundIn, Math.max(w, litK * nt));
-    hemi.color.lerpColors(skyDay, mixC.lerpColors(skyNightOut, skyNightIn, litK), nt);
-    if (walk && p && walkK > 0.5) aimSun(p.tower + ":" + T.level.position.y, focus.x, T.level.position.y + 1.4, focus.z); else aimSun("");
+    lamp.intensity = pod ? 1.5 * nt * w : lerp(0.4, lerp(3.4, 1.0, clamp(cover / 2)), nt) * w; lamp.color.lerpColors(lampDay, lampNight, nt);
+    dayK.value = wi * (1 - nt);
+    const litK = Math.max(wi, openK * 0.9 * (1 - wo * 0.75));   // an open floor is lit from within too, so its plan still reads after dark
+    hemi.intensity = lerp(0.3 + 1.4 * wi + 0.85 * wo, 0.28 + 0.62 * litK + 0.5 * wo, nt); hemi.groundColor.lerpColors(groundOut, groundIn, Math.max(w, litK * nt));
+    hemi.color.lerpColors(skyDay, mixC.lerpColors(skyNightOut, skyNightIn, litK), nt).lerp(hemiDusk, dusk * 0.5);
+    if (stroll && walkK > 0.5) yard === plaza ? aimSun("plaza", yard.at.x, 0, yard.at.z) : aimSun("deck", yard.at.x - 2, DECK, yard.at.z); else if (walk && p && walkK > 0.5) aimSun(p.tower + ":" + T.level.position.y, focus.x, T.level.position.y + 1.4, focus.z); else aimSun("");
     const ew = Math.max(e, w);
     const fov = lerp(lerp(fov0, tall ? 80 : 66, e), tall ? 84 : 72, w), near = w > 0.4 ? 0.12 : e > 0.4 ? 0.3 : 1;
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
@@ -1177,29 +1462,97 @@ export function createSection(canvas, shade) {
     dome.position.copy(camera.position);
     const sh = s.shift * (1 - ew), lf = lerp(s.lift || 0, tall ? 0.2 : 0.13, ew);   // on the balcony and inside the view is raised, so it shows above the bar
     if (sh || lf) camera.setViewOffset(W, Hh, -sh * W, lf * Hh, W, Hh); else camera.clearViewOffset();
-    const inRoom = !!p && w > 0.95, paused = lastEye.distanceToSquared(eye) < 1e-6, moved = roomAt.distanceToSquared(eye);
+    const inRoom = !!p && !pod && w > 0.95, paused = lastEye.distanceToSquared(eye) < 1e-6, moved = roomAt.distanceToSquared(eye);
     lastEye.copy(eye);
     if (!inRoom) { roomSide = -1; roomReady = false; roomAt.set(1e9, 0, 0); }
-    else if (roomSide < 0 && (moved > 49 || (paused && moved > 1.4) || Math.abs(nightK - roomNight) > 0.05)) {   // and again as day turns to night
+    else if (roomSide < 0 && !realAt && (moved > 49 || (paused && moved > 1.4) || Math.abs(nightK - roomNight) > 0.05)) {   // and again as day turns to night
       roomSide = 0; roomAt.copy(eye); room.position.copy(eye); roomNight = nightK;
       if (room.coordinateSystem !== renderer.coordinateSystem) { room.coordinateSystem = renderer.coordinateSystem; room.updateCoordinateSystem(); }
       room.updateMatrixWorld();
     }
     if (roomSide >= 0) {
+      const auto = renderer.shadowMap.autoUpdate;
       renderer.shadowMap.autoUpdate = false;
+      realG.visible = false;   // the room's reflections are of the model, never of its picture
       renderer.setRenderTarget(roomRT, roomSide); renderer.render(scene, room.children[roomSide]); renderer.setRenderTarget(null);
-      renderer.shadowMap.autoUpdate = true;
+      realG.visible = true;
+      renderer.shadowMap.autoUpdate = auto;
       if (++roomSide === 6) { roomSide = -1; roomReady = true; roomRT.texture.needsPMREMUpdate = true; }
     }
+    // inside, the sun's shadows are drawn again only when something moves
+    quiet = nightK !== nWant || (siteK < 1 && (!walk || !p || w < 0.9985 || stirred)) ? 0 : quiet + 1;
+    renderer.shadowMap.autoUpdate = quiet < 4;
     const env = inRoom && roomReady ? roomRT.texture : nightK > 0.5 ? skyNight : sky;
     if (scene.environment !== env) scene.environment = env;
-    renderer.render(scene, camera);
-    corner.draw(scene, camera, Math.max(w, e), T.cut, dt);
+    // the realistic room fades in once its picture is ready and the visitor stands still on its spot
+    const realOn = walk && !!p && !!realAt?.tex && (!pod || stroll) && w > 0.9985;   // only once the visitor has landed
+    realK = clamp(realK + Math.min(0.3, gap) / (realOn ? 0.7 : -0.35));
+    if (realOn) realShown = realAt;
+    realBall.visible = realK > 0.001 && !!realShown?.tex;
+    if (realBall.visible) {
+      const m = realBall.material;
+      if (m.map !== realShown.tex) { m.map?.dispose(); m.map = realShown.tex; m.needsUpdate = true; }   // one picture on the card at a time
+      realBall.position.set(realShown.pos[0], camera.position.y, realShown.pos[1]);
+      realBall.rotation.y = 1.5 * Math.PI - realShown.yaw;
+      m.map.repeat.x = realShown.flip ? -1 : 1; m.map.offset.x = realShown.flip ? 1 : 0;
+      m.opacity = smooth(realK); realOpen.value = realShown.open ? 1 : 0;
+      realAlive.value = realShown.out && !noMotion ? 1 : 0; realTime.value = (now / 1000) % 3600;
+      realLight.value = realShown.light || null; realLit.value = nt > 0 && realShown.light ? 1 : 0;
+      if (!realShown.out && (nt > 0.001 || realShown.open) && w > 0.9985) lookOut(realShown, camera.position.y, T.cut, [T.rods, T.rails], T.pane);
+    }
+    // once the picture covers everything, nothing behind it is drawn; a ring is then shown only where no wall stands between
+    const covered = realK === 1 && realOn;
+    if (realOn && realShown.out && w > 0.9985) life.measure(renderer, scene, realShown.id, lifeEye.set(realShown.pos[0], camera.position.y, realShown.pos[1]), [realG, dome, land]);
+    life.actors.visible = pod && (!realBall.visible || !!realShown.out);
+    life.tick(dt, nt, cityK * (1 - siteK), covered && realShown.out ? lifeEye : null, camera.position, pod ? (yard === plaza ? "plaza" : "deck") : "");
+    if (covered) rings.forEach((r, i) => { if (r.visible) r.visible = pod || T.field.sees(wx, wz, ringSpots[i].lx, ringSpots[i].lz); });
+    pacePixels(gap, now, covered, stirred || (walk && w < 0.9985));
+    // seen from above, the towers lie wholly under the picture of the site: once it is fully there (and the shadows are still) they need no drawing
+    const under = siteK === 1 && !renderer.shadowMap.autoUpdate ? towerGroups.filter((g) => g.visible) : []; for (const g of under) g.visible = false;
+    renderer.render(covered && !realShown.open ? realG : scene, camera);
+    for (const g of under) g.visible = true;
+    if (!covered && siteK < 1) corner.draw(scene, camera, Math.max(w, e) * (1 - realK) * (1 - siteK), T.cut, dt);
+  }
+
+  // the realistic rooms of the home walked in: a visitor who stops near a spot glides on to it and the picture fades in;
+  // any step away fades it out, and that spot is offered again only once they have been well clear of it
+  function realStep(p, dt, moving, out) {   // out: on the podium, where the spots are placed round the garden
+    const at = yard === plaza ? "plaza" : "deck", key = out ? at : p.tower + ":" + p.type;
+    if (realKey !== key) {
+      realKey = key; realAt = realLeft = null; realIdle = 0;
+      const o = out ? yard.at : focus, c = Math.cos(o.rot), sn = Math.sin(o.rot);
+      realSpots = realOf(out ? at : p.tower).map((s) => { const dx = s.pos[0] - o.x, dz = s.pos[1] - o.z; return { ...s, lx: dx * c - dz * sn, lz: dx * sn + dz * c, tex: null }; }); ringSpots = [];
+    }
+    if (!realSpots.length) return;
+    // the pictures are fetched one after another while the visitor looks round, always the nearest one next
+    if (!realBusy) {
+      const max = renderer.capabilities.maxTextureSize, held = realSpots.filter((s) => s.tex), away = (s) => Math.hypot(s.lx - wx, s.lz - wz);
+      if (new Set(held.map((s) => s.tex)).size > 7) {   // only the nearest pictures are kept
+        const last = [...new Set(held.map((s) => s.tex))].map((t) => [Math.min(...held.filter((s) => s.tex === t).map(away)), t]).sort((a, b) => b[0] - a[0])[0][1];
+        if (last !== realBall.material.map) { realDrop(held.find((s) => s.tex === last), max); for (const s of held) if (s.tex === last) { s.tex = null; s.asked = false; } }
+      }
+      let next = null, far = out ? 90 : held.length > 6 ? 5 : 12;   // and only the rooms around are fetched
+      for (const s of realSpots) if (!s.asked) { const d = Math.hypot(s.lx - wx, s.lz - wz); if (d < far) { far = d; next = s; } }
+      if (next) { next.asked = realBusy = true; realPic(next, max).then((t) => { next.tex = t; if (next.out) realGlow(next).then((g) => (next.light = g)).catch(() => {}); }).catch(() => {}).finally(() => (realBusy = false)); }
+    }
+    let near = null, nd = Infinity;
+    for (const s of realSpots) { const d = Math.hypot(s.lx - wx, s.lz - wz); if (d < nd) { nd = d; near = s; } }
+    if (realAt && Math.hypot(realAt.lx - wx, realAt.lz - wz) > 0.3) moving = true;   // stood elsewhere (a new floor plan, a jump)
+    if (moving) { realIdle = 0; if (realAt) { realLeft = realAt; realAt = null; } } else realIdle += dt;
+    if (realLeft) { const d = Math.hypot(realLeft.lx - wx, realLeft.lz - wz); if (d > 1.3 || (d < 0.2 && realIdle > 0.5) || (out && realIdle > 2.5)) realLeft = null; }   // also if the step was blocked; and outdoors, where water and railings are close, after a short stay
+    if (realAt || moving || near === realLeft) return;
+    if (nd < 0.13) { realAt = near; wx = near.lx; wz = near.lz; goal = null; if (near.look !== undefined) faceTo = Math.PI - near.look - (out ? yard.at : focus).rot; }
+    else if (nd < 0.9 && realIdle > 0.35 && !goal && (out || towers[p.tower].field.sees(wx, wz, near.lx, near.lz))) goal = { x: near.lx, z: near.lz, stuck: 0, real: near };
   }
 
   return Object.assign(api, { set, resize, setText, floorAt, prepare, has: (i, type) => towers[i].L.units.some((u) => u.type === type), city: () => panoState === 2, steer: (f, turn) => { steerF = f; steerT = turn; },
+    // back to the first realistic spot of the home walked in
+    first: () => { if (walking && !ride && realSpots.length) walkKey = ""; },
     // for checking a room and for filming: stand the visitor at a spot on the open floor's plan (metres), facing a
+    yard: () => ({ ...yard, off: towerOff, garden: yard.at }),
     warp: (x, z, a = wa) => { wx = x; wz = z; wa = a; goal = null; },
+    // the realistic rooms: whether the home walked in has them, how far the picture has faded in, and its room's text key
+    real: () => ({ has: walking && !strolling && realSpots.length > 0, out: strolling, k: realK, room: realShown?.name || "", on: realAt?.id || "", at: [wx, wz] }),
     // the lift: whether the visitor stands in a car, whether it is on its way, and a ride: `go` is called once the doors have shut
     lift: () => liftAt >= 0, riding: () => !!ride,
     ride: (go, there) => { if (liftAt < 0 || ride) return false; ride = { T: liftT, car: liftAt, go, there, stage: 0, t: 0 }; liftT.fit.hold(liftAt, true); return true; },
