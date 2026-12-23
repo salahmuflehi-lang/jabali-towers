@@ -4,8 +4,8 @@ import * as THREE from "./vendor/three.module.min.js";
 
 export const FH = 3.3; // floor-to-floor height, in scene units (about a metre)
 export const TOWERS = [
-  { id: "A", floors: 31, w: 27, d: 23, r: 5.5, x: -20, z: -2, rot: 0.05, bays: 46, seed: 7, crown: [7, 4.5, 0.6] },
-  { id: "B", floors: 20, w: 25, d: 23, r: 5.5, x: 21, z: 3, rot: -0.09, bays: 44, seed: 3, crown: [6, 4, 3.4] },
+  { id: "A", floors: 36, w: 27, d: 23, r: 5.5, x: -20, z: -2, rot: 0.05, bays: 46, seed: 7, crown: [7, 4.5, 0.6] },
+  { id: "B", floors: 25, w: 25, d: 23, r: 5.5, x: 21, z: 3, rot: -0.09, bays: 44, seed: 3, crown: [6, 4, 3.4] },
 ];
 export const POD = { w: 96, d: 46, h: 15, x: 0, z: 0 };
 const HMAX = TOWERS[0].floors * FH;

@@ -5,7 +5,7 @@
 // The look (pale stone, orange frame, ribbed wall, red lattice, terracotta shops) follows the project's own pictures.
 // Window spacing, planting, furniture and the pergolas are indicative.
 import * as THREE from "./vendor/three.module.min.js";
-import { canvasTex } from "./scene.js";
+import { canvasTex } from "./scene.js?v=2";
 import { OUT } from "./signs.js?v=1";
 
 // Positions are read off the sheets and turned into metres: x east, z south, with the origin between the towers.
@@ -81,7 +81,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   const LEAF = { vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide };
   const add = (geo, mat, y) => { const m = lit(new THREE.Mesh(geo, mat)); if (y !== undefined) m.position.y = y; group.add(m); return m; };
   const lists = new Map(), BOX = new THREE.BoxGeometry(1, 1, 1);
-  const put = (key, x, y, z, w, h, d, rot = 0, tilt = 0) => { if (!lists.has(key)) lists.set(key, []); lists.get(key).push([x, y, z, w, h, d, rot, tilt]); };   // y is the underside
+  const put = (key, x, y, z, w, h, d, rot = 0, tilt = 0, roll = 0) => { if (!lists.has(key)) lists.set(key, []); lists.get(key).push([x, y, z, w, h, d, rot, tilt, roll]); };   // y is the underside
   const warm = (g, night, x, y, w, h, rr) => {   // a pane of glass, with a lit room behind it
     const f = g.createLinearGradient(0, y, 0, y + h);
     if (night) { const on = 0.35 + rr() * 0.65; f.addColorStop(0, `rgba(255,214,150,${on})`); f.addColorStop(1, `rgba(236,150,74,${on})`); } else { f.addColorStop(0, "#7d929c"); f.addColorStop(0.45, "#3f4e57"); f.addColorStop(1, "#564a3f"); }
@@ -89,26 +89,66 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   };
 
   // ---- fronts ----
-  // the stone base, 10.2 m: shopfronts, the windows of the mezzanine, and a tall band of panels under the terrace
-  const PXM = 1024 / 24, up = (m) => (10.2 - m) * PXM;
-  const stone = front(1024, 435, (g, night, rr) => {
-    if (!night) {
-      g.fillStyle = "#d9cdb9"; g.fillRect(0, 0, 1024, 435);
-      for (let y = 0; y < 435; y += 17) for (let x = -(y % 34 ? 21 : 0); x < 1024; x += 42) { g.fillStyle = `hsl(${36 + rr() * 5},${22 + rr() * 8}%,${76 + rr() * 9}%)`; g.fillRect(x + 0.6, y + 0.6, 41, 16); }
-    }
-    for (let b = 0; b < 4; b++) {
-      const x = b * 256;
-      if (!night) { g.fillStyle = "#efe6d6"; g.fillRect(x, 0, 22, 435); g.fillStyle = "rgba(90,70,50,.35)"; g.fillRect(x + 22, 0, 3, 435); }
-      warm(g, night, x + 44, up(3.2), 188, 3.2 * PXM, rr);                                        // shop
-      for (let i = 0; i < 4; i++) warm(g, night, x + 44 + i * 49, up(6.3), 41, 2.3 * PXM, rr);    // mezzanine
-      if (night) continue;
-      g.fillStyle = "#33302c"; for (let i = 0; i <= 4; i++) g.fillRect(x + 43 + i * 47, up(3.2), 3, 3.2 * PXM); g.fillRect(x + 44, up(3.2), 188, 4); g.fillRect(x + 44, up(2.5), 188, 3);
-      g.fillStyle = "#5b4a3a"; g.fillRect(x + 36, up(3.55), 204, 0.3 * PXM);
-      if (b % 2) { g.fillStyle = "#c9b48e"; g.fillRect(x + 44, up(9.6), 190, 2.6 * PXM); g.strokeStyle = "rgba(96,68,36,.5)"; g.lineWidth = 2; for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) { const X = x + 44 + i * 19, Y = up(9.6) + j * 18.5; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + 9, Y + 18); g.lineTo(X + 19, Y); g.stroke(); } }
-      else { g.fillStyle = "#4a4139"; g.fillRect(x + 44, up(9.6), 190, 2.6 * PXM); g.fillStyle = "#8b7a66"; for (let i = 0; i < 27; i++) g.fillRect(x + 46 + i * 7, up(9.6), 4, 2.6 * PXM); }
-      g.fillStyle = "#f3ebdd"; g.fillRect(x, 0, 256, 9); g.fillStyle = "rgba(80,60,40,.4)"; g.fillRect(x, 9, 256, 3);
-    }
+  // ---- the podium fronts, from the facade sheets: each picture is one bay, drawn to the sheet's own sizes ----
+  const ink = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  // FD-515: ground floor and mezzanine curtain wall, 0 to +7.00; a 2.74 m bay of a double mullion (150 | 299 | 150), double
+  // doors to 2.7 m, a band of upright slats over them, the mezzanine glass, and a second band of slats at the top
+  const M15 = 656 / 7, y15 = (m) => (7 - m) * M15;
+  const curtain = front(256, 656, (g, night, rr) => {
+    if (!night) ink(g, "#34383b", 0, 0, 256, 656);
+    for (const k of [0, 1]) warm(g, night, 34 + k * 111, y15(2.7), 107, 2.55 * M15, rr);
+    warm(g, night, 34, y15(6.0), 218, 2.2 * M15, rr);
+    if (night) return;
+    ink(g, "#575c60", 0, 0, 30, 656); ink(g, "#24272a", 12, 0, 6, 656);                       // the mullions and the fin between
+    ink(g, "#2a2d30", 34, y15(2.7), 218, 4); for (const x of [34, 141, 145, 248]) ink(g, "#2a2d30", x, y15(2.7), 4, 2.55 * M15);
+    for (const x of [132, 152]) ink(g, "#c9c5bd", x, y15(1.8), 3, 0.9 * M15);                // the door pulls
+    for (const [a, b] of [[2.8, 3.7], [6.1, 6.85]]) { ink(g, "#3c4043", 34, y15(b), 218, (b - a) * M15); for (let x = 36; x < 252; x += 7) ink(g, "#b7b4ad", x, y15(b), 4, (b - a) * M15); }
+    ink(g, "#d9d1c4", 0, 0, 256, 0.15 * M15); ink(g, "#2a2d30", 34, y15(3.8), 218, 8);
+  }, { roughness: 0.35, metalness: 0.3 });
+  // FD-511: louvred shopfronts under a mezzanine of stone in panels of many sizes (one 4.3 m stretch of the drawn layout)
+  const ash = front(400, 652, (g, night, rr) => {
+    const P = 652 / 7, Y = (m) => (7 - m) * P;
+    warm(g, night, 150, Y(3.0), 100, 2.85 * P, rr);
+    if (night) return;
+    ink(g, "#3a3a38", 0, Y(3.5), 400, 3.5 * P); for (const x of [6, 256]) for (let y = Y(3.0); y < Y(0.15); y += 7) ink(g, "#9a978f", x, y, 138, 4);
+    ink(g, "#2b2b29", 146, Y(3.0), 4, 2.85 * P); ink(g, "#2b2b29", 250, Y(3.0), 4, 2.85 * P); ink(g, "#2b2b29", 0, Y(3.05), 400, 5);
+    ink(g, "#6e6a63", 0, 0, 400, Y(3.5)); const R = rnd(11);
+    const cut = (x, y, w, h, d) => { if (d > 5 || (w < 130 && h < 130 && R() < 0.5) || (w < 60 && h < 60)) { ink(g, `hsl(${34 + R() * 6},${12 + R() * 6}%,${80 + R() * 7}%)`, x + 3, y + 3, w - 6, h - 6); return; }
+      if (w > h ? R() < 0.8 : R() < 0.2) { const k = w * (0.3 + R() * 0.4); cut(x, y, k, h, d + 1); cut(x + k, y, w - k, h, d + 1); } else { const k = h * (0.3 + R() * 0.4); cut(x, y, w, k, d + 1); cut(x, y + k, w, h - k, d + 1); } };
+    cut(0, 0, 400, Y(3.55), 0);
   }, { roughness: 0.85 });
+  // FD-517: podium 1, +7.00 to +10.20: stone at each slab edge and two rows of 795 mm perforated panels in five cuts
+  // (1 wide diagonals, 2 close diagonals, 3 level lines, 4 dots, 5 upright lines), in the sheet's order, with the channel
+  // letters of a shop's name, 6 m long, across a 12.7 m stretch
+  const p2 = front(1024, 256, (g, night) => {
+    const P = 80, pw = 0.795 * P, top = [1, 2, 3, 1, 4, 2, 4, 3, 3, 4, 5, 1, 2, 4, 1, 3], bot = [2, 4, 5, 1, 4, 4, 2, 1, 4, 3, 2, 5, 3, 1, 4, 2];
+    if (!night) {
+      ink(g, "#d4cbbd", 0, 0, 1024, 256);
+      for (const [row, kinds] of [[0, top], [1, bot]]) kinds.forEach((k, i) => {
+        const x = i * pw + 2, y = 28 + row * 100 + 2, w = pw - 4, h = 96;
+        ink(g, "#a9a69f", x, y, w, h); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.strokeStyle = "#6f6c66"; g.fillStyle = "#6f6c66"; g.lineWidth = 2;
+        if (k === 1 || k === 2) for (let t = -h; t < w + h; t += k === 1 ? 12 : 5) { g.beginPath(); g.moveTo(x + t, y + h); g.lineTo(x + t + h, y); g.stroke(); }
+        if (k === 3) for (let t = 3; t < h; t += 5) ink(g, "#6f6c66", x, y + t, w, 2);
+        if (k === 4) for (let a = 3; a < h; a += 6) for (let b = 3 + ((a / 6) % 2) * 3; b < w; b += 6) { g.beginPath(); g.arc(x + b, y + a, 1.4, 0, 7); g.fill(); }
+        if (k === 5) for (let t = 3; t < w; t += 6) ink(g, "#6f6c66", x + t, y, 2, h);
+        g.restore();
+      });
+    }
+    g.font = "64px Marcellus, Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    if (!night) { g.fillStyle = "rgba(40,36,30,.55)"; g.fillText("BRAND NAME", 515, 133); }
+    g.fillStyle = night ? "#fff1d6" : "#eeeae2"; g.fillText("BRAND NAME", 512, 128);
+  }, { roughness: 0.6, metalness: 0.25 }, 0.7);
+  // FD-516: the other podium 1 panel: 1500 mm wide, cut in bands of small arrows, scales and large triangles
+  const p1 = front(192, 410, (g, night) => {
+    if (night) return;
+    const P = 128, Y = (m) => (3.2 - m) * P;
+    ink(g, "#d4cbbd", 0, 0, 192, 410); ink(g, "#bdb8ae", 2, Y(2.95), 188, 2.7 * P);
+    g.fillStyle = g.strokeStyle = "#77736c"; g.lineWidth = 2;
+    const arrows = (y) => { for (let x = 6; x < 188; x += 12) { g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x + 5, y); g.lineTo(x + 10, y + 6); g.fill(); } };
+    for (const y of [Y(2.85), Y(2.6), Y(1.6), Y(1.0), Y(0.45)]) arrows(y);
+    for (let r = 0; r < 3; r++) for (let x = (r % 2) * 12; x < 200; x += 24) { g.beginPath(); g.arc(x, Y(2.35) + r * 14, 12, Math.PI, 0); g.stroke(); }
+    for (let x = 0; x < 192; x += 38) { g.beginPath(); g.moveTo(x, Y(0.6)); g.lineTo(x + 19, Y(0.95)); g.lineTo(x + 38, Y(0.6)); g.stroke(); g.beginPath(); g.moveTo(x + 8, Y(0.62)); g.lineTo(x + 19, Y(0.83)); g.lineTo(x + 30, Y(0.62)); g.stroke(); }
+  }, { roughness: 0.6, metalness: 0.25 }, 0.2);
   // glass behind the orange frame: one storey of a four metre bay
   const pane = front(256, 205, (g, night, rr) => {
     if (!night) { g.fillStyle = "#2c363c"; g.fillRect(0, 0, 256, 205); }
@@ -118,19 +158,19 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   const ribs = clipped({ roughness: 0.9, map: wrap(canvasTex(128, 16, (g) => { g.fillStyle = "#8d8b86"; g.fillRect(0, 0, 128, 16); for (let i = 0; i < 8; i++) { g.fillStyle = "#b3b0a9"; g.fillRect(i * 16, 0, 8, 16); g.fillStyle = "#5f5d59"; g.fillRect(i * 16 + 13, 0, 3, 16); } })) });
   const speckle = (base, a, b, size) => wrap(canvasTex(256, 256, (g) => { g.fillStyle = base; g.fillRect(0, 0, 256, 256); const rr = rnd(8); for (let i = 0; i < 2200 / size; i++) { g.fillStyle = rr() < 0.5 ? a : b; g.beginPath(); g.ellipse(rr() * 256, rr() * 256, (2 + rr() * 3) * size, (1.5 + rr() * 2) * size, rr() * 3, 0, 7); g.fill(); } }));
   const ivy = clipped({ roughness: 1, map: speckle("#2f4a27", "#3f6b33", "#24401f", 1) });
-  // the low shops: carved terracotta with arched and square shopfronts
-  const clay = front(768, 384, (g, night, rr) => {
-    if (!night) {
-      g.fillStyle = "#b5623a"; g.fillRect(0, 0, 768, 384); for (let y = 0; y < 384; y += 12) { g.fillStyle = `rgba(${rr() < 0.5 ? "80,32,14" : "226,140,96"},.13)`; g.fillRect(0, y, 768, 11); }
-      g.fillStyle = "#8f4526"; g.fillRect(0, 0, 768, 14); g.fillRect(0, 118, 768, 8);
-      g.strokeStyle = "rgba(104,42,20,.65)"; g.lineWidth = 3; for (let i = 0; i < 32; i++) { g.beginPath(); g.moveTo(i * 24, 108); g.lineTo(i * 24 + 12, 30); g.lineTo(i * 24 + 24, 108); g.stroke(); }
-    }
-    for (let b = 0; b < 3; b++) {
-      const x = b * 256 + 34, arch = b !== 1, shape = () => { g.beginPath(); if (arch) { g.moveTo(x, 390); g.lineTo(x, 236); g.arc(x + 94, 236, 94, Math.PI, 0); g.lineTo(x + 188, 390); } else g.rect(x, 150, 188, 244); };
-      g.save(); shape(); g.clip(); warm(g, night, x, 140, 188, 244, rr); g.restore();
-      if (!night) { g.strokeStyle = "#5d2a15"; g.lineWidth = 7; shape(); g.stroke(); g.lineWidth = 3; for (const k of [63, 125]) { g.beginPath(); g.moveTo(x + k, 384); g.lineTo(x + k, arch ? 160 : 150); g.stroke(); } }
-    }
-  });
+  // FD-505..510: the two-storey shops on the south street: shopfronts between stone piers with rounded corners, a fascia,
+  // the upper storey in decorative wall panels (a chevron cut), a red-brown coping; one 6 m bay of 6.6 m
+  const clay = front(512, 564, (g, night, rr) => {
+    const P = 564 / 6.6, Y = (m) => (6.6 - m) * P;
+    warm(g, night, 58, Y(3.4), 448, 3.3 * P, rr);
+    if (night) return;
+    ink(g, "#e3d6c3", 0, 0, 52, 564); ink(g, "rgba(120,96,70,.35)", 0, 0, 8, 564); ink(g, "rgba(120,96,70,.35)", 44, 0, 8, 564);
+    for (const x of [58, 170, 282, 394, 502]) ink(g, "#2e2b28", x, Y(3.4), 4, 3.3 * P); ink(g, "#2e2b28", 58, Y(3.4), 448, 5); ink(g, "#2e2b28", 58, Y(2.6), 448, 3);
+    ink(g, "#3b332c", 52, Y(4.0), 460, 0.6 * P);
+    ink(g, "#cdbfa9", 52, Y(6.3), 460, 2.3 * P); g.save(); g.beginPath(); g.rect(52, Y(6.3), 460, 2.3 * P); g.clip(); g.strokeStyle = "rgba(110,88,62,.55)"; g.lineWidth = 3;
+    for (let r = 0; r < 6; r++) for (let x = 52; x < 512; x += 40) { const y = Y(6.3) + r * 33 + 6; g.beginPath(); g.moveTo(x, y + 24); g.lineTo(x + 20, y); g.lineTo(x + 40, y + 24); g.stroke(); }
+    g.restore(); ink(g, "#7a3b2a", 0, 0, 512, 0.3 * P);
+  }, { roughness: 0.8 });
   const shop = front(512, 256, (g, night, rr) => { for (let i = 0; i < 4; i++) warm(g, night, i * 128, 0, 128, 256, rr); if (!night) { g.fillStyle = "#2b2825"; for (let i = 0; i <= 4; i++) g.fillRect(i * 128 - 3, 0, 6, 256); g.fillRect(0, 60, 512, 5); g.fillRect(0, 0, 512, 12); } }, { roughness: 0.25, metalness: 0.3 }, 1.1);
   // the red lattice of the corner block: open diamonds in a folded, pierced screen, with glass behind
   const red = clipped({ roughness: 0.6, ...LEAF, emissive: "#6a1512", emissiveIntensity: 0, map: wrap(canvasTex(256, 300, (g) => {
@@ -151,9 +191,18 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   // ---- the base, the open passage beside it, and the terrace on top ----
   const G7 = 7, T2 = 10.2, street = [0, 6, 7, 8, 9], link = [2, 3, 4, 5];
   const plain = clipped({ color: "#d8ccb9", roughness: 0.9 }), soffit = clipped({ color: "#b9ab97", roughness: 0.95, side: THREE.DoubleSide });
-  add(band(BASE, 0, T2, 24, street), stone);
-  add(band(GROUND, 0, G7, 8, [0, 1, 2, 3, 4, 5, 6]), shop); add(band(CAFE, 0, G7, 8), shop);
+  // the podium base: FD-515 curtain wall with FD-517 panels over it, and FD-511 stone over louvres with FD-516 panels
+  add(band(BASE, 0, G7, 2.74, [6, 7, 9]), curtain); add(band(BASE, G7, T2, 12.72, [6, 7, 9]), p2);
+  add(band(BASE, 0, G7, 4.3, [0, 8]), ash); add(band(BASE, G7, T2, 1.5, [0, 8]), p1);
+  add(band(POOLB, G7, T2, 1.5, [0, 1, 2, 3]), p1);
+  // FD-518: a canopy over the main doors of each curtain-wall side
+  for (const e of edges(BASE)) if ([6, 7, 9].includes(e.i)) { const d = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len], [mx, mz] = along(e, 0.5); put("grey", mx + d[1] * 0.8, 2.85, mz - d[0] * 0.8, 5.5, 0.22, 1.6, e.rot); put("dark", mx + d[1] * 1.6, 2.8, mz - d[0] * 1.6, 5.5, 0.32, 0.05, e.rot); }
+  // the ground floor's plaza fronts: real glass where a restaurant looks out (see below), the shop picture elsewhere and above
+  const CEIL = 3.6, CEILC = 4.2, GLZ = [0, 1, 3, 4];
+  add(band(GROUND, 0, G7, 8, [2, 5, 6]), shop); add(band(GROUND, CEIL, G7, 8, GLZ), shop); add(band(CAFE, CEILC, G7, 8), shop);
   add(plate(POOLB), soffit, G7 - 0.02);
+  // the shops curve back under the podium here: level 1's floor (+16.50 on its sheet) runs on over the passage, so its ceiling does too
+  add(plate([...GROUND.slice(1, 8), POOLB[5], POOLB[0]]), soffit, G7 - 0.02);
   // the link between the towers: a ribbed wall towards the plaza, part of it green, over a glazed lobby
   add(band(BASE, 4.4, 17.4, 3.2, link), ribs); add(band(BASE, 0, 4.4, 8, link), shop);
   { const g = band(grow(BASE, 0.12), 4.6, 17.2, 4, [4, 5]), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, u.getY(i) * 3); add(g, ivy); }
@@ -162,19 +211,51 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   const rail = new THREE.MeshStandardMaterial({ color: "#cfe0e2", roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: ribs.clippingPlanes });
   { const m = new THREE.Mesh(band(grow(BASE, -0.12), T2, T2 + 1.15, 24, street), rail); m.userData.unseen = true; group.add(m); }
 
-  // ---- the orange frame of the upper storeys, in front of set-back glass ----
-  const frame = (ring, sides, ys, gap = 4) => {
+  // ---- FD-512: the podium storeys, +10.20 to +16.60: a frame clad in Mazeras stone, 2.98 m bays of two 1490 mm sliding
+  // doors, a band at each floor that ends in a pointed knuckle at every pier, set out in front of the glass ----
+  const frame = (ring, sides, ys, gap = 2.98) => {
     const back = grow(ring, -0.75), top = ys[ys.length - 1];
-    for (let k = 0; k + 1 < ys.length; k++) add(band(back, ys[k], ys[k + 1], gap, sides), pane);
+    for (let k = 0; k + 1 < ys.length; k++) add(band(back, ys[k], ys[k + 1], gap / 2, sides), pane);
     for (const e of edges(ring)) if (sides.includes(e.i)) {
       const n = Math.max(1, Math.round(e.len / gap)), [mx, mz] = along(e, 0.5);
-      for (let i = 0; i <= n; i++) { const [x, z] = along(e, i / n); put("orange", x, ys[0], z, 0.42, top - ys[0], 0.7, e.rot); }
-      ys.forEach((y, k) => put("orange", mx, k ? y - 0.42 : y, mz, e.len + 0.3, 0.42, y === top ? 0.9 : 0.6, e.rot));
-      for (let i = 0; i < n; i++) { const [x, z] = along(e, (i + 0.5) / n); put("orange", x, ys[0], z, 0.12, top - ys[0], 0.3, e.rot); }
+      for (let i = 0; i <= n; i++) {
+        const [x, z] = along(e, i / n); put("mazeras", x, ys[0], z, 0.45, top - ys[0], 0.6, e.rot);
+        for (const y of ys.slice(1)) put("mazeras", x, y - 0.485, z, 0.55, 0.55, 0.8, e.rot, 0, Math.PI / 4);
+      }
+      ys.forEach((y, k) => put("mazeras", mx, k ? y - 0.42 : y, mz, e.len + 0.3, 0.42, y === top ? 0.8 : 0.62, e.rot));
     }
   };
   frame(UPPER, [0, 6, 7, 8, 13], [T2, 13.4, DECK]);
-  frame(POOLB, [0, 1, 2, 3], [G7, T2, 13.4, DECK]);
+  frame(POOLB, [0, 1, 2, 3], [T2, 13.4, DECK]);
+  // FD-512: the homes' balconies on podium 2 are parted by polycarbonate screens in aluminium frames, lit round their edge,
+  // from the glass out to the balcony's glass railing, at every second bay
+  {
+    const pc = clipped({ color: "#eef1ec", roughness: 0.45, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide, emissive: "#ffeccc", emissiveIntensity: 0 });
+    glows.push([pc, 0, 0.45]);
+    const pos = [], H = 2.2, hit = (o, d) => {
+      let best = Infinity;
+      for (const e of edges(BASE)) {
+        const ex = e.b[0] - e.a[0], ez = e.b[1] - e.a[1], den = d[0] * ez - d[1] * ex; if (Math.abs(den) < 1e-9) continue;
+        const t = ((e.a[0] - o[0]) * ez - (e.a[1] - o[1]) * ex) / den, u = ((e.a[0] - o[0]) * d[1] - (e.a[1] - o[1]) * d[0]) / den;
+        if (t > 0.05 && u >= 0 && u <= 1) best = Math.min(best, t);
+      }
+      return best;
+    };
+    for (const e of edges(UPPER)) if ([0, 6, 7, 8, 13].includes(e.i)) {
+      const n = Math.max(1, Math.round(e.len / 2.98)), d = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len], m = along(e, 0.5);
+      let nn = [d[1], -d[0]]; if (inside(UPPER, m[0] + nn[0] * 0.5, m[1] + nn[1] * 0.5)) nn = [-nn[0], -nn[1]];
+      for (let i = 2; i < n; i += 2) {
+        const p = along(e, i / n), o = [p[0] - nn[0] * 0.72, p[1] - nn[1] * 0.72], l = hit(p, nn) + 0.72 - 0.2;   // from the glass, 0.75 behind the frame
+        if (!(l > 0.8 && l < 6)) continue;
+        const b = [o[0] + nn[0] * l, o[1] + nn[1] * l], y0 = T2 + 0.02, y1 = T2 + H;
+        pos.push(o[0], y0, o[1], b[0], y0, b[1], b[0], y1, b[1], o[0], y0, o[1], b[0], y1, b[1], o[0], y1, o[1]);
+        const c = [(o[0] + b[0]) / 2, (o[1] + b[1]) / 2];
+        put("white", c[0], y1, c[1], 0.05, 0.05, l, e.rot); put("white", b[0], y0, b[1], 0.05, H, 0.05, e.rot);
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, pc); m.userData.unseen = true; group.add(m);
+  }
   for (const [a, b] of [[T2, 13.4], [13.4, DECK]]) add(band(UPPER, a, b, 4, [9, 10, 11, 12]), pane);
   // the open timber lattice over the main entrance on the west side
   const [lx0, lz0] = L(60, 700), span = (f) => { const c = []; for (let s = 0; s <= 90; s++) if (f(s * 0.2)) c.push(s * 0.2); return c.length > 1 ? [c[0], c[c.length - 1]] : null; };
@@ -295,7 +376,29 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   };
   const rimOf = (ring, sides, keep) => { for (const e of edges(ring)) if (sides.includes(e.i)) rims.push([...e.a, ...e.b, keep]); };
   for (const e of edges(grow(UPPER, -0.15))) if ([0, 2, 3, 4, 5, 6, 7, 8, 13].includes(e.i)) guard(e.a, e.b, FLAT, 0); else if (e.i > 8) guard(e.a, e.b, FLAT);   // 2 to 5: above the courtyard
-  for (const e of edges(grow(POOLB, -0.15))) if ([0, 3, 4].includes(e.i)) guard(e.a, e.b, FLAT, 0);
+  // the CNC-cut railing (sheet DD-DR-A-FD-520) where its key plan marks it: along the pool deck's south edge from x 21.2 m to
+  // 37.8 m, in place of the glass. Three different 1000 mm panels to each 3 m (the sheet's own cut), 1600 mm tall, 1100 above
+  // the floor and 500 down over the slab edge, on 50 x 25 mm posts at every joint, with a 50 x 25 handrail, a 40 x 50 beam at
+  // the floor and a 50 x 25 beam at the foot.
+  const cncRun = [], CNC = [21.2, 37.8];
+  for (const e of edges(grow(POOLB, -0.15))) if ([0, 3, 4].includes(e.i)) {
+    if (e.i !== 3) { guard(e.a, e.b, FLAT, 0); continue; }
+    const k = (x) => (e.a[0] - x) / (e.a[0] - e.b[0]), p = along(e, k(CNC[1])), q = along(e, k(CNC[0]));   // the edge runs west
+    guard(e.a, p, FLAT, 0); guard(q, e.b, FLAT, 0);
+    const d = [(q[0] - p[0]) / Math.hypot(q[0] - p[0], q[1] - p[1]), (q[1] - p[1]) / Math.hypot(q[0] - p[0], q[1] - p[1])], n = [d[1], -d[0]], off = 0.2;
+    const a = [p[0] + n[0] * off, p[1] + n[1] * off], b = [q[0] + n[0] * off, q[1] + n[1] * off], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    cncRun.push([a, b, FLAT]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([a[0], FLAT - 0.5, a[1], b[0], FLAT - 0.5, b[1], b[0], FLAT + 1.1, b[1], a[0], FLAT + 1.1, a[1]], 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, l / 3, 0, l / 3, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals();
+    const cut = new THREE.TextureLoader().load(`media/panel1600${small ? "-small" : ""}.png`); cut.colorSpace = THREE.NoColorSpace; cut.wrapS = THREE.RepeatWrapping; cut.anisotropy = 8;
+    const m = new THREE.Mesh(g, clipped({ color: "#9a6c42", alphaMap: cut, alphaTest: 0.5, roughness: 0.5, metalness: 0.15, envMapIntensity: 0.5, side: THREE.DoubleSide }));
+    m.castShadow = true; group.add(m);
+    const rot = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), N = Math.round(l);
+    for (let i = 0; i <= N; i++) put("bronze", a[0] + (b[0] - a[0]) * i / N, FLAT - 0.5, a[1] + (b[1] - a[1]) * i / N, 0.05, 1.6, 0.025, rot);
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    for (const [y, h, w] of [[FLAT + 1.05, 0.05, 0.025], [FLAT - 0.05, 0.05, 0.04], [FLAT - 0.5, 0.05, 0.025]]) put("bronze", mid[0], y, mid[1], l, h, w, rot);
+  }
   { const u = grow(UPPER, -0.15), q = grow(POOLB, -0.15); guard(u[1], q[0], FLAT, 0); guard(q[5], u[2], FLAT, 0); }   // where the two roofs meet
   rimOf(UPPER, [0, 6, 7, 8, 13], 1.75); rimOf(UPPER, [2, 3, 4, 5], 0.5); rimOf(POOLB, [0, 3, 4], 1.4);
   for (const e of edges(grow(BARDECK, -0.1))) {
@@ -377,18 +480,76 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   }
 
   // ---- the low shops along the south street ----
-  add(band(SHOPS, 0, 6.6, 18), clay); add(band(STRIP, 0, 6.9, 18), clay);
+  // (their walls: with the shops, below)
+  { // FD-508: built-up stainless letters TATU ART GALLERY on the upper storey of the shops' street front
+    const t = canvasTex(1024, 128, (g) => { g.font = "bold 104px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "rgba(30,26,22,.45)"; g.fillText("TATU ART GALLERY", 516, 70); const f = g.createLinearGradient(0, 14, 0, 114); f.addColorStop(0, "#f4f2ee"); f.addColorStop(1, "#8e8a84"); g.fillStyle = f; g.fillText("TATU ART GALLERY", 512, 66); });
+    const m = dusk(clipped({ map: t, transparent: true, alphaTest: 0.35, roughness: 0.3, metalness: 0.5 }), 0.7, "#fff1d6"), [x0, z1] = G(163, 1638), [x1] = G(622, 1638);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.125), m); sign.position.set((x0 + x1) / 2, 5.15, z1 + 0.06); group.add(sign);
+  }
   add(plate(SHOPS, (x, z) => [x / 8, z / 8]), dusk(clipped({ map: speckle("#6f9552", "rgba(84,124,62,.5)", "rgba(134,166,90,.45)", 3), roughness: 1 }), 0.14), 5.95); add(plate(STRIP, inPlot), terrace, 6.3);
 
-  // ---- the corner block: glass at the foot, a red lattice over two storeys, a garden on the roof ----
-  add(band(OFFICE0, 0, 5, 8), shop); add(plate(OFFICE), soffit, 4.95);
-  for (const [a, b] of [[5, 8.5], [8.5, 12]]) add(band(OFFICE, a, b, 4), pane);
-  for (const [a, b] of [[4.7, 8.95], [8.95, 13.2]]) { const m = lit(new THREE.InstancedMesh(leafKind(band(SCREEN, a, b, 3.65, [1, 2, 3])), red, 1)); m.setMatrixAt(0, new THREE.Matrix4()); group.add(m); }
-  add(band(OFFICE, 12, 13, 24), plain); add(plate(OFFICE, inPlot), terrace, 12);
-  for (const e of edges(SCREEN)) if (e.i) { const [x, z] = along(e, 0.5); for (const y of [4.6, 13.15]) put("redb", x, y, z, e.len + 0.2, 0.22, 0.3, e.rot); }
-  for (const [xa, ya, xb, yb, h, key] of [[1602, 1100, 1698, 1216, 4.4, "pale"], [1790, 1133, 1833, 1226, 0.8, "grey"], [1548, 1314, 1588, 1513, 1.2, "bed"], [1678, 1314, 1718, 1513, 1.2, "bed"]]) { const a = L(xa, ya), b = L(xb, yb); put(key, (a[0] + b[0]) / 2, 12, (a[1] + b[1]) / 2, b[0] - a[0], h, b[1] - a[1]); }
-  pergola(...L(1840, 1400), 12, 10, 9, 3.2); for (const [a, b] of [[1780, 1330], [1800, 1470], [1920, 1440]]) shades.push([...L(a, b), 12]);
-  for (const e of edges(grow(OFFICE, -0.6))) for (let i = 0; i < 4; i++) { const [x, z] = along(e, i / 4); put("pale", x, 0, z, 0.7, 5, 0.7); gBlock(x, z, 0.7, 0.7); }
+  // ---- the corner block (sheets DD-DR-A-FD-501..504): shops at the foot, three office floors and a roof terrace behind a
+  // screen of square frames, each holding a glass diamond folded out to a point, with perforated metal in the corners ----
+  // The sheets set the office's street at -2.70 and its floors at +1.60, +5.10, +8.60 and +12.10 (the roof); the site's street
+  // is its ground, so the block stands 2.8 m higher than those figures: shops 0 to 4.3, screen 4.3 to 17.0, roof at 14.8.
+  const OY = 2.8, ORF = 12 + OY;
+  add(plate(OFFICE), soffit, 1.45 + OY);
+  for (const [a, b] of [[1.5, 5], [5, 8.5], [8.5, 12]]) add(band(OFFICE, a + OY, b + OY, 4), pane);
+  {
+    // rows of the screen, bottom up: a 150 sill, 3675, 3400 and 3500 rows of whole diamonds, a 1825 row of half diamonds
+    // as the terrace parapet and a 150 cap. Bays: the long face 750 | 3340 | 9 x 3490 | 3340 | 750, the short faces
+    // 150 | 3083 | 7 x 3233 | 3083 | 750 (front and left elevations of FD-501).
+    const Y = [0, 0.15, 3.825, 7.225, 10.725, 12.55, 12.7].map((v) => v + 1.5 + OY);
+    const LONG = [0.75, 3.34, ...Array(9).fill(3.49), 3.34, 0.75], SHORT = [0.15, 3.083, ...Array(7).fill(3.233), 3.083, 0.75];
+    const cut = canvasTex(1024, 512, (g) => {
+      g.fillStyle = "#fff"; g.fillRect(0, 0, 1024, 512);
+      g.fillStyle = "#000"; g.beginPath(); g.moveTo(256, 0); g.lineTo(512, 256); g.lineTo(256, 512); g.lineTo(0, 256); g.closePath(); g.fill();
+      for (let y = 6; y < 512; y += 12) for (let x = (y % 24 ? 6 : 12); x < 1024; x += 12) { g.beginPath(); g.arc(x, y, 3.2, 0, 7); g.fill(); }   // the perforation
+    });
+    cut.colorSpace = THREE.NoColorSpace; cut.anisotropy = 8;
+    const pos = [], uv = [], gpos = [], segs = [], cx = SCREEN.reduce((t, p) => t + p[0], 0) / 4, cz = SCREEN.reduce((t, p) => t + p[1], 0) / 4;
+    for (const e of edges(SCREEN)) {
+      if (!e.i) continue;                                    // the north side meets the podium
+      const bays = e.len > 35 ? LONG : SHORT, k = e.len / bays.reduce((t, b) => t + b, 0), d = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len];
+      let n = [d[1], -d[0]]; const m = along(e, 0.5); if ((m[0] - cx) * n[0] + (m[1] - cz) * n[1] < 0) n = [-n[0], -n[1]];
+      const P = (s, y, o = 0) => [e.a[0] + d[0] * s + n[0] * o, y, e.a[1] + d[1] * s + n[1] * o];
+      const quad = (s0, s1, y0, y1, u0, u1, v0, v1) => { pos.push(...P(s0, y0), ...P(s1, y0), ...P(s1, y1), ...P(s0, y1)); uv.push(u0, v0, u1, v0, u1, v1, u0, v1); };
+      const tri = (a, b, c) => gpos.push(...a, ...b, ...c);
+      let s = 0;
+      for (const [bi, b0] of bays.entries()) {
+        const s0 = s, s1 = s + b0 * k, sm = (s0 + s1) / 2; s = s1;
+        segs.push([P(s0, Y[0], 0.06), P(s0, Y[6], 0.06), 0.1]);
+        if (bi === 0 || bi === bays.length - 1) { quad(s0, s1, Y[1], Y[5], 0.5, 1, 0, 1); continue; }   // the plain end strips
+        for (let r = 1; r <= 4; r++) {
+          const y0 = Y[r], y1 = Y[r + 1], ym = (y0 + y1) / 2, top = r === 4;
+          quad(s0, s1, y0, y1, 0, 0.5, 0, top ? 0.5 : 1);
+          if (top) {                                         // the parapet: half a diamond, flat, open to the terrace
+            segs.push([P(s0, y1), P(sm, y0), 0.08], [P(sm, y0), P(s1, y1), 0.08]);
+            continue;
+          }
+          const L = P(s0, ym), R = P(s1, ym), T = P(sm, y1), B = P(sm, y0), C = P(sm, ym, 0.35);
+          tri(L, B, C); tri(B, R, C); tri(R, T, C); tri(T, L, C);
+          for (const [a, b] of [[L, B], [B, R], [R, T], [T, L]]) segs.push([a, b, 0.09]);
+          for (const v of [L, B, R, T]) segs.push([v, C, 0.06]);
+        }
+      }
+      segs.push([P(s, Y[0], 0.06), P(s, Y[6], 0.06), 0.1]);
+      for (const y of Y) segs.push([P(0, y, 0.06), P(e.len, y, 0.06), y === Y[0] || y === Y[6] ? 0.15 : 0.1]);
+    }
+    const pg = new THREE.BufferGeometry(); pg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); pg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    pg.setIndex(Array.from({ length: pos.length / 12 }, (_, q) => [q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3]).flat()); pg.computeVertexNormals();
+    group.add(lit(new THREE.Mesh(pg, clipped({ color: "#93593a", alphaMap: cut, alphaTest: 0.5, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide }))));
+    const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(gpos, 3)); gg.computeVertexNormals();
+    const glass = new THREE.Mesh(gg, clipped({ color: "#5f7f8c", roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+    glass.userData.unseen = true; group.add(glass);
+    const fr = lit(new THREE.InstancedMesh(BOX, clipped({ color: "#5a3324", roughness: 0.5, metalness: 0.3 }), segs.length)), o = new THREE.Object3D();
+    segs.forEach(([a, b, w], q) => { o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.lookAt(b[0], b[1], b[2]); o.scale.set(w, w, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + w); o.updateMatrix(); fr.setMatrixAt(q, o.matrix); });
+    group.add(fr);
+  }
+  add(band(OFFICE, ORF, ORF + 1, 24), plain); add(plate(OFFICE, inPlot), terrace, ORF);
+  for (const [xa, ya, xb, yb, h, key] of [[1602, 1100, 1698, 1216, 4.4, "pale"], [1790, 1133, 1833, 1226, 0.8, "grey"], [1548, 1314, 1588, 1513, 1.2, "bed"], [1678, 1314, 1718, 1513, 1.2, "bed"]]) { const a = L(xa, ya), b = L(xb, yb); put(key, (a[0] + b[0]) / 2, ORF, (a[1] + b[1]) / 2, b[0] - a[0], h, b[1] - a[1]); }
+  pergola(...L(1840, 1400), ORF, 10, 9, 3.2); for (const [a, b] of [[1780, 1330], [1800, 1470], [1920, 1440]]) shades.push([...L(a, b), ORF]);
+  for (const e of edges(grow(OFFICE, -0.6))) for (let i = 0; i < 4; i++) { const [x, z] = along(e, i / 4); put("pale", x, 0, z, 0.7, 1.5 + OY, 0.7); gBlock(x, z, 0.7, 0.7); }
 
   // ---- things in the plaza ----
   for (const [x, y] of [[444, 123], [390, 282], [355, 405]]) { const [a, b] = G(x, y); put("grey", a, 0.05, b, 3.9, 0.5, 3.9, -0.27); put("bed", a, 0.5, b, 3, 0.25, 3, -0.27); gBlock(a, b, 3.9, 3.9, -0.27); }
@@ -405,17 +566,333 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     });
     add(new THREE.PlaneGeometry(w, 9.7), sign).position.set((a[0] + b[0]) / 2, 4.85, BASE[7][1] + 0.12); }
 
+  // ---- the restaurants of the ground floor, from DD-DR-A-GAP-100-GF ----
+  // Each unit's outline is traced from the sheet's hatching and laid on the site by the plot's corner marks JB1, JB2, JB7 and
+  // JB6a, which agree to 3 cm; where a dining room meets its kitchen is read off the sheet to about a metre. The fit-out
+  // (tables, counters, lamps) is indicative, as no interior drawings exist yet.
+  const ROOM = {
+    fb16: [[-5.1, -34.7], [-16.8, -41.9], [-13.8, -48.5], [-12.5, -48.8], [-1.1, -43.6]],                 // RS-GF-16, on the north street
+    k07: [[0.9, -31.0], [-5.1, -34.7], [-1.1, -43.6], [5.3, -40.7]],                                      // RS-GF-07, the kitchen between them
+    fb15: [[11.9, -25.0], [6.8, -27.4], [0.9, -31.0], [5.3, -40.7], [16.8, -35.4]],                        // RS-GF-15, the corner on the plaza
+    k08: [[6.9, -27.1], [12.1, -24.5], [9.6, -19.4], [4.4, -22.0]],                                       // RS-GF-08: its kitchen
+    fb08: [[9.6, -19.4], [11.2, -19.0], [11.45, -16.1], [10.1, -12.6], [6.4, -13.1], [4.2, -13.4], [0.9, -14.9], [4.4, -22.0]],   // its dining room, out to the glass
+    fb05: grow(CAFE, -0.3),                                                                                // RS-GF-05: the whole pavilion
+  };
+  const segD = (e, x, z) => { const ux = e.b[0] - e.a[0], uz = e.b[1] - e.a[1], k = Math.max(0, Math.min(1, ((x - e.a[0]) * ux + (z - e.a[1]) * uz) / (e.len * e.len))); return Math.hypot(x - e.a[0] - ux * k, z - e.a[1] - uz * k); };
+  const onFace = (e, outline) => edges(outline).some((f) => segD(f, ...along(e, 0.5)) < 1.5);
+  const outward = (ring, e) => { const n = [(e.b[1] - e.a[1]) / e.len, -(e.b[0] - e.a[0]) / e.len], [x, z] = along(e, 0.5); return inside(ring, x + n[0] * 0.4, z + n[1] * 0.4) ? [-n[0], -n[1]] : n; };
+  // what the rooms are lined with: lit from within by day as well as after dark
+  const lined = (w, h, draw, k) => { const t = wrap(canvasTex(w * q, h * q, (g) => { g.scale(q, q); draw(g); })); return clipped({ map: t, emissive: "#ffe2c0", emissiveMap: t, emissiveIntensity: k, roughness: 0.8, side: THREE.DoubleSide }); };
+  const oak = lined(256, 256, (g) => {   // 2 m of oak strip floor
+    const rr = rnd(41);
+    for (let y = 0; y < 256; y += 32) for (let x = -((y / 32) % 2) * 64; x < 256; x += 128) { g.fillStyle = `hsl(${25 + rr() * 6},${36 + rr() * 10}%,${40 + rr() * 10}%)`; g.fillRect(x, y, 127, 31); }
+    g.fillStyle = "rgba(50,25,12,.4)"; for (let y = 0; y < 256; y += 32) g.fillRect(0, y, 256, 1.5);
+  }, 0.2);
+  const ceilM = lined(256, 256, (g) => { g.fillStyle = "#d6c8b2"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#8a5a36"; for (let x = 0; x < 256; x += 32) g.fillRect(x, 0, 13, 256); }, 0.25);
+  const P = 460 / 3.6, Yw = (m) => (3.6 - m) * P;
+  const wallM = lined(384, 460, (g) => {   // 3 m of plaster over oak panelling, with a wall light
+    g.fillStyle = "#e4d4bd"; g.fillRect(0, 0, 384, 460);
+    const f = g.createRadialGradient(192, Yw(2.35), 4, 192, Yw(2.35), 160); f.addColorStop(0, "rgba(255,206,150,.6)"); f.addColorStop(1, "rgba(255,206,150,0)"); g.fillStyle = f; g.fillRect(0, 0, 384, Yw(1.05));
+    g.fillStyle = "#3a2a20"; g.fillRect(184, Yw(2.45), 16, 18);
+    g.fillStyle = "#7a4a2c"; g.fillRect(0, Yw(1.05), 384, 1.05 * P); g.fillStyle = "rgba(40,20,10,.35)"; for (let x = 0; x < 384; x += 48) g.fillRect(x, Yw(1.05), 2, 1.05 * P);
+    g.fillStyle = "#5a3620"; g.fillRect(0, Yw(1.1), 384, 8);
+  }, 0.3);
+  const passM = lined(512, 460, (g) => {   // 4 m of the wall to the kitchen: the pass, its shelves and heat lamps
+    g.fillStyle = "#e4d4bd"; g.fillRect(0, 0, 512, 460);
+    g.fillStyle = "#2f2a26"; g.fillRect(40, Yw(2.3), 432, 1.25 * P);
+    const f = g.createLinearGradient(0, Yw(2.3), 0, Yw(1.05)); f.addColorStop(0, "#f6f1e8"); f.addColorStop(1, "#b9b5ae"); g.fillStyle = f; g.fillRect(48, Yw(2.24), 416, 1.12 * P);
+    g.fillStyle = "#8d8a85"; for (const m of [1.75, 1.45]) g.fillRect(48, Yw(m), 416, 5);
+    g.fillStyle = "#d9a24e"; for (let x = 70; x < 460; x += 64) g.fillRect(x, Yw(2.2), 22, 7);
+    g.fillStyle = "#c9c4bb"; g.fillRect(30, Yw(1.12), 452, 14);
+    g.fillStyle = "#7a4a2c"; g.fillRect(0, Yw(1.0), 512, 1.0 * P);
+  }, 0.45);
+  const tileM = lined(256, 256, (g) => { g.fillStyle = "#eceeec"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#c4c8c5"; for (let i = 0; i < 256; i += 32) { g.fillRect(0, i, 256, 2); g.fillRect(i, 0, 2, 256); } }, 0.3);
+  const glass = clipped({ color: "#cfe0e4", roughness: 0.05, metalness: 0, envMapIntensity: 0.08, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide });
+
+  // ---- the shops of the ground floor, and two more restaurants, from the same sheet ----
+  // Each unit is the sheet's retail hatching, split where its labels say: RS-GF-04 (a restaurant), 03 and 01 in the low building
+  // on the south street; OB-GF-RS1 to RS4 at the foot of the corner block, RS2 a restaurant. Where two units meet is read to about
+  // a metre, and each unit's front is taken out to its building's glass. The fit-out is indicative.
+  const UNIT = {
+    gf04: { ring: STRIP, kind: "fnb", door: [7, 0.855], pts: [[38.33, 11.81], [31.24, 11.81], [30.71, 12.34], [30.78, 18.51], [32.05, 18.72], [32.03, 22.0], [38.9, 22.0], [38.89, 12.37]] },   // its door by the sign
+    gf03: { ring: STRIP, kind: "fashion", pts: [[32.02, 23.34], [30.71, 23.94], [30.72, 26.76], [32.06, 27.19], [32.17, 32.09], [32.03, 36.74], [30.8, 37.4], [30.8, 42.81], [36.76, 42.8], [36.76, 37.76], [37.74, 37.58], [38.13, 36.6], [37.91, 26.12], [38.9, 22.0], [32.03, 22.0]] },
+    gf01: { ring: SHOPS, kind: "home", pts: [[30.4, 37.41], [15.87, 37.39], [15.38, 40.64], [9.8, 40.11], [9.24, 38.67], [8.96, 43.46], [20.71, 43.03], [22.79, 44.05], [30.4, 43.8]] },
+    rs4: { ring: OFFICE0, kind: "beauty", pts: [[50.75, 18.32], [50.78, 23.5], [56.53, 23.5], [56.68, 21.35], [59.01, 20.82], [59.01, 18.28]] },
+    rs3: { ring: OFFICE0, kind: "fashion", pts: [[50.78, 23.5], [50.48, 32.0], [56.0, 32.0], [56.0, 23.5]] },
+    rs22: { ring: OFFICE0, kind: "home", pts: [[66.04, 31.92], [66.03, 26.24], [60.71, 25.86], [60.35, 25.15], [58.66, 25.16], [58.24, 26.43], [56.82, 26.18], [56.53, 23.5], [56.0, 23.5], [56.0, 32.0]] },
+    rs2: { ring: OFFICE0, kind: "fnb", pts: [[50.49, 44.06], [65.87, 43.94], [66.29, 43.38], [67.63, 43.87], [67.63, 38.48], [70.5, 38.13], [70.5, 32.0], [50.48, 32.0]] },
+    rs1: { ring: OFFICE0, kind: "beauty", pts: [[74.4, 38.15], [74.34, 43.94], [84.18, 43.72], [84.17, 35.54], [72.21, 35.51], [72.03, 32.0], [70.5, 32.0], [70.5, 38.13]] },
+  };
+  // the fronts the units sit behind: how high the shop glass runs, and the picture that stays above it (or is the whole wall where no
+  // shop is behind); a ceiling a little under the glass's head
+  const FRONT = new Map([[SHOPS, { top: 6.6, head: 3.4, mat: clay, bay: 6, pier: 1 }], [STRIP, { top: 6.9, head: 3.4, mat: clay, bay: 6, pier: 1 }], [OFFICE0, { top: 1.5 + OY, head: 1.1 + OY, mat: shop, bay: 8 }]]);
+  const segT = (f, x, z) => ((x - f.a[0]) * (f.b[0] - f.a[0]) + (z - f.a[1]) * (f.b[1] - f.a[1])) / (f.len * f.len);
+  const lineD = (f, x, z) => Math.abs((x - f.a[0]) * (f.b[1] - f.a[1]) - (z - f.a[1]) * (f.b[0] - f.a[0])) / f.len;
+  const outdoors = (x, z) => inside(PLOT, x, z) && ![BASE, GROUND, CAFE, SHOPS, STRIP, OFFICE0].some((p) => inside(p, x, z));
+  for (const u of Object.values(UNIT)) for (let pass = 0; pass < 2; pass++) for (const f of edges(u.ring))   // out to the glass
+    u.pts = u.pts.map(([x, z]) => { const t = segT(f, x, z); if (lineD(f, x, z) > 2.6 || t < -0.05 || t > 1.05) return [x, z]; const [a, b] = along(f, Math.max(0, Math.min(1, t))), [nx, nz] = outward(u.ring, f); return [a - nx * 0.06, b - nz * 0.06]; });
+  // where along a front a unit lies behind its glass, in parts of the side
+  const behind = (u, f) => {
+    const ts = [];
+    for (const e of edges(u.pts)) if (e.len > 0.3 && lineD(f, ...e.a) < 0.3 && lineD(f, ...e.b) < 0.3) ts.push(segT(f, ...e.a), segT(f, ...e.b));
+    if (!ts.length) return null;
+    let a = Math.max(0, Math.min(...ts)), b = Math.min(1, Math.max(...ts));
+    if (a * f.len < 1.2) a = 0; if ((1 - b) * f.len < 1.2) b = 1;
+    return (b - a) * f.len > 1.5 ? [a, b] : null;
+  };
+  // a shop's door: on its longest front a visitor can reach, unless the sheet shows it
+  for (const u of Object.values(UNIT)) {
+    if (u.door) { u.door = [u.ring, ...u.door]; continue; }
+    let best = null;
+    for (const f of edges(u.ring)) {
+      const s = behind(u, f); if (!s) continue;
+      const mid = (s[0] + s[1]) / 2, L = (s[1] - s[0]) * f.len, [nx, nz] = outward(u.ring, f);
+      let t = mid, top = -9;   // where along it: clear of columns and benches by the glass, as near the middle as that allows
+      for (let k = s[0] + 1.3 / f.len; k <= s[1] - 1.3 / f.len; k += 0.25 / f.len) {
+        const [x, z] = along(f, k), c = Math.min(2.2, ...gBoxes.filter(([a, b]) => lineD(f, a, b) < 1.6).map(([a, b, w, d]) => Math.hypot(x - a, z - b) - Math.max(w, d))) - Math.abs(k - mid) * f.len * 0.05;
+        if (c > top) { top = c; t = k; }
+      }
+      const [x, z] = along(f, t);
+      if (outdoors(x + nx * 2.5, z + nz * 2.5) && (!best || L > best.L + 0.5)) best = { L, i: f.i, t };
+    }
+    u.door = best && [u.ring, best.i, best.t];
+  }
+  const DOORS = [[GROUND, 1, 0.5], [GROUND, 3, 0.75], [CAFE, 7, 0.5], [CAFE, 5, 0.5], ...Object.values(UNIT).filter((u) => u.door).map((u) => u.door)], DW = 1.05;
+
+  // glass, and the pictures, as runs along a side: one mesh for each
+  const sgnOf = new Map(), sgn = (p) => { if (!sgnOf.has(p)) sgnOf.set(p, Math.sign(edges(p).reduce((s, { a, b }) => s + a[0] * b[1] - b[0] * a[1], 0))); return sgnOf.get(p); };
+  const glassQ = [], picQ = new Map();
+  const quad = (list, ring, e, t0, t1, y0, y1, bay, v0 = 0, v1 = 1) => list.push([along(e, t0), along(e, t1), y0, y1, Math.max(1, Math.round(((t1 - t0) * e.len) / bay)), v0, v1, sgn(ring)]);
+  const quads = (list) => {
+    const pos = [], uv = [], nor = [], idx = [];
+    for (const [a, b, y0, y1, n, v0, v1, sg] of list) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = pos.length / 3, nx = ((b[1] - a[1]) / len) * sg, nz = (-(b[0] - a[0]) / len) * sg;
+      pos.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]);
+      if (sg > 0) uv.push(n, v0, 0, v0, 0, v1, n, v1); else uv.push(0, v0, n, v0, n, v1, 0, v1);
+      for (let q = 0; q < 4; q++) nor.push(nx, 0, nz);
+      if (sg > 0) idx.push(k, k + 2, k + 1, k, k + 3, k + 2); else idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    return g;
+  };
+  const runs = (a, b, holes) => { const out = []; let s = a; for (const [h0, h1] of holes) { if (h1 <= s || h0 >= b) continue; if (h0 > s) out.push([s, h0]); s = Math.max(s, h1); } if (s < b) out.push([s, b]); return out; };
+  const holesOn = (ring, e) => DOORS.filter(([r, j]) => r === ring && j === e.i).map(([, , t]) => [t - DW / e.len, t + DW / e.len]).sort((a, b) => a[0] - b[0]);
+  // a glass front from the ground to `top`: mullions every 2.74 m as on FD-515, a head, a transom at door height, and a door left open
+  const glaze = (ring, e, t0, t1, top) => {
+    const hs = holesOn(ring, e), open = runs(t0, t1, hs);
+    for (const [a, b] of open) { quad(glassQ, ring, e, a, b, Y0, top, 1e9); const [x, z] = along(e, (a + b) / 2); put("dark", x, 2.7, z, (b - a) * e.len, 0.06, 0.1, e.rot); }
+    const n = Math.max(1, Math.round(((t1 - t0) * e.len) / 2.74));
+    for (let k = 0; k <= n; k++) { const t = t0 + ((t1 - t0) * k) / n; if (hs.some(([a, b]) => t > a - 0.4 / e.len && t < b + 0.4 / e.len)) continue; const [x, z] = along(e, t); put("dark", x, Y0, z, 0.09, top - Y0, 0.14, e.rot); }
+    const [mx, mz] = along(e, (t0 + t1) / 2); put("dark", mx, top - 0.14, mz, (t1 - t0) * e.len, 0.14, 0.16, e.rot);
+  };
+  // RS-GF-08's room ends short of two of the plaza's fronts: glass only as far as the room, the closed shop front beyond it
+  const ROOMTO = { 3: [0.413, 1], 4: [0, 0.725] };
+  picQ.set(shop, []);
+  for (const [ring, sides, top] of [[GROUND, GLZ, CEIL], [CAFE, [0, 1, 2, 3, 4, 5, 6, 7, 8], CEILC]]) for (const e of edges(ring)) if (sides.includes(e.i)) {
+    const [a, b] = (ring === GROUND && ROOMTO[e.i]) || [0, 1];
+    glaze(ring, e, a, b, top);
+    for (const [c, d] of runs(0, 1, [[a, b]])) quad(picQ.get(shop), ring, e, c, d, 0, top, 8, 0, 0.5);
+  }
+  // the north street's front as the rooms behind it see it: glazed on the ground floor sheet (outside, FD-511 draws louvres)
+  { const inset = grow(GROUND, -0.22); glaze(inset, edges(inset)[12], 0, 1, CEIL); }
+  // the shops' fronts: glass where a unit is behind, stone piers on the low building's 6 m bays, the picture above; the picture alone elsewhere
+  for (const [ring, F] of FRONT) {
+    if (!picQ.has(F.mat)) picQ.set(F.mat, []);
+    const units = Object.values(UNIT).filter((u) => u.ring === ring);
+    for (const e of edges(ring)) {
+      const seen = units.map((u) => behind(u, e)).filter(Boolean).sort((a, b) => a[0] - b[0]), merged = [];
+      for (const s of seen) { const m = merged[merged.length - 1]; if (m && s[0] <= m[1] + 0.8 / e.len) m[1] = Math.max(m[1], s[1]); else merged.push([...s]); }
+      for (const [a, b] of runs(0, 1, merged)) quad(picQ.get(F.mat), ring, e, a, b, 0, F.top, F.bay);
+      for (const [a, b] of merged) {
+        glaze(ring, e, a, b, F.head); quad(picQ.get(F.mat), ring, e, a, b, F.head, F.top, F.bay, F.head / F.top, 1);
+        if (F.pier) { const n = Math.max(1, Math.round(((b - a) * e.len) / 6)), hs = holesOn(ring, e); for (let k = 0; k <= n; k++) { const t = a + ((b - a) * k) / n; if (hs.some(([p, q]) => t > p - 0.5 / e.len && t < q + 0.5 / e.len)) continue; const [x, z] = along(e, t), [nx, nz] = outward(ring, e); put("pale", x + nx * 0.12, 0, z + nz * 0.12, 0.55, F.head, 0.42, e.rot); } }
+      }
+    }
+  }
+  for (const [mat, list] of picQ) add(quads(list), mat);
+  { const m = new THREE.Mesh(quads(glassQ), glass); m.userData.unseen = true; group.add(m); }
+  add(plate(CAFE, by(7.2)), roof, G7);   // the pavilion's roof
+  // at each door: the opening left clear, its two glass leaves slid open beside it, a canopy, a mat, and the ground before it to walk on
+  const pend = [], walkIn = [], roomRims = [], leaves = [];
+  const doorPts = DOORS.map(([ring, i, t]) => {
+    const e = edges(ring)[i], [x, z] = along(e, t), [nx, nz] = outward(ring, e), [ux, uz] = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len];
+    put("grey", x + nx * 0.6, 2.75, z + nz * 0.6, 2.8, 0.12, 1.2, e.rot);
+    for (const k of [-1, 1]) {
+      const [a, b] = along(e, t + (k * DW) / e.len); put("dark", a, Y0, b, 0.1, 2.75, 0.18, e.rot);
+      const [c, d] = along(e, t + (k * (DW + 0.5)) / e.len); leaves.push([c - nx * 0.14, d - nz * 0.14, e.rot]); put("dark", c - nx * 0.14 + ux * k * 0.5, Y0, d - nz * 0.14 + uz * k * 0.5, 0.05, 2.62, 0.05, e.rot);
+    }
+    put("dark", x - nx * 0.75, Y0, z - nz * 0.75, 1.9, 0.012, 1.1, e.rot);
+    walkIn.push([[-1, -1.2], [1, -1.2], [1, 4.2], [-1, 4.2]].map(([u, n]) => [x + ux * u + nx * n, z + uz * u + nz * n]));
+    return [x, z, nx, nz, e];
+  });
+
+  // a table with two or four chairs, a pendant over it, and room kept round it
+  const table = (x, z, rot, four, top) => {
+    put("dark", x, Y0, z, 0.1, 0.72, 0.1, rot); put("dark", x, Y0, z, 0.5, 0.03, 0.5, rot); put("white", x, Y0 + 0.72, z, 0.78, 0.04, 0.78, rot);
+    const c = Math.cos(rot), s = Math.sin(rot);
+    for (const [ax, az] of four ? [[1, 0], [-1, 0], [0, 1], [0, -1]] : [[1, 0], [-1, 0]]) {
+      const dx = ax * c + az * s, dz = -ax * s + az * c;
+      put("dark", x + dx * 0.62, Y0, z + dz * 0.62, 0.34, 0.42, 0.34, rot); put("timber", x + dx * 0.62, Y0 + 0.42, z + dz * 0.62, 0.44, 0.05, 0.44, rot);
+      put("timber", x + dx * 0.84, Y0 + 0.47, z + dz * 0.84, ax ? 0.05 : 0.42, 0.42, ax ? 0.42 : 0.05, rot);
+    }
+    gBlock(x, z, 2.1, four ? 2.1 : 0.9, rot);
+    if (top) { pend.push([x, top - 0.8, z, 0.11]); put("dark", x, top - 0.75, z, 0.015, 0.75, 0.015, 0); }
+  };
+
+  // the dining rooms: floor, ceiling, walls (the pass where the kitchen is), a bar along the pass, and tables
+  for (const [room, kit, top, walk, pad] of [[ROOM.fb16, ROOM.k07, CEIL, 0, 0.15], [ROOM.fb15, ROOM.k07, CEIL, 1, 0.15], [ROOM.fb08, ROOM.k08, CEIL, 1, 0], [ROOM.fb05, null, CEILC, 1, 0.25]]) {   // pad: how far the floor reaches past the traced edge, to the glass
+    const outline = top === CEILC ? CAFE : GROUND, es = edges(room);
+    const inner = es.filter((e) => !onFace(e, outline) || (room === ROOM.fb08 && e.i === 0)), kw = kit ? inner.filter((e) => edges(kit).some((f) => segD(f, ...along(e, 0.5)) < 0.4)).map((e) => e.i) : [];
+    const plainW = inner.map((e) => e.i).filter((i) => !kw.includes(i));
+    add(plate(grow(room, pad), by(2)), oak, Y0 + 0.015).castShadow = false;
+    add(plate(grow(room, pad), by(2)), ceilM, top - 0.01).castShadow = false;
+    if (plainW.length) add(band(room, Y0, top, 3, plainW), wallM);
+    if (kw.length) add(band(room, Y0, top, 4, kw), passM);
+    if (walk) { walkIn.push(grow(room, 0.9)); for (const e of inner) roomRims.push([...e.a, ...e.b, 0.35]); }
+    let bar = null;
+    if (kw.length) {   // the bar: a counter 1.5 m out from the pass, stools on the room's side
+      const be = edges(grow(room, -1.5))[kw[0]], se = edges(grow(room, -2.15))[kw[0]], w = be.len * 0.7, [x, z] = along(be, 0.5);
+      put("bronze", x, Y0, z, w, 1.02, 0.55, be.rot); put("white", x, Y0 + 1.02, z, w + 0.1, 0.05, 0.72, be.rot);
+      for (let k = 0.5 - 0.35 * (w / se.len); k < 0.5 + 0.35 * (w / se.len); k += 0.75 / se.len) { const [a, b] = along(se, k); put("dark", a, Y0, b, 0.34, 0.74, 0.34, se.rot); }
+      gBlock(x, z, w + 0.2, 1.1, be.rot); bar = es[kw[0]];
+    }
+    // tables on a 2.7 m grid square to the room's longest side, clear of the walls and of the bar
+    const L0 = es.reduce((a, e) => (e.len > a.len ? e : a)), ux = (L0.b[0] - L0.a[0]) / L0.len, uz = (L0.b[1] - L0.a[1]) / L0.len, keep = grow(room, -1.3);
+    const cx = room.reduce((a, p) => a + p[0], 0) / room.length, cz = room.reduce((a, p) => a + p[1], 0) / room.length;
+    for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
+      const x = cx + (ux * i - uz * j) * 2.7, z = cz + (uz * i + ux * j) * 2.7;
+      if (!inside(keep, x, z) || (bar && segD(bar, x, z) < 3.4) || doorPts.some(([a, b]) => Math.hypot(a - x, b - z) < 2.8)) continue;
+      table(x, z, L0.rot, (i + j) % 2 === 0, top);
+    }
+  }
+  // the kitchens: tiled, steel counters round the walls under hoods, an island
+  for (const kit of [ROOM.k07, ROOM.k08]) {
+    const k = grow(kit, -0.08);
+    add(band(k, Y0, CEIL, 2, edges(kit).filter((e) => !onFace(e, GROUND)).map((e) => e.i)), tileM);   // not on the building's own front
+    add(plate(k, by(2)), tileM, Y0 + 0.015).castShadow = false; add(plate(k, by(2)), ceilM, CEIL - 0.01).castShadow = false;
+    for (const e of edges(grow(kit, -0.75))) if (e.len > 1.8) { const [x, z] = along(e, 0.5); put("grey", x, Y0, z, e.len - 1.2, 0.9, 0.65, e.rot); put("white", x, Y0 + 0.9, z, e.len - 1.2, 0.04, 0.7, e.rot); put("grey", x, 2.1, z, e.len - 1.4, 0.45, 0.85, e.rot); }
+    const L0 = edges(kit).reduce((a, e) => (e.len > a.len ? e : a)), cx = kit.reduce((a, p) => a + p[0], 0) / kit.length, cz = kit.reduce((a, p) => a + p[1], 0) / kit.length;
+    put("grey", cx, Y0, cz, Math.min(3, L0.len * 0.35), 0.9, 1.0, L0.rot); put("white", cx, Y0 + 0.9, cz, Math.min(3, L0.len * 0.35) + 0.08, 0.04, 1.08, L0.rot);
+  }
+
+  // the terraces outside: two-seat tables under parasols along the plaza fronts, kept clear of the doors
+  for (const [ring, i, off, step] of [[GROUND, 0, 2.4, 3.0], [GROUND, 1, 2.4, 3.0], [GROUND, 3, 2.6, 3.0], [GROUND, 4, 2.6, 3.0], [CAFE, 5, 2.4, 3.2], [CAFE, 7, 2.2, 3.2]]) {
+    const e = edges(ring)[i], [nx, nz] = outward(ring, e), n = Math.floor(e.len / step);
+    for (let k = 0; k < n; k++) {
+      const [a, b] = along(e, (k + 0.5) / n), x = a + nx * off, z = b + nz * off;
+      if (doorPts.some(([dx, dz]) => Math.hypot(dx - a, dz - b) < 1.8) || [BASE, GROUND, CAFE, SHOPS, STRIP, OFFICE0].some((p) => inside(p, x, z))) continue;
+      table(x, z, e.rot, false); if (k % 2 === 0) shades.push([x, z, Y0]);
+    }
+  }
+  // and the sheet's own: two rows of four tables beside RS-GF-04, on the east side of the low shops
+  for (const x of [39.8, 42.1]) for (const z of [14.0, 16.5, 19.0, 21.5]) table(x, z, Math.PI / 2, false);
+  shades.push([41, 15.2, Y0], [41, 20.2, Y0]);
+
+
+  // ---- inside the shops: a tiled floor, a white ceiling with light lines, white walls, shelving round them, tables and rails on the
+  // floor and a counter by the door; in the two restaurants, the dining rooms' oak, panelling, a bar and tables. All indicative. ----
+  const stone = lined(256, 256, (g) => {   // 1.2 m of 600 mm porcelain tiles
+    const rr = rnd(77); g.fillStyle = "#ddd5c8"; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 128) for (let x = 0; x < 256; x += 128) { g.fillStyle = `hsl(36,${14 + rr() * 6}%,${84 + rr() * 5}%)`; g.fillRect(x + 1.5, y + 1.5, 125, 125); }
+  }, 0.22);
+  const shopCeil = lined(256, 256, (g) => { g.fillStyle = "#eeeae3"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#fffaf0"; g.fillRect(112, 0, 32, 256); g.fillStyle = "rgba(0,0,0,.07)"; g.fillRect(110, 0, 2, 256); g.fillRect(144, 0, 2, 256); }, 0.65);
+  const shopWall = lined(256, 400, (g) => { g.fillStyle = "#f1ede6"; g.fillRect(0, 0, 256, 400); g.fillStyle = "#cbc2b4"; g.fillRect(0, 388, 256, 12); }, 0.35);
+  const putIn = (k, ...v) => put(k + "/in", ...v);   // under a ceiling: no sun on them, so they cast no shadow
+  const goods = ["p1", "p2", "p3", "p4", "p5"];
+  const dirIn = (pts, e) => { const [nx, nz] = outward(pts, e); return [-nx, -nz]; };
+  for (const [name, u] of Object.entries(UNIT)) {
+    const F = FRONT.get(u.ring), top = F.head - 0.1, rr = rnd(name.length * 97 + name.charCodeAt(1) * 13 + name.charCodeAt(2));
+    const es = edges(u.pts), front = (e) => edges(u.ring).some((f) => lineD(f, ...e.a) < 0.3 && lineD(f, ...e.b) < 0.3), inner = es.filter((e) => !front(e)).map((e) => e.i);
+    const fnb = u.kind === "fnb", door = u.door && doorPts[DOORS.indexOf(u.door)];
+    add(plate(u.pts, by(fnb ? 2 : 1.2)), fnb ? oak : stone, Y0 + 0.015).castShadow = false;
+    add(plate(u.pts, by(2)), fnb ? ceilM : shopCeil, top).castShadow = false;
+    if (inner.length) add(band(u.pts, Y0, top, 3, inner), fnb ? wallM : shopWall);
+    if (door) { walkIn.push(grow(u.pts, 0.9)); for (const e of es) if (inner.includes(e.i)) roomRims.push([...e.a, ...e.b, 0.35]); }
+    const clear = (x, z, r) => !door || Math.hypot(door[0] - x, door[1] - z) > r;
+    const keep = grow(u.pts, fnb ? -1.3 : -1.6), L0 = es.reduce((a, e) => (e.len > a.len ? e : a)), ux = (L0.b[0] - L0.a[0]) / L0.len, uz = (L0.b[1] - L0.a[1]) / L0.len;
+    const cx = u.pts.reduce((a, p) => a + p[0], 0) / u.pts.length, cz = u.pts.reduce((a, p) => a + p[1], 0) / u.pts.length;
+    if (fnb) {   // a bar along the longest wall inside, stools before it, tables on a 2.7 m grid
+      const be = es.filter((e) => inner.includes(e.i)).reduce((a, e) => (!a || e.len > a.len ? e : a), null);
+      let bar = null;
+      if (be && be.len > 4) {
+        const [nx, nz] = dirIn(u.pts, be), [mx, mz] = along(be, 0.5), w = Math.min(8, be.len * 0.6), x = mx + nx * 1.5, z = mz + nz * 1.5;
+        putIn("bronze", x, Y0, z, w, 1.02, 0.55, be.rot); putIn("white", x, Y0 + 1.02, z, w + 0.1, 0.05, 0.72, be.rot);
+        putIn("timber", mx + nx * 0.25, Y0 + 0.9, mz + nz * 0.25, w, 0.04, 0.35, be.rot); putIn("timber", mx + nx * 0.25, Y0 + 1.5, mz + nz * 0.25, w, 0.04, 0.35, be.rot);
+        for (let k = -w / 2 + 0.4; k <= w / 2 - 0.3; k += 0.75) { const bx = (be.b[0] - be.a[0]) / be.len, bz = (be.b[1] - be.a[1]) / be.len; putIn("dark", x + bx * k + nx * 0.65, Y0, z + bz * k + nz * 0.65, 0.34, 0.74, 0.34, be.rot); }
+        gBlock(x, z, w + 0.2, 1.1, be.rot); bar = be;
+      }
+      for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) {
+        const x = cx + (ux * i - uz * j) * 2.7, z = cz + (uz * i + ux * j) * 2.7;
+        if (!inside(keep, x, z) || (bar && segD(bar, x, z) < 3.4) || !clear(x, z, 2.8)) continue;
+        table(x, z, L0.rot, (i + j) % 2 === 0, top);
+      }
+      continue;
+    }
+    // shelving round the walls: 1.2 m bays of white shelves on dark uprights, goods on them; a hanging rail in a clothes shop
+    for (const e of edges(grow(u.pts, -0.24))) {
+      if (!inner.includes(e.i) || e.len < 1.6) continue;
+      const [nx, nz] = dirIn(u.pts, e), n = Math.floor((e.len - 0.3) / 1.2), s0 = (e.len - n * 1.2) / 2, dx = (e.b[0] - e.a[0]) / e.len, dz = (e.b[1] - e.a[1]) / e.len;
+      for (let k = 0; k <= n; k++) { const [x, z] = along(e, (s0 + k * 1.2) / e.len); putIn("dark", x, Y0, z, 0.04, 2.3, 0.4, e.rot); }
+      for (let k = 0; k < n; k++) {
+        const [x, z] = along(e, (s0 + (k + 0.5) * 1.2) / e.len);
+        putIn("white", x - nx * 0.19, Y0, z - nz * 0.19, 1.2, 2.3, 0.02, e.rot);
+        if (u.kind === "fashion" && k % 3 !== 2) {   // a rail of clothes with a shelf of folded ones over it
+          putIn("steel", x, Y0 + 1.62, z, 1.16, 0.025, 0.025, e.rot); putIn("white", x, Y0 + 1.95, z, 1.16, 0.03, 0.38, e.rot);
+          for (let g = -0.5; g <= 0.5; g += 0.1) putIn(goods[Math.floor(rr() * 5)], x + dx * g, Y0 + 0.75 + rr() * 0.12, z + dz * g, 0.025, 0.85, 0.42, e.rot);
+          for (let g = -0.38; g <= 0.38; g += 0.38) putIn(goods[Math.floor(rr() * 5)], x + dx * g, Y0 + 1.98, z + dz * g, 0.3, 0.14, 0.28, e.rot);
+        } else for (const h of [0.12, 0.62, 1.1, 1.58, 2.06]) {
+          putIn("white", x, Y0 + h - 0.03, z, 1.16, 0.03, 0.38, e.rot);
+          if (h > 2) continue;
+          for (let g = -0.48; g < 0.46;) { const w = u.kind === "beauty" ? 0.06 + rr() * 0.08 : 0.14 + rr() * 0.22, hh = u.kind === "beauty" ? 0.1 + rr() * 0.12 : 0.12 + rr() * 0.26; if (g + w > 0.52) break; putIn(goods[Math.floor(rr() * 5)], x + dx * (g + w / 2), Y0 + h, z + dz * (g + w / 2), w, hh, u.kind === "beauty" ? 0.08 : 0.26, e.rot); g += w + 0.02 + rr() * 0.06; }
+        }
+      }
+      const [mx, mz] = along(e, 0.5); gBlock(mx, mz, e.len, 0.5, e.rot);
+    }
+    // a counter by the door
+    if (door) {
+      const [x0, z0, nx, nz, e] = door, dx = (e.b[0] - e.a[0]) / e.len, dz = (e.b[1] - e.a[1]) / e.len;
+      for (const s of [2.4, -2.4]) { const x = x0 - nx * 2.3 + dx * s, z = z0 - nz * 2.3 + dz * s; if (!inside(grow(u.pts, -0.8), x, z)) continue; putIn("white", x, Y0, z, 1.8, 0.95, 0.6, e.rot); putIn("dark", x, Y0 + 0.95, z, 1.9, 0.04, 0.7, e.rot); putIn("dark", x + nx * 0.1, Y0 + 0.99, z + nz * 0.1, 0.35, 0.25, 0.04, e.rot, -0.3); gBlock(x, z, 2, 0.9, e.rot); break; }
+    }
+    // on the floor: tables of goods, clothes rails, low shelving, on a 2.6 m grid, clear of the door's way in
+    let n = 0;
+    for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) {
+      const x = cx + (ux * i - uz * j) * 2.6, z = cz + (uz * i + ux * j) * 2.6, rot = L0.rot;
+      if (!inside(keep, x, z) || !clear(x, z, 3.2)) continue;
+      const kind = u.kind === "fashion" ? (n % 2 ? "rail" : "table") : u.kind === "home" ? (n % 3 === 2 ? "gondola" : "table") : n % 3 === 1 ? "table" : "gondola"; n++;
+      const c = Math.cos(rot), s = Math.sin(rot), at = (a, b) => [x + a * c + b * s, z - a * s + b * c];
+      if (kind === "table") {
+        putIn("white", x, Y0, z, 1.3, 0.72, 0.7, rot); putIn("timber", x, Y0 + 0.72, z, 1.5, 0.04, 0.85, rot);
+        for (const [a, b] of [[-0.5, -0.2], [0, 0.18], [0.48, -0.12], [-0.2, 0.25]]) { const [p, q] = at(a, b), h = u.kind === "fashion" ? 0.05 : 0.08 + rr() * 0.22; for (let k = 0; k < (u.kind === "fashion" ? 3 : 1); k++) putIn(goods[Math.floor(rr() * 5)], p, Y0 + 0.76 + k * 0.05, q, u.kind === "fashion" ? 0.32 : 0.12 + rr() * 0.14, h, u.kind === "fashion" ? 0.26 : 0.12 + rr() * 0.1, rot); }
+        pend.push([x, top - 0.7, z, 0.09]); putIn("dark", x, top - 0.65, z, 0.012, 0.65, 0.012, 0);
+        gBlock(x, z, 1.7, 1.0, rot);
+      } else if (kind === "rail") {
+        for (const a of [-0.65, 0.65]) { const [p, q] = at(a, 0); putIn("steel", p, Y0, q, 0.035, 1.5, 0.035, rot); }
+        putIn("steel", x, Y0 + 1.48, z, 1.34, 0.03, 0.03, rot); putIn("dark", x, Y0, z, 1.4, 0.03, 0.5, rot);
+        for (let a = -0.55; a <= 0.56; a += 0.085) { const [p, q] = at(a, 0); putIn(goods[Math.floor(rr() * 5)], p, Y0 + 0.62 + rr() * 0.1, q, 0.025, 0.82, 0.44, rot); }
+        gBlock(x, z, 1.6, 0.8, rot);
+      } else {   // a low island of shelves, goods on both sides and on top
+        putIn("white", x, Y0, z, 1.6, 1.25, 0.7, rot);
+        for (const b of [-0.37, 0.37]) for (const h of [0.15, 0.6]) for (let a = -0.66; a < 0.66; a += 0.22) { const [p, q] = at(a + 0.11, b); putIn(goods[Math.floor(rr() * 5)], p, Y0 + h, q, 0.17, 0.16 + rr() * 0.14, 0.06, rot); }
+        for (let a = -0.6; a < 0.6; a += 0.3) { const [p, q] = at(a + 0.15, 0); putIn(goods[Math.floor(rr() * 5)], p, Y0 + 1.25, q, 0.2, 0.12 + rr() * 0.18, 0.2, rot); }
+        gBlock(x, z, 1.8, 0.9, rot);
+      }
+    }
+  }
+
   // ---- everything that repeats, as instances ----
-  const MAT = { orange: ["#cf7a3c", 0.7], timber: ["#9c6238", 0.8], pale: ["#e2d8c7", 0.85], white: ["#f7f2ea", 0.8], grey: ["#8f8a82", 0.85], redb: ["#b92725", 0.6], bed: ["#4f7a3d", 1], dark: ["#2b211b", 0.9], blue: ["#3d5f86", 0.95] };
+  const MAT = { mazeras: ["#e6cdb2", 0.85], bronze: ["#9a6c42", 0.5], orange: ["#cf7a3c", 0.7], timber: ["#9c6238", 0.8], pale: ["#e2d8c7", 0.85], white: ["#f7f2ea", 0.8], grey: ["#8f8a82", 0.85], redb: ["#b92725", 0.6], bed: ["#4f7a3d", 1], dark: ["#2b211b", 0.9], blue: ["#3d5f86", 0.95], steel: ["#c4c7c9", 0.4], p1: ["#b5523f", 0.8], p2: ["#e3b76a", 0.8], p3: ["#4f6f8f", 0.8], p4: ["#71905e", 0.85], p5: ["#ece5d8", 0.8] };
   const each = (geo, mat, list, set) => { const im = lit(new THREE.InstancedMesh(geo, mat, list.length)); list.forEach((v, i) => { dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); set(v, i); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); group.add(im); return im; };
-  for (const [key, list] of lists) each(BOX, clipped({ color: MAT[key][0], roughness: MAT[key][1], side: THREE.DoubleSide }), list, ([x, y, z, w, h, d, rot, tilt]) => { dummy.position.set(x, y + h / 2, z); dummy.rotation.set(tilt, rot, 0, "YXZ"); dummy.scale.set(w, h, d); });
+  for (const [key, list] of lists) { const [k, inside] = key.split("/"), im = each(BOX, clipped({ color: MAT[k][0], roughness: MAT[k][1], side: THREE.DoubleSide }), list, ([x, y, z, w, h, d, rot, tilt, roll]) => { dummy.position.set(x, y + h / 2, z); dummy.rotation.set(tilt, rot, roll, "YXZ"); dummy.scale.set(w, h, d); }); if (inside) im.castShadow = false; }
+  each(BOX, clipped({ color: "#d5e4e8", roughness: 0.05, metalness: 0, envMapIntensity: 0.1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }), leaves, ([x, z, rot]) => { dummy.position.set(x, Y0 + 1.33, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(1.02, 2.6, 0.025); });   // the doors' leaves, slid open
   each(new THREE.ConeGeometry(1.7, 0.6, 8, 1, true).translate(0, 2.6, 0), clipped({ color: "#e0a878", roughness: 0.9, side: THREE.DoubleSide }), shades, ([x, z, y], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, i, 0); });
   each(new THREE.CylinderGeometry(0.04, 0.05, 2.7, 6).translate(0, 1.35, 0), clipped({ color: "#4a3a2e", roughness: 0.7, side: THREE.DoubleSide }), shades, ([x, z, y]) => dummy.position.set(x, y, z));
   // lamp posts in the plaza, and low lights along the terraces
   const lamps = [];
   for (const [x, y] of [[270, 820], [500, 830], [640, 845], [530, 1290], [150, 1290], [960, 1240], [960, 1440], [830, 1330], [960, 700], [960, 520], [880, 240], [700, 1000], [230, 1290], [430, 620], [300, 330]]) { const [a, b] = G(x, y); lamps.push([a, 3.6, b, 0.16]); gPosts.push([a, b, 0.08]); }
   each(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 8).translate(0, -1.8, 0), clipped({ color: "#4a4038", roughness: 0.6, side: THREE.DoubleSide }), [...lamps], ([x, y, z]) => dummy.position.set(x, y, z));
-  for (const [ring, sides, y] of [[BASE, street, T2 + 0.25], [UPPER, [0, 6, 7, 8, 13], DECK + 0.35], [POOLB, [0, 1, 2, 3], DECK + 0.35], [OFFICE, [0, 1, 2, 3], 12.3], [BARDECK, [0, 1, 2, 7, 8, 9, 10, 11], 18.15]]) for (const e of edges(grow(ring, -0.4))) if (sides.includes(e.i)) for (let i = 0, n = Math.max(1, Math.round(e.len / 5)); i < n; i++) { const [x, z] = along(e, (i + 0.5) / n); lamps.push([x, y, z, 0.1]); }
+  for (const [ring, sides, y] of [[BASE, street, T2 + 0.25], [UPPER, [0, 6, 7, 8, 13], DECK + 0.35], [POOLB, [0, 1, 2, 3], DECK + 0.35], [OFFICE, [0, 1, 2, 3], ORF + 0.3], [BARDECK, [0, 1, 2, 7, 8, 9, 10, 11], 18.15]]) for (const e of edges(grow(ring, -0.4))) if (sides.includes(e.i)) for (let i = 0, n = Math.max(1, Math.round(e.len / 5)); i < n; i++) { const [x, z] = along(e, (i + 0.5) / n); lamps.push([x, y, z, 0.1]); }
+  lamps.push(...pend);   // the restaurants' pendants
   const bulb = clipped({ color: "#fff3dc", roughness: 0.5, emissive: "#ffcf8a", emissiveIntensity: 0.25, side: THREE.DoubleSide }); for (const g of glows) if (g[0] === bulb) g[2] = 3;
   each(new THREE.SphereGeometry(1, 10, 8), bulb, lamps, ([x, y, z, s]) => { dummy.position.set(x, y, z); dummy.scale.setScalar(s); }).castShadow = false;
   // the round planters of the plaza
@@ -429,7 +906,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   for (let y = 748; y < 912; y += 22) bush(G(1062, y), 0.1, 0.85);
   for (const [x, y] of [[318, 743], [340, 743], [372, 770], [394, 775], [413, 774], [451, 773], [538, 775], [555, 774], [572, 775], [640, 774], [659, 774], [700, 812], [607, 927], [627, 927], [620, 940], [607, 952], [608, 1028], [608, 1047], [595, 1060], [594, 1078], [612, 1070], [600, 1168], [610, 1190], [600, 1230], [400, 1167], [390, 1184], [372, 1254], [393, 1254], [414, 1254], [440, 1254], [430, 1230], [168, 1131], [168, 1150], [200, 1198], [200, 1218], [1018, 136], [1030, 152], [1044, 166], [1054, 186], [1046, 362], [1032, 376], [1016, 388], [1032, 398], [1005, 458], [1022, 666], [1004, 678], [1016, 692], [996, 697], [1008, 712]]) bush(G(x, y), 0.1, 0.8);
   const hedge = (ring, sides, inset, y, step, s) => { for (const e of edges(grow(ring, -inset))) if (sides.includes(e.i)) for (let i = 0, n = Math.floor(e.len / step); i < n; i++) bush(along(e, (i + 0.3 + r() * 0.4) / n), y, s * (0.7 + r() * 0.6)); };
-  hedge(BASE, street, 0.5, T2, 1.5, 0.42); hedge(UPPER, [0, 6, 7, 8, 13], 0.9, DECK - 0.1, 1.3, 0.75); hedge(POOLB, [0, 1, 2, 3], 0.6, DECK - 0.1, 1.5, 0.65); hedge(OFFICE, [0, 1, 2, 3], 1.2, 12, 1.5, 0.75); hedge(SHOPS, [2, 3, 0], 1, 5.95, 2.2, 0.8); hedge(STRIP, [0, 1, 3, 5, 6, 7], 0.9, 6.3, 1.8, 0.65);
+  hedge(BASE, street, 0.5, T2, 1.5, 0.42); hedge(UPPER, [0, 6, 7, 8, 13], 0.9, DECK - 0.1, 1.3, 0.75); hedge(POOLB, [0, 1, 2, 3], 0.6, DECK - 0.1, 1.5, 0.65); hedge(OFFICE, [0, 1, 2, 3], 1.2, ORF, 1.5, 0.75); hedge(SHOPS, [2, 3, 0], 1, 5.95, 2.2, 0.8); hedge(STRIP, [0, 1, 3, 5, 6, 7], 0.9, 6.3, 1.8, 0.65);
   for (let i = 0; i < 15; i++) bush(L(1158 + i * 9, 621.2 + (i % 2 ? 2 : -2)), 17.95, 0.34 + r() * 0.12);
   for (let i = 0; i < 26; i++) bush(L(1552 + r() * 32 + (i % 2) * 130, 1320 + r() * 188), 13.1, 0.7);
   const leafy = new THREE.IcosahedronGeometry(1, 1), lp = leafy.attributes.position, seen = new Map();
@@ -452,9 +929,9 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   // ---- what a cut through these buildings shows: hatched floors with a dark edge, while the towers rise ----
   const capHatch = new THREE.MeshBasicMaterial({ map: hatch, toneMapped: false }), capEdge = new THREE.MeshBasicMaterial({ color: poche, toneMapped: false });
   const caps = new THREE.Group(), by5 = (x, z) => [x / 5, z / 5];
-  for (const [ring, a, b, towers] of [[GROUND, 0, G7, 1], [CAFE, 0, G7], [BASE, G7, T2, 1], [UPPER, T2, DECK, 1], [POOLB, G7, DECK], [SHOPS, 0, 5.95], [STRIP, 0, 6.3], [OFFICE0, 0, 5], [OFFICE, 5, 12]]) {
+  for (const [ring, a, b, towers] of [[GROUND, 0, G7, 1], [CAFE, 0, G7], [BASE, G7, T2, 1], [UPPER, T2, DECK, 1], [POOLB, G7, DECK], [SHOPS, 0, 5.95], [STRIP, 0, 6.3], [OFFICE0, 0, 1.5 + OY], [OFFICE, 1.5 + OY, ORF]]) {
     const c = new THREE.Group(); c.userData = { a, b };
-    c.add(new THREE.Mesh(plate(ring, by5, towers ? holes : []), capHatch), new THREE.Mesh(plate(ring, null, [grow(ring, -0.5)]), capEdge));
+    c.add(new THREE.Mesh(plate(ring, by5, towers ? holes : ring === CAFE ? [grow(CAFE, -0.5)] : []), capHatch), new THREE.Mesh(plate(ring, null, [grow(ring, -0.5)]), capEdge));
     c.children[1].position.y = 0.01; caps.add(c);
   }
   // ---- walking on level 1 ----
@@ -469,10 +946,10 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   }
   // whether a visitor may stand at a point, having come from floor height `from`; `tower` tells how far off the towers are
   const BODY = 0.26;
-  const walker = ({ heightAt, posts, boxes, rims }) => {
+  const walker = ({ heightAt, posts, boxes, rims, open }) => {   // `open`: where a tower overhead does not stop a visitor (rooms under it)
   function free(x, z, from, tower) {
     const y = heightAt(x, z);
-    if (y === null || (from !== null && Math.abs(y - from) > 0.34) || tower(x, z) < 0.4) return false;
+    if (y === null || (from !== null && Math.abs(y - from) > 0.34) || (tower(x, z) < 0.4 && !(open && open(x, z)))) return false;
     for (const [a, b, r] of posts) if (Math.hypot(x - a, z - b) < r + BODY) return false;
     for (const [a, b, w, d, s, c] of boxes) { const X = x - a, Z = z - b; if (Math.hypot(Math.max(0, Math.abs(X * c - Z * s) - w), Math.max(0, Math.abs(X * s + Z * c) - d)) < BODY) return false; }
     for (const [a, b, c, d, keep] of rims) { const ux = c - a, uz = d - b, k = Math.max(0, Math.min(1, ((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz))); if (Math.hypot(x - a - ux * k, z - b - uz * k) < keep) return false; }
@@ -492,16 +969,28 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   };
   const face = ([x, z], [X, Z]) => ({ x, z, a: Math.atan2(X - x, Z - z) });
   const deck = {
-    ...walker({ heightAt, posts, boxes, rims }), at: { x: 4, z: -4, rot: 0 }, y: DECK, rails: glassRun,
+    ...walker({ heightAt, posts, boxes, rims }), at: { x: 4, z: -4, rot: 0 }, y: DECK, rails: glassRun.concat(cncRun),
     levels: [18, 17.7, FLAT],
     rim: all(L, [[404, 37], [878, 250], [1062, 336], [1300, 339], [1300, 840], [838, 840], [815, 845], [800, 862], [702, 1048], [690, 1080], [669, 1150], [669, 1534], [52, 1534], [52, 958], [66, 840], [104, 712], [100, 706]]),
     start: face(L(1270, 643), L(560, 760)),                                                      // by the pool, with both towers in view
     doors: [face(L(600, 905), L(860, 590)), face(L(830, 660), L(1180, 720))],                   // where each tower's lift lets a visitor out
   };
   // the ground floor, open air and the passage under the pool: everywhere on the plot but inside a building
-  const walls = [BASE, GROUND, CAFE, SHOPS, STRIP, OFFICE0], gRims = [...edges(PLOT).map((e) => [...e.a, ...e.b, 0.7]), ...walls.flatMap((p) => edges(p).map((e) => [...e.a, ...e.b, 0.5]))];
+  // (a building's edge is left open for a metre either side of each restaurant door; inside, the dining rooms are floor too)
+  const walls = [BASE, GROUND, CAFE, SHOPS, STRIP, OFFICE0];
+  const gap = ([ax, az, bx, bz, k]) => {
+    const ux = bx - ax, uz = bz - az, l = Math.hypot(ux, uz), out = [];
+    let s = 0;
+    for (const t of doorPts.filter(([dx, dz]) => Math.abs((dx - ax) * uz - (dz - az) * ux) / l < 3.6).map(([dx, dz]) => ((dx - ax) * ux + (dz - az) * uz) / l).filter((t) => t > 0 && t < l).sort((a, b) => a - b)) {
+      if (t - 1.05 > s) out.push([ax + (ux * s) / l, az + (uz * s) / l, ax + (ux * (t - 1.05)) / l, az + (uz * (t - 1.05)) / l, k]);
+      s = Math.max(s, t + 1.05);
+    }
+    if (s < l) out.push([ax + (ux * s) / l, az + (uz * s) / l, bx, bz, k]);
+    return out;
+  };
+  const gRims = [...edges(PLOT).map((e) => [...e.a, ...e.b, 0.7]), ...walls.flatMap((p) => edges(p).flatMap((e) => gap([...e.a, ...e.b, 0.5]))), ...roomRims];
   const plaza = {
-    ...walker({ heightAt: (x, z) => (inside(PLOT, x, z) && !walls.some((p) => inside(p, x, z)) ? Y0 : null), posts: gPosts, boxes: gBoxes, rims: gRims }),
+    ...walker({ heightAt: (x, z) => (inside(PLOT, x, z) && (walkIn.some((p) => inside(p, x, z)) || !walls.some((p) => inside(p, x, z))) ? Y0 : null), posts: gPosts, boxes: gBoxes, rims: gRims, open: (x, z) => walkIn.some((p) => inside(p, x, z)) }),
     at: { x: 24, z: 14, rot: 0 }, y: 0, levels: [Y0], rim: PLOT, start: face(G(520, 1290), G(300, 1405)), swing: G(318, 1066),
   };
   plaza.doors = [plaza.start, plaza.start];                                                       // the lifts' own lobbies are inside, so a visitor comes out by the court

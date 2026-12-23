@@ -20,6 +20,7 @@
 // wardrobes are the timber ones, the curtains and ceiling lights, the lifts and lobbies, and the things added to make
 // the rooms feel lived in (pictures on the walls, plants, the printed cloth, and what lies on the tables).
 import * as THREE from "./vendor/three.module.min.js";
+import { showHome, showMaterials, showTextures, pleats, wovenShade } from "./showhome.js?v=2";
 
 const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 18), lamp = new THREE.CylinderGeometry(1, 1, 1, 10), ball = new THREE.SphereGeometry(1, 16, 10);
 cyl.userData.round = lamp.userData.round = true;
@@ -286,7 +287,7 @@ function textures() {
     (g, n) => { const gr = g.createLinearGradient(0, 0, 0, n); gr.addColorStop(0, C.sky); gr.addColorStop(0.55, "#f0dcc4"); gr.addColorStop(0.56, C.clay); gr.addColorStop(1, C.brown); g.fillStyle = gr; g.fillRect(0, 0, n, n); g.strokeStyle = C.paper; g.lineWidth = n * 0.008; g.beginPath(); g.arc(n * 0.5, n * 0.55, n * 0.2, Math.PI, 0); g.stroke(); },
     (g, n) => { g.fillStyle = C.paper; g.fillRect(0, 0, n, n); g.fillStyle = C.brass; g.beginPath(); g.arc(n * 0.5, n * 0.5, n * 0.3, 0, 6.3); g.fill(); g.strokeStyle = C.ink; g.lineWidth = n * 0.006; for (let k = 1; k <= 7; k++) { g.beginPath(); g.arc(n * 0.42, n * 0.58, n * 0.055 * k, 0, 6.3); g.stroke(); } },
   ].map((f) => drawn(256, 0, f));
-  return (TEX = { grain, fabric, stone, tile, shower, sarti, caramel, ribbed, lattice, slats, nero, boucle, dash, folds, cloud, leaf, arts });
+  return (TEX = { grain, fabric, stone, tile, shower, sarti, caramel, ribbed, lattice, slats, nero, boucle, dash, folds, cloud, leaf, arts, ...showTextures(drawn, rnd) });
 }
 
 // The painted walls: pure white (RAL 9010) in the one- to three-bedroom homes, a light textured grey-beige in the studios.
@@ -403,15 +404,15 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     showerm: { color: "#ffffff", roughness: 0.55, map: T.shower, ...relief(T.shower, 1) },   // terracotta tiles: shower walls (Minimalistic)
     showeri: { color: "#cdbfa9", roughness: 0.7, map: T.ribbed, ...relief(T.ribbed, 1.5) },  // ribbed beige tiles: shower walls (Industrial)
     // the "Organic" scheme of the one-bedroom show home (the designer's pictures and schedule of March 2026, and the show home as built)
-    rosa: { color: "#bf8377", roughness: 0.6, ...two },                                   // kitchen fronts painted a dusty terracotta rose
+    rosa: { color: "#c69086", roughness: 0.6, ...two },                                   // kitchen fronts painted a dusty terracotta rose
     midnight: { color: "#35373b", roughness: 0.5, envMapIntensity: 0.4 },                 // near-black quartz top with a concrete finish
     sarti: { color: "#ffffff", roughness: 0.3, envMapIntensity: 0.5, map: T.sarti, ...relief(T.sarti, 1) },       // cream finger tiles, 6 x 24 cm: kitchen wall
     caramel: { color: "#ffffff", roughness: 0.25, envMapIntensity: 0.6, map: T.caramel, ...relief(T.caramel, 1) }, // caramel tiles, 10 x 10 cm: shower walls
     walnutd: wood("#4f392d", two),                                                        // dark walnut veneer: doors, frames, wardrobe, console
-    plastero: { color: "#e2d6c4", roughness: 0.95, map: T.cloud },                        // the soft mottled plaster paint of the walls
-    rosew: { color: "#b98277", roughness: 0.95, map: T.cloud },                           // the rose wall covering behind the bed
+    plastero: { color: "#ddd6cc", roughness: 0.95, map: T.cloud },                        // the soft mottled plaster paint of the walls
+    rosew: { color: "#cba29b", roughness: 0.95, map: T.cloud },                           // the rose wall covering behind the bed
     linenwp: cloth("#aaa59c"),                                                            // the grey woven wall covering behind the TV
-    sage: cloth("#8b9a78"), ochre: cloth("#b89a52"), terra: { color: "#b4705c", roughness: 0.62, envMapIntensity: 0.3 },   // green upholstery, mustard throw, the matt terra rosa basin
+    sage: cloth("#84917c"), ochre: cloth("#b89a52"), terra: { color: "#b4705c", roughness: 0.62, envMapIntensity: 0.3 },   // green upholstery, mustard throw, the matt terra rosa basin
     rattan: { color: "#c9a271", roughness: 1, map: T.fabric, ...relief(T.fabric, 3), emissive: "#7a5326", emissiveIntensity: 0.45, ...two },      // the woven shade over the bed
     wpanel: { color: "#8a6648", roughness: 0.5, map: T.grain, envMapIntensity: 0.35 }, liftd: { color: "#a98867", roughness: 0.36, metalness: 0.85, envMapIntensity: 0.9, side: THREE.DoubleSide },   // and the brushed bronze of its lift doors    // walnut wall panels of the lift lobbies (the designer's lobby picture)
     lattice: { color: "#ffffff", roughness: 0.6, map: T.lattice, ...relief(T.lattice, 2.5), ...two },   // the larch screen behind the TV (Minimalistic)
@@ -445,6 +446,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     brass: { color: "#a9703f", roughness: 0.34, metalness: 0.75, envMapIntensity: 0.8 }, glow: { color: "#fff1d6", emissive: "#ffd9a0", emissiveIntensity: 1.5, roughness: 1 },
     frame: { color: "#3b2c22", roughness: 0.5, metalness: 0.3 }, bronze: { color: "#6e5140", roughness: 0.38, metalness: 0.7, envMapIntensity: 0.8, side: THREE.DoubleSide },
     light: { color: "#ffffff", emissive: "#fff4e0", emissiveIntensity: 1.8, roughness: 1 }, cap: { color: "#4a2a16", roughness: 1 },
+    ...showMaterials({ wood, cloth, two, relief, T }),
   };
   // Which finish each part of a piece takes in the two schemes. A part not named here is the same in both.
   const MIN = {
@@ -459,8 +461,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   };
   // The one-bedroom homes take the "Organic" scheme of the one-bedroom show home.
   const ORG = {
-    ...MIN, kfront: "rosa", kwall: "rosa", ktop: "midnight", ksplash: "sarti", ward: "walnutd", wardo: "walnutd", tvpanel: "linenwp", console: "walnutd", ctop: "walnutd", joinery: "walnutd", vfront: "jet", vtop: "stone",
-    door: "walnutd", dframe: "walnutd", basin: "terra", wallp: "plastero", showerw: "caramel",
+    ...MIN, kfront: "rosa", kwall: "rosa", ktop: "midnight", ksplash: "sarti", ward: "walnutd", wardo: "walnutd", tvpanel: "linenwp", console: "walnutd", ctop: "walnutd", joinery: "walnutd", vfront: "walnuts", vtop: "midnight",
+    door: "walnutd", dframe: "walnutd", basin: "rasp", wallp: "plastero", showerw: "caramel",
     bedbase: "oakv", bedleg: "oakv", bedhead: "sage", throw: "ochre", cush: "ochre", seat: "sand", arm: "sage", rbase: "walnutd", chair: "oakv", cleg: "oakv", ltable: "wal", ctable: "wal", night: "wal", lampb: "sand", pend: "blush", bench: "sage",
   };
   const SCHEME = { min: MIN, ind: IND, org: ORG };
@@ -502,6 +504,11 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     put(key, box, x, y, z, w - 2 * r, h, t);
     for (const k of [-1, 1]) { put(key, box, x + k * (w / 2 - r / 2), y, z, r, h - 2 * r, t); for (const j of [-1, 1]) put(key, cyl, x + k * (w / 2 - r), y + j * (h / 2 - r), z, r, t, r, 0, Math.PI / 2); }
   };
+  let blobGeo = null;   // an uneven, pebble-like outline, one unit in half-width and half-height
+  const blob = () => blobGeo || (blobGeo = new THREE.ShapeGeometry(new THREE.Shape(Array.from({ length: 56 }, (_, i) => {
+    const a = (i / 56) * Math.PI * 2, r = 0.88 + 0.07 * Math.cos(2 * a - 0.9) + 0.06 * Math.cos(3 * a + 0.6);
+    return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r);
+  }))));
   const rod = (key, x, y, z, r, len) => put(key, r < 0.02 ? lamp : cyl, x, y, z, r, len, r, Math.PI / 2, Math.PI / 2);
 
   const inWall = (x, z) => L.walls.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
@@ -659,6 +666,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   const kettles = [];
   const make = {
     bed(W, D, extra, wall) {
+      if (look === ORG) return orgBed(W, D, wall);
       const z0 = -D / 2, n = W > 1.3 ? 2 : 1, pw = Math.min(0.72, (W - 0.1) / n - 0.05), ind = look === IND;
       if (wall) {
         const zw = z0 - wall.gap;
@@ -677,7 +685,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       rug(D * 0.36, W + 1.1, D * 0.8);
       if (look === ORG && WH > 2.5) {   // a wide woven shade hung over the bed
         const py = WH - 0.72;
-        c("dark", 0, py + 0.2, 0.1, 0.004, WH - py - 0.2); put("rattan", ball, 0, py + 0.1, 0.1, 0.355, 0.14, 0.355); put("dark", round64, 0, py + 0.1, 0.1, 0.357, 0.012, 0.357); put("glow", ball, 0, py + 0.08, 0.1, 0.06, 0.06, 0.06);
+        c("dark", 0, py + 0.2, 0.1, 0.004, WH - py - 0.2); put("rattan", wovenShade(), 0, py + 0.08, 0.1, 1, 1, 1); put("glow", ball, 0, py + 0.08, 0.1, 0.06, 0.06, 0.06);
       }
       if (ind) {   // a low dark platform, wider than the mattress, with a dark headboard
         b("bedbase", 0, 0.07, 0.05, W + 0.14, 0.15, D + 0.02); b("dark", 0, 0, 0.05, W - 0.3, 0.07, D - 0.4);
@@ -783,10 +791,19 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     },
     low(W, D) {
       if (Math.max(W, D) <= 0.9) {   // a small round side table: a clay mushroom in the homes, a dark drum in the studios
-        const r = Math.min(W, D, 0.56) / 2 - 0.02;
-        if (look === IND) c("ltable", 0, 0, 0, r * 0.9, 0.42);
+        const r = Math.min(W, D, look === IND ? 0.66 : 0.56) / 2 - 0.02;
+        if (look === IND) { c("ltable", 0, 0, 0, r * 0.9, 0.42); if (r > 0.25) { books(-0.06, 0.42, 0.04, 0.4); c("ceramic", r * 0.45, 0.42, -0.06, 0.04, 0.07); } }
         else { put("ltable", cone(0.6, 0.8), 0, 0.14, 0, r, 0.28, r); c("ltable", 0, 0.28, 0, r, 0.09); c("ceramic", r * 0.25, 0.37, 0, 0.04, 0.05); }
       } else { b("dark", 0, 0, 0, W - 0.2, 0.3, D - 0.2); b("ctable", 0, 0.3, 0, W, 0.04, D); books(-W * 0.2, 0.34, 0.02, 0.3); c("ceramic", W * 0.22, 0.34, -0.02, 0.09, 0.05); }
+    },
+    dresser(W, D) {   // the studios' dressing table: a shelf with a drawer hung on the wall, and a tall mirror over it
+      const z0 = -D / 2, mh = 0.95, mw = Math.min(0.55, W - 0.2);
+      b("console", 0, 0.58, 0, W, 0.14, D); b("ctop", 0, 0.72, 0, W + 0.01, 0.03, D + 0.01); b("dark", 0, 0.6, D / 2 - 0.003, 0.006, 0.1, 0.008);
+      rrect("glow", 0, 1.42, z0 + 0.012, mw + 0.03, mh + 0.03, 0.09, 0.012); rrect("mblack", 0, 1.42, z0 + 0.02, mw, mh, 0.08, 0.012); rrect("mirror", 0, 1.42, z0 + 0.024, mw - 0.024, mh - 0.024, 0.07, 0.012);
+      books(-W / 2 + 0.2, 0.75, 0.02, 0.2); c("amber", W / 2 - 0.16, 0.75, -0.04, 0.026, 0.1); c("ceramic", W / 2 - 0.25, 0.75, 0.04, 0.035, 0.06);
+    },
+    blob(W, D) {   // the free-form mirror beside the studios' table (LF-58 of the designer's elevation), 0.95 x 1.2 m
+      const z0 = -D / 2; put("mblack", blob(), 0, 1.45, z0 + 0.016, W / 2 + 0.012, 0.612, 1); put("mirror", blob(), 0, 1.45, z0 + 0.024, W / 2, 0.6, 1);
     },
     unit(W, D) {
       const n = Math.max(1, Math.round(W / 0.6));
@@ -853,6 +870,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       }
     },
     wardrobe(W, D, extra) {
+      if (look === ORG) { const [, wz] = world(1, 0), [, oz] = world(0, 0); return org.wardrobe(W, D, extra, (wz - oz) * (oz > -2.1 ? -1 : 1) > 0 ? -1 : 1); }   // the glass front is at the end away from the bed's head
       const n = Math.max(1, Math.round(W / 0.55)), H = Math.min(2.4, WH - 0.3), oak = extra === "oak" && look === MIN;
       b(oak ? "wardo" : "ward", 0, 0, 0, W, H, D);
       b("dark", 0, 0, D / 2 - 0.004, W, 0.07, 0.012);
@@ -923,7 +941,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     },
     toilet(W, D) {   // hung on the wall in front of a boxed-in cistern, with a black flush plate and a hand spray
       const z0 = -D / 2, w = Math.min(W, 0.38), led = 0.16, len = Math.max(0.46, D - led), zc = z0 + led + len / 2, lw = Math.max(W, 0.5) + 0.1;
-      b("wallb", 0, 0, z0 + led / 2, lw, 1.1, led); b("slate", 0, 1.1, z0 + led / 2 + 0.005, lw, 0.02, led + 0.01);
+      b("wallb", 0, 0, z0 + led / 2, lw, 1.1, led); b(look === ORG ? "walnuts" : "slate", 0, 1.1, z0 + led / 2 + 0.005, lw, 0.02, led + 0.01);
       b("mblack", 0, 0.9, z0 + led + 0.004, 0.24, 0.16, 0.008);
       put("ceramic", cone(1, 0.7), 0, 0.3, zc, w / 2, 0.2, len / 2); c("ceramic", 0, 0.4, zc, w / 2 + 0.005, 0.03, len / 2 + 0.005);
       c("mblack", lw / 2 - 0.06, 0.76, z0 + led + 0.014, 0.012, 0.13);
@@ -932,15 +950,26 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     },
   };
 
-  const BACKED = { bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, tv: 1, vanity: 1, toilet: 1, washer: 1 }, FRONT = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-  const BLOCKS = { bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, table: 1, tv: 1, vanity: 1, toilet: 1, washer: 1 };
+  // the one-bedroom homes, as the show home stands (showhome.js)
+  const org = showHome({ put, b, s, c, disc, rod, rrect, cone, ball, box, round32, soft, pillow, cover, vase, books, blade, WH, CUT_AT });
+  for (const k of ["lounge", "chaise", "turnlamp", "trays", "console", "desk", "swivel", "entry", "kitchen", "fridge", "perch", "penin", "redside", "tub"]) make[k] = org[k];
+  function orgBed(W, D, wall) {
+    const z0 = -D / 2;
+    if (wall && wall.l + wall.r >= W) put("rosew", box, (wall.r - wall.l) / 2, WH / 2, z0 - wall.gap + 0.014, wall.l + wall.r + 0.6, WH, 0.012);   // the whole wall behind the bed in rose, on behind the wardrobe
+    if (WH > 2.5) { const py = WH - 0.62; c("dark", 0, py + 0.16, 0.1, 0.004, WH - py - 0.16); put("rattan", wovenShade(), 0, py + 0.08, 0.1, 1, 1, 1); put("glow", ball, 0, py + 0.05, 0.1, 0.06, 0.06, 0.06); }   // a wide woven shade hung over the bed
+    rug(D * 0.36, W + 1.1, D * 0.8);
+    org.bed(W, D, wall);
+  }
+
+  const BACKED = { dresser: 1, bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, tv: 1, vanity: 1, toilet: 1, washer: 1 }, FRONT = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+  const BLOCKS = { dresser: 1, lounge: 1, chaise: 1, turnlamp: 1, trays: 1, console: 1, desk: 1, swivel: 1, kitchen: 1, fridge: 1, perch: 1, penin: 1, redside: 1, tub: 1, bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, table: 1, tv: 1, vanity: 1, toilet: 1, washer: 1 };
   // what a TV looks at: the nearest bed or sofa on the side it faces
   const seat = (x, z, fx, fz) => {
     let near = null, far = 4.5;
     for (const [k2, x2, z2] of L.pieces) if ((k2 === "bed" || k2 === "sofa") && (x2 - x) * fx + (z2 - z) * fz > 0.3 && Math.hypot(x2 - x, z2 - z) < far) { far = Math.hypot(x2 - x, z2 - z); near = k2; }
     return near;
   };
-  const hobs = [], fridges = [], tall = L.pieces.filter(([k]) => k === "wardrobe").map(([, x, z, w, d]) => [x - w / 2 - 0.05, z - d / 2 - 0.05, x + w / 2 + 0.05, z + d / 2 + 0.05]);
+  const hobs = [], fridges = L.pieces.filter((p) => p[6] === "tall").map(([, x, z]) => [x, z]), tall = L.pieces.filter(([k]) => k === "wardrobe").map(([, x, z, w, d]) => [x - w / 2 - 0.05, z - d / 2 - 0.05, x + w / 2 + 0.05, z + d / 2 + 0.05]);
   // how far a spot is from the edge of the floor, and the way in from there
   const fromEdge = (x, z) => {
     let best = [99, 0, 0];
@@ -1222,7 +1251,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       if (open.length) {
         const k = open[0], [sx, sz, ox, oz, len] = SIDE[k], part = open.length > 1 ? len : Math.max(0.3, Math.min(len * 0.55, len - 0.62)), GH = 2.1;
         // if it is the only open side, the screen starts at one end and stops short of the other
-        const mid = open.length > 1 ? 0 : -(len - part) / 2, px = sx - ox * 0.02 + (oz ? mid : 0), pz = sz - oz * 0.02 + (ox ? mid : 0);
+        const mid = open.length > 1 ? 0 : (look === ORG && head[2] === 2 ? 1 : -1) * (len - part) / 2, px = sx - ox * 0.02 + (oz ? mid : 0), pz = sz - oz * 0.02 + (ox ? mid : 0);
         put("screen", box, px, GH / 2, pz, ox ? 0.01 : part, GH, ox ? part : 0.01);
         put("mblack", box, px, GH + 0.008, pz, ox ? 0.02 : part, 0.016, ox ? part : 0.02); put("mblack", box, px, 0.008, pz, ox ? 0.02 : part, 0.016, ox ? part : 0.02);
         for (const e of [-1, 1]) put("mblack", box, px + (oz ? (e * part) / 2 : 0), GH / 2, pz + (ox ? (e * part) / 2 : 0), 0.016, GH, 0.016);
@@ -1271,14 +1300,14 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       const ux = (q[0] - p[0]) / len, uz = (q[1] - p[1]) / len, mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
       const sg = indoors(mx - uz * 0.3, mz + ux * 0.3) ? 1 : -1, ix = -uz * sg, iz = ux * sg, ry = Math.atan2(-uz, ux);   // (ix, iz) points indoors
       const clear = (t) => { const x = p[0] + ux * t, z = p[1] + uz * t; return !inWall(x + ix * 0.16, z + iz * 0.16) && !inWall(x + ix * 0.3, z + iz * 0.3) && home(x + ix * 0.5, z + iz * 0.5); };
-      const hang = (key, t, off, wid, thick) => put(key, box, p[0] + ux * t + ix * off, (WH - 0.03) / 2, p[1] + uz * t + iz * off, wid, WH - 0.03, thick, ry);
+      const hang = (key, t, off, wid, thick) => put(key, pleats(wid, thick / 2, key === "sheer" ? 0.11 : 0.085), p[0] + ux * t + ix * off, (WH - 0.03) / 2, p[1] + uz * t + iz * off, 1, WH - 0.03, 1, ry);   // cloth in pleats, not a flat board
       for (let t = 0.05, from = -1; t <= len + 0.1; t += 0.1) {
         const okay = t < len && clear(t);
         if (okay && from < 0) from = t;
         if (!okay && from >= 0) {
           const to = t - 0.1, run = to - from;
           if (run >= 1.5) {
-            const dw = Math.min(0.42, run * 0.15), sw = Math.min(0.34, run * 0.12);
+            const dw = Math.min(0.42, run * 0.15), organic = lookAt(p[0] + ux * (from + to) / 2 + ix * 0.6, p[1] + uz * (from + to) / 2 + iz * 0.6) === ORG, sw = organic ? run / 2 - dw - 0.02 : Math.min(0.34, run * 0.12);   // in the one-bedroom homes the sheers are drawn right across, as in the show home
             for (const e of [0, 1]) { hang("drape", e ? to - dw / 2 : from + dw / 2, 0.15, dw, 0.06); hang("sheer", e ? to - dw - sw / 2 - 0.02 : from + dw + sw / 2 + 0.02, 0.11, sw, 0.03); }
             put("frame", box, p[0] + ux * (from + to) / 2 + ix * 0.13, WH - 0.015, p[1] + uz * (from + to) / 2 + iz * 0.13, run, 0.02, 0.09, ry);   // the track they hang from
           }

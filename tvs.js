@@ -1,3 +1,4 @@
+import { showPieces } from "./showhome.js?v=2";
 // What the reading of the architect's sheets got wrong about the furniture, and the TVs for the rooms the plans draw without one (at the client's wish: every furnished living room and
 // bedroom the walk opens has a TV on a wall). Indicative, like the rest of the furniture. They are kept apart from
 // plans.js, which is made from the PDF sheets and is not edited by hand.
@@ -59,7 +60,10 @@ const MORE = {
   1: {
     add: [
       ["tv", -3.6, 11.15, 0.4, 2.1, 3],       // A-806 studio: on the long wall, facing the bed
-      ["vanity", 6.45, -3.47, 0.5, 0.9, 3],   // A-807 one bed: the basin of its bathroom, on the end wall
+      // A-806 studio, off its own floor sheet: the sink part of the worktop, sofa, table for two, dressing table with its stool; the
+      // free-form mirror by the table is on the designer's elevation (ID-ELV-450.8, view 4)
+      ["counter", -3.57, 8.64, 0.62, 0.88, 3, "sink"], ["sofa", 0.2, 12.43, 0.82, 1.65, 1], ...pair(-3.12, 12.6, true), ["dresser", -1.36, 8.13, 0.92, 0.5, 0], ["side", -1.36, 8.5, 0.42, 0.42, 0], ["blob", -3.78, 12.95, 0.04, 0.95, 3],
+      ["vanity", 8.4, -2.48, 0.9, 0.52, 2],   // A-807 one bed: the basin beside the toilet, where its sheet and the show home have it
       ["tv", -11.72, -15.15, 0.12, 1.0, 3, "flat"],   // A-803 main bedroom: on the column, facing the bed
       ["tv", -4.4, -13.87, 0.36, 1.45, 1],    // A-803 second bedroom: between the column and the wardrobe, facing the bed
       ["tv", 12.37, -15.15, 0.12, 1.0, 1, "flat"],    // A-805 bedroom: on the column, facing the bed
@@ -82,9 +86,12 @@ const MORE = {
       // A-804: one long sofa, the table for two, the fridge, the main bathroom
       ["sofa", -10.8, 6.36, 2.9, 0.91, 0], ...pair(-8.45, 6.93, true), ["counter", -4.52, 8.23, 0.6, 0.6, 1, "tall"], ["vanity", -10.3, 9.86, 0.86, 0.54, 0],
       // the other three one-bedroom homes mirror A-807: its basin, and the small table by the window
-      ["vanity", -5.87, -3.47, 0.5, 0.9, 1], ["vanity", -5.87, -0.73, 0.5, 0.9, 1], ["vanity", 6.45, -0.73, 0.5, 0.9, 3], ["table", -10.21, 5.25, 0.83, 0.86, 0], ["table", 10.79, 5.23, 0.83, 0.88, 0],
+      ["vanity", -7.82, -2.48, 0.9, 0.52, 2], ["vanity", -7.82, -1.72, 0.9, 0.52, 0], ["vanity", 8.4, -1.72, 0.9, 0.52, 0], ["table", -10.21, 5.25, 0.83, 0.86, 0], ["table", 10.79, 5.23, 0.83, 0.88, 0],
     ],
     misread: [
+      // A-806 studio: one run of worktop from the shaft to the fridge; the coffee table; the round table is a dining table, not a side table
+      ["counter", -3.56, 7.18, ["counter", -3.57, 7.09, 0.62, 0.52, 3]], ["counter", -3.56, 7.67, ["counter", -3.57, 7.64, 0.62, 0.58, 3, "cook"]], ["counter", -3.56, 8.09, ["counter", -3.57, 8.065, 0.62, 0.27, 3]],
+      ["counter", -3.55, 9.43, ["counter", -3.55, 9.4, 0.58, 0.64, 3, "tall"]], ["side", -0.58, 12.42, ["low", -0.58, 12.42, 0.64, 0.64, 0]], ["side", -3.11, 12.63, null],
       ["tv", -11.19, 14.98, null], ["counter", -1.16, -14.04, null], ["counter", -0.4, -14.83, null], ["counter", -0.4, -13.62, null], ["counter", -0.11, -12.3, null],
       ["counter", -2.11, -10.45, ["counter", -2.11, -10.45, 0.61, 0.6, 2]], ["counter", 7.47, -10.43, ["counter", 7.47, -10.43, 0.31, 0.58, 2]], ["counter", 8.45, -10.43, ["counter", 8.45, -10.43, 0.31, 0.58, 2]], ["counter", 6.01, -10.45, ["counter", 6.01, -10.45, 0.61, 0.6, 2]],
       ["counter", -1.29, -10.43, ["counter", -1.28, -10.43, 1.04, 0.62, 2, "sink"]], ["vanity", -6.73, -12.57, ["vanity", -6.45, -12.68, 0.82, 0.54, 0]],
@@ -93,7 +100,8 @@ const MORE = {
       ["armchair", -11.71, 6.36, null], ["armchair", -9.91, 6.36, null], ["low", -10.81, 6.52, null], ["low", -8.46, 6.93, null], ["stool", -4.43, 8.23, null], ["counter", -5.34, 8.84, ["counter", -5.34, 8.84, 0.73, 0.62, 2, "cook"]],
       ["counter", -6.25, 7.49, ["counter", -6.25, 7.49, 0.65, 0.62, 0, "sink"]], ["side", -11.26, 10.11, ["toilet", -11.26, 10.05, 0.46, 0.6, 0]],
     ],
-    showers: [[-12.2, -10.2, 2], [-8.2, -12.5, 0], [0.9, -10.65, 2], [12.65, -10.2, 2], [-12.15, 9.7, 0], [-4.6, 10.1, 0], [8.55, 6.1, 0], [12.75, 6.15, 0]],
+    showers: [[-12.2, -10.2, 2], [-8.2, -12.5, 0], [0.9, -10.65, 2], [12.65, -10.2, 2], [-12.15, 9.7, 0], [-4.6, 10.1, 0], [8.55, 6.1, 0], [12.75, 6.15, 0],
+      [6.6, -2.92, 2], [-6.02, -2.92, 2], [-6.02, -1.28, 0], [6.6, -1.28, 0]],   // the one-bedroom homes: in the niche at the far end, past the toilet
     drop: [],
   },
 };
@@ -106,7 +114,7 @@ export const withTVs = (pieces, tower) => {
     const w = m.misread?.find(([k, a, b]) => k === p[0] && near(a, b, p[1], p[2]));
     if (w) { if (w[3]) right.push(w[3]); } else if (!(p[0] === "side" && m.drop.some(([a, b]) => near(a, b, p[1], p[2])))) right.push(p);
   }
-  return [...right, ...m.add];
+  return showPieces([...right, ...m.add], tower);
 };
 
 export const showersOf = (tower) => MORE[tower]?.showers || [];

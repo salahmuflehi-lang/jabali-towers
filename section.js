@@ -7,26 +7,36 @@
 // homes, furniture, doors and lifts, from the general arrangement plans (the 3D pieces themselves are modelled in fitout.js). One typical floor stands for every level of its tower;
 // the other levels of the real towers differ, and the page says so.
 import * as THREE from "./vendor/three.module.min.js";
-import { TOWERS as FILM, FH, shell, canvasTex, latticeTex } from "./scene.js";
+import { TOWERS as FILM, FH, shell, canvasTex } from "./scene.js?v=2";
 import { PLANS } from "./plans.js";
-import { withTVs, realDoors, showersOf } from "./tvs.js?v=7";
-import { fitOut, wetRooms } from "./fitout.js?v=18";
+import { withTVs, realDoors, showersOf } from "./tvs.js?v=10";
+import { fitOut, wetRooms } from "./fitout.js?v=21";
 import { daylightField, daylit, cornerShade } from "./light.js?v=9";
-import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=17";
-import { buildLife } from "./life.js?v=13";
+import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=27";
+import { buildLife } from "./life.js?v=14";
 import { floorSigns, outdoorSigns } from "./signs.js?v=1";
-import { REAL, realOf, realPic, realDrop, realGlow, TOP, topPic } from "./real360.js?v=32";
+import { REAL, realOf, realPic, realDrop, realGlow, TOP, topPic } from "./real360.js?v=36";
+import { LEVELS } from "./levels.js?v=2";
+import { CORNER_B } from "./cornerb.js?v=1";
+import { ELEMENT } from "./element.js?v=1";
+import { SCREENS } from "./screens.js?v=1";
+import { CROWN } from "./crown.js?v=3";
 
 // The towers here take the size of the real floors and stand where the architect's level 1 sheet puts them (podium.js).
-const TOWERS = FILM.map((t, i) => ({ ...t, plan: PLANS[i], w: PLANS[i].w, d: PLANS[i].d, ...SITE[i] }));
+// Their heights, floor by floor, and the balcony edge of every level come from the architect's facade sheets (levels.js).
+const TOWERS = FILM.map((t, i) => ({ ...t, plan: PLANS[i], w: PLANS[i].w, d: PLANS[i].d, ...SITE[i], lv: LEVELS[i], ys: LEVELS[i].ys, H: LEVELS[i].roof, floors: LEVELS[i].top }));
+// the floor a height falls in (1 is the ground), and the balcony edge of a floor (levels 2 and up)
+const floorOf = (t, y) => { let k = 1; while (k < t.floors && t.ys[k + 1] <= y + 1e-6) k++; return k; };
+const edgeOf = (t, k) => t.lv.shapes[t.lv.edge[clamp(k - 5, 2, t.lv.top - 5) - 2]];
 const SMALL = Math.min(window.innerWidth, window.innerHeight) < 820;
 
 const SLAB = 0.45;                 // thickness of a floor slab
-const WH = FH - SLAB;              // clear wall height
+const WH = 3.4 - SLAB;             // clear wall height: the sheets' homes are 3.4 m floor to floor
 const WT = 0.3;                    // wall thickness
 const CUT_AT = 1.35;               // a plan is cut this far above the floor
-const PX = 40, PAD = 1;            // plan textures: pixels per metre, margin in metres
-const HTOP = TOWERS[0].floors * FH + 12;   // the cut ends above the taller crown
+const PX = 40, PAD = 1.5;            // plan textures: pixels per metre, margin in metres
+const crownHi = (i) => Math.max(...(CROWN[i].P || CROWN[i].W.concat(CROWN[i].E)));   // the crown's highest point, from its elevation
+const HTOP = Math.max(...TOWERS.map((t, i) => crownHi(i))) + 2;   // the cut ends above the taller crown
 const POCHE = "#4a2a16";
 export const TINT = { studio: "#cfe2dc", "1br": "#f6dfc2", "2br": "#ebe0a9", "3br": "#eec6b1" };   // one soft colour per home type
 const rnd = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -35,8 +45,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));   // the short way round from angle a to angle b
 // how far a point on a floor is from the edge of its slab: negative inside
-const edgeDist = (t, x, z) => {
-  const e = t.plan.edge;
+const edgeDist = (t, x, z, e = t.plan.edge) => {
   let best = Infinity;
   for (let i = 0, j = e.length - 1; i < e.length; j = i++) {
     const ax = e[j][0], az = e[j][1], dx = e[i][0] - ax, dz = e[i][1] - az, l2 = dx * dx + dz * dz, u = l2 ? clamp(((x - ax) * dx + (z - az) * dz) / l2) : 0;
@@ -63,12 +72,12 @@ const grow = (pts, d) => {
   });
 };
 // the point on a floor that lies in direction th from its centre, `inset` metres in from the edge
-const ringAt = (t, th, inset) => {
+const ringAt = (t, th, inset, e) => {
   const sx = Math.sin(th), sz = Math.cos(th);
   let lo = 0, hi = Math.hypot(t.w, t.d);
-  for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (edgeDist(t, sx * m, sz * m) < -inset) lo = m; else hi = m; }
+  for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (edgeDist(t, sx * m, sz * m, e) < -inset) lo = m; else hi = m; }
   return [sx * lo, sz * lo];
-};
+}, edgeAt = ringAt;   // (inside a tower's own code ringAt is the slab of a floor)
 const inPoly = (poly, x, z) => {
   let k = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, zi] = poly[i], [xj, zj] = poly[j]; if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) k = !k; }
@@ -178,6 +187,17 @@ function openDoors(P) {
 }
 
 // A flat plate with the given outline, lying at y = 0 and facing up. uv(x, z) gives its texture coordinates.
+// one geometry out of many (all with the same attributes), so a whole tower of slabs is one draw
+function mergeAll(list) {
+  const parts = list.map((g) => (g.index ? g.toNonIndexed() : g)), out = new THREE.BufferGeometry();
+  for (const name of Object.keys(parts[0].attributes)) {
+    const size = parts[0].attributes[name].itemSize, arr = new Float32Array(parts.reduce((n, g) => n + g.attributes[name].array.length, 0));
+    let o = 0; for (const g of parts) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(arr, size));
+  }
+  for (const g of list) g.dispose();
+  return out;
+}
 function plate(pts, uv, holes = []) {
   const s = new THREE.Shape();
   pts.forEach((p, i) => (i ? s.lineTo(p[0], -p[1]) : s.moveTo(p[0], -p[1])));
@@ -195,6 +215,73 @@ function plate(pts, uv, holes = []) {
     for (let i = 0; i < pos.count; i++) { const [u, v] = uv(pos.getX(i), pos.getZ(i)); a.setXY(i, u, v); }
   }
   return g;
+}
+
+// The floor finishes at their true size, each a small picture that repeats, so they are as sharp underfoot as from above:
+// [metres across, metres down, picture]. Sizes and colours are the schedule's; the grain and the mottling are drawn.
+let finishes = null;
+function floorFinishes() {
+  if (finishes) return finishes;
+  const px = SMALL ? 200 : 400;
+  const make = (w, h, res, draw) => {
+    const m = canvasTex(Math.round(w * px * res), Math.round(h * px * res), (g, cw, ch) => { g.setTransform(cw / w, 0, 0, (ch || h * px * res) / h, 0, 0); draw(g, w, h); });
+    m.wrapS = m.wrapT = THREE.RepeatWrapping; m.anisotropy = 8; return { map: m, size: new THREE.Vector2(w, h) };
+  };
+  // boards laid in rows, each row set off from the last; a board that runs past the edge comes back in on the other side
+  const boards = (seed, len, wide, n, rows, gap, tone, dark, light) => make(len * n, wide * rows, 1, (g, w, h) => {
+    const r = rnd(seed); g.fillStyle = gap; g.fillRect(0, 0, w, h);
+    for (let j = 0; j < rows; j++) { const off = r() * len; for (let i = 0; i < n; i++) {
+      const x = i * len + off, z = j * wide, col = tone(r), marks = Array.from({ length: 46 }, () => [r() * len, r() * wide, 0.12 + r() * 0.9, 0.0012 + r() * 0.0035, r() < 0.62, 0.05 + r() * 0.13, (r() - 0.5) * 0.012]);
+      for (const X of [x, x - w]) {
+        if (X > w || X + len < 0) continue;
+        g.save(); g.beginPath(); g.rect(X + 0.0014, z + 0.0014, len - 0.0028, wide - 0.0028); g.clip();
+        g.fillStyle = col; g.fillRect(X, z, len, wide);
+        for (const [a, b, l, t, d, o, bend] of marks) { g.strokeStyle = `rgba(${d ? dark : light},${o})`; g.lineWidth = t; g.beginPath(); g.moveTo(X + a, z + b); g.quadraticCurveTo(X + a + l / 2, z + b + bend, X + a + l, z + b); g.stroke(); }
+        g.fillStyle = "rgba(255,255,255,.10)"; g.fillRect(X, z + 0.0014, len, 0.0016); g.restore();
+      }
+    } }
+  });
+  const tiles = (seed, side, n, res, joint, gap, tone, mottle) => make(side * n, side * n, res, (g, w) => {
+    const r = rnd(seed); g.fillStyle = gap; g.fillRect(0, 0, w, w);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x = i * side + joint / 2, z = j * side + joint / 2, s = side - joint;
+      g.save(); g.beginPath(); g.rect(x, z, s, s); g.clip(); g.fillStyle = tone(r); g.fillRect(x, z, s, s);
+      for (let k = 0; k < 26; k++) { const a = x + r() * s, b = z + r() * s, q = (0.08 + r() * 0.3) * side, f = g.createRadialGradient(a, b, 0, a, b, q), c = r() < 0.5 ? "70,42,28" : "255,244,230", o = mottle * r(); f.addColorStop(0, `rgba(${c},${o})`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(x, z, s, s); }
+      for (let k = 0; k < 90; k++) { g.fillStyle = `rgba(${r() < 0.6 ? "80,48,32" : "255,246,234"},${mottle * 1.6 * r()})`; g.fillRect(x + r() * s, z + r() * s, 0.003, 0.003); }
+      g.fillStyle = "rgba(255,250,242,.16)"; g.fillRect(x, z, s, 0.003); g.fillRect(x, z, 0.003, s); g.fillStyle = "rgba(60,34,22,.14)"; g.fillRect(x, z + s - 0.003, s, 0.003); g.fillRect(x + s - 0.003, z, 0.003, s);
+      g.restore();
+    }
+  });
+  return (finishes = {
+    plank: boards(41, 1.2, 0.195, 4, 16, "#6d614e", (r) => `hsl(${35 + r() * 5},${15 + r() * 5}%,${50.5 + r() * 4.5}%)`, "62,48,30", "244,232,208"),
+    oak: boards(43, 2.2, 0.19, 2, 16, "#3f372d", (r) => `hsl(${28 + r() * 6},${11 + r() * 5}%,${39 + r() * 6}%)`, "40,30,20", "226,214,196"),
+    bath: tiles(47, 0.6, 4, 0.5, 0.004, "#aea696", (r) => `hsl(38,${17 + r() * 4}%,${78.5 + r() * 3}%)`, 0.035),
+    lobby: tiles(53, 0.8, 4, 0.5, 0.005, "#cfc3b1", (r) => `hsl(36,${30 + r() * 8}%,${84 + r() * 5}%)`, 0.05),
+    salmon: tiles(59, 0.3, 8, 1, 0.006, "#94796a", (r) => `hsl(${21 + r() * 4},${33 + r() * 6}%,${61 + r() * 7}%)`, 0.09),
+  });
+}
+// Lays the finishes on a floor whose map holds its shade; `kinds` says which goes where and `glass` is the glass wall's rectangle.
+function floorFinish(m, kinds, glass, place) {
+  const F = floorFinishes(), before = m.onBeforeCompile, key = m.customProgramCacheKey, xs = glass.map((p) => p[0]), zs = glass.map((p) => p[1]), names = Object.keys(F);
+  const box = new THREE.Vector4(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs));
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    sh.uniforms.fKind = { value: kinds }; sh.uniforms.fGlass = { value: box };
+    for (const n of names) { sh.uniforms["f_" + n] = { value: F[n].map }; sh.uniforms["s_" + n] = { value: F[n].size }; }
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D fKind; uniform vec4 fGlass; float fGloss = 1.0;\n" + names.map((n) => `uniform sampler2D f_${n}; uniform vec2 s_${n};`).join("\n"))
+      .replace("#include <map_fragment>", `#include <map_fragment>
+{ vec2 q = jW.xz - jPlace.xy; q = vec2( q.x * jPlace.z - q.y * jPlace.w, q.x * jPlace.w + q.y * jPlace.z );
+  vec2 dx = dFdx( q ), dy = dFdy( q ); vec3 k = texture2D( fKind, vMapUv ).rgb, c;
+  if ( q.x < fGlass.x || q.y < fGlass.y || q.x > fGlass.z || q.y > fGlass.w ) { c = textureGrad( f_salmon, q / s_salmon, dx / s_salmon, dy / s_salmon ).rgb; fGloss = 1.25; }
+  else if ( k.b > 0.5 ) { c = textureGrad( f_bath, q / s_bath, dx / s_bath, dy / s_bath ).rgb; fGloss = 0.6; }
+  else if ( k.g > 0.5 ) { c = textureGrad( f_oak, q / s_oak, dx / s_oak, dy / s_oak ).rgb; fGloss = 0.95 - c.r * 0.5; }
+  else if ( k.r > 0.5 ) { c = textureGrad( f_plank, q / s_plank, dx / s_plank, dy / s_plank ).rgb; fGloss = 1.05 - c.r * 0.5; }
+  else { c = textureGrad( f_lobby, q / s_lobby, dx / s_lobby, dy / s_lobby ).rgb; fGloss = 0.55; }
+  diffuseColor.rgb *= c; }`)
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor *= fGloss;");
+  };
+  m.customProgramCacheKey = () => key.call(m) + "floor";
+  return m;
 }
 
 // The three drawings of a floor: what is on the floor, what the cut goes through, and one highlight per home type.
@@ -221,62 +308,21 @@ function planTextures(t, L) {
   // 60 x 60 cm in bathrooms, salmon tiles 30 x 30 cm on the balconies. Lobbies and corridors are not in that schedule:
   // their stone tiles are this site's own and indicative.
   const wet = wetRooms(L);
-  const floor = sheet(fk, (g) => {
-    const r = rnd(t.seed * 31 + 5);
-    path(g, L.edge); g.clip();
-    g.fillStyle = "#e9dcc8"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
-    g.save(); path(g, L.glass); g.clip();
-    g.fillStyle = "#cfc3b1"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);                                  // lift lobbies and corridors: stone tiles
-    for (let x = -hw - 1; x < hw + 1; x += 0.8) for (let z = -hd - 1; z < hd + 1; z += 0.8) {
-      const v = r(); g.fillStyle = v < 0.5 ? `rgba(255,250,240,${0.35 + v * 0.5})` : `rgba(226,214,198,${v})`; g.fillRect(x + 0.012, z + 0.012, 0.776, 0.776);
-    }
-    g.save();
-    g.beginPath(); for (const u of L.units) { u.poly.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
-    g.clip();
-    g.fillStyle = "#7d705b"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);                                  // the homes: planks, each row set off from the last
-    for (let z = -hd - 1; z < hd + 1; z += 0.195) for (let x = -hw - 1 - r() * 1.2; x < hw + 1; x += 1.2) {
-      g.fillStyle = `hsl(${35 + r() * 5},${15 + r() * 5}%,${50.5 + r() * 4.5}%)`; g.fillRect(x, z + 0.004, 1.194, 0.187);
-    }
-    for (let i = 0; i < 2600; i++) {   // a little grain along the planks
-      const x = -hw - 1 + r() * (t.w + 2), z = -hd - 1 + r() * (t.d + 2);
-      g.fillStyle = `rgba(${r() < 0.5 ? "62,48,30" : "244,232,208"},${0.03 + r() * 0.05})`; g.fillRect(x, z, 0.5 + r() * 1.4, 0.03);
-    }
-    const ones = L.units.filter((u) => u.type === "1br");
-    if (ones.length) {   // the one-bedroom homes (the "Organic" show home): grey oak parquet in boards 19 x 220 cm
-      g.save();
-      g.beginPath(); for (const u of ones) { u.poly.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
-      g.clip();
-      g.fillStyle = "#4f463b"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
-      for (let z = -hd - 1; z < hd + 1; z += 0.19) for (let x = -hw - 1 - r() * 2.2; x < hw + 1; x += 2.2) {
-        g.fillStyle = `hsl(${28 + r() * 6},${11 + r() * 5}%,${39 + r() * 6}%)`; g.fillRect(x, z + 0.003, 2.195, 0.184);
-      }
-      for (let i = 0; i < 1400; i++) {
-        const x = -hw - 1 + r() * (t.w + 2), z = -hd - 1 + r() * (t.d + 2);
-        g.fillStyle = `rgba(${r() < 0.5 ? "40,30,20" : "226,214,196"},${0.03 + r() * 0.05})`; g.fillRect(x, z, 0.6 + r() * 1.5, 0.025);
-      }
-      g.restore();
-    }
-    g.restore();
-    g.beginPath(); for (const [a, b, c, d] of wet.runs) g.rect(a - 0.07, b - 0.07, c - a + 0.14, d - b + 0.14);   // the bathrooms: cream tiles
-    g.clip();
-    g.fillStyle = "#b9b1a2"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
-    for (let x = -hw - 1; x < hw + 1; x += 0.6) for (let z = -hd - 1; z < hd + 1; z += 0.6) {
-      g.fillStyle = `hsl(38,${17 + r() * 4}%,${78.5 + r() * 3}%)`; g.fillRect(x + 0.005, z + 0.005, 0.59, 0.59);
-    }
-    g.restore();
-    shade(g, fk, 0.55, 0.5, L.walls); shade(g, fk, 0.16, 0.55, L.walls); shade(g, fk, 0.3, 0.45, footprints);
-    g.fillStyle = "#b3a594"; g.fillRect(L.core[0], L.core[1], L.core[2] - L.core[0], L.core[3] - L.core[1]);   // lift and stair core
-    // the balconies, between the glass wall and the edge of the slab: salmon tiles with darker joints
-    g.save(); g.beginPath();
-    for (const pts of [L.edge, L.glass]) { pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
-    g.clip("evenodd");
-    g.fillStyle = "#9c8373"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
-    for (let x = -hw - 1; x < hw + 1; x += 0.3) for (let z = -hd - 1; z < hd + 1; z += 0.3) {
-      g.fillStyle = `hsl(${21 + r() * 4},${33 + r() * 6}%,${61 + r() * 7}%)`; g.fillRect(x + 0.006, z + 0.006, 0.288, 0.288);
-    }
-    g.restore();
-    path(g, L.edge); g.strokeStyle = "#8a4b2c"; g.lineWidth = 0.16; g.stroke();
+  // The sheet itself holds only the soft shade by the walls; the finishes are laid over it at their true size (floorFinish).
+  const all = (g, c) => { g.fillStyle = c; g.fillRect(-hw - 1.5, -hd - 1.5, t.w + 3, t.d + 3); };
+  const floor = sheet(fk * 0.6, (g) => {
+    all(g, "#fff");
+    shade(g, fk * 0.6, 0.55, 0.5, L.walls); shade(g, fk * 0.6, 0.16, 0.55, L.walls); shade(g, fk * 0.6, 0.3, 0.45, footprints);
+    g.beginPath(); for (const pts of [grow(L.edge, 4), L.glass]) { pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
+    g.fillStyle = "#fff"; g.fill("evenodd");   // the balconies are open to the sky
   });
+  // which finish lies where: red the homes' planks, green the one-bedroom homes' oak, blue the bathrooms, black the lobbies
+  const kinds = sheet(fk * 0.6, (g) => {
+    all(g, "#000");
+    for (const u of L.units) { path(g, u.poly); g.fillStyle = g.strokeStyle = u.type === "1br" ? "#0f0" : "#f00"; g.fill(); }
+    g.fillStyle = "#00f"; for (const [a, b, c, d] of wet.runs) g.fillRect(a - 0.07, b - 0.07, c - a + 0.14, d - b + 0.14);
+  });
+  kinds.colorSpace = THREE.NoColorSpace;
   // the architect's own drawing of the furniture and fittings lies over the floor as a sheet of its own, so it can be
   // taken away when a visitor walks the floor among the furniture itself
   const lines = sheet(fk, (g) => {
@@ -298,7 +344,7 @@ function planTextures(t, L) {
   // the ceiling, seen when walking: painted pure white as scheduled, and in the studios the textured grey-beige paint of
   // their schedule. The shade along the walls and the small lights set into it are this site's own (indicative).
   const ceil = sheet(0.6, (g) => {
-    path(g, L.edge); g.clip();
+    path(g, grow(L.edge, 4)); g.clip();
     g.fillStyle = "#ebe6dc"; g.fillRect(-hw - 1, -hd - 1, t.w + 2, t.d + 2);
     for (const u of L.units) if (u.type === "studio") {
       const r = rnd(t.seed * 7 + 3);
@@ -331,7 +377,7 @@ function planTextures(t, L) {
     }
   });
   const uv = (x, z) => [(x + hw + PAD) / (t.w + 2 * PAD), 1 - (z + hd + PAD) / (t.d + 2 * PAD)];
-  return { floor, lines, wall, pick, ceil, uv };
+  return { floor, kinds, lines, wall, pick, ceil, uv };
 }
 
 // Daylight glass for the tower walls: panes, a few drawn curtains, a dark band at each floor.
@@ -352,71 +398,55 @@ function glassTex(t) {
   });
 }
 
-// The balustrade, as the developer's own pictures of the balconies show it: slender copper-coloured rods, most of them
-// upright and some leaning across to the next, under a flat handrail. No drawing here gives its sizes, so the height,
-// the spacing and the thickness of the rods are indicative.
-const RAIL = { h: 1.08, step: 0.115, rod: 0.009, inset: 0.07, bar: 0.1, thick: 0.035, color: "#c0703f", bay: 16 };
-// whether a rod leans across the gap after upright i: 1 foot here and head at the next, -1 the other way, 0 no rod
-const leanOf = (i) => { const k = Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1; return k < 0.24 ? 1 : k < 0.48 ? -1 : 0; };
+// The balustrade as the architect draws it (FD-519, details 4, 5, 6 and 8): 790 mm wide panels of 5-8 mm CNC-cut metal sheet,
+// 1600 mm tall, between a 50 mm steel tube at the top (the handrail, 1.10 m above the floor) and one at the foot, 0.60 m below
+// the floor, so the sheet also covers the slab's edge. The panels hang about 70 mm outside the slab on gusset plates, with a
+// 50 x 25 mm post between each two. The cut pattern is the sheet's own: media/panel790.png is detail 8 traced from its
+// vectors (plans/work/panel/seg519.py), white where there is metal, the 50 x 384 mm gusset slot at the foot included.
+const RAIL = { top: 1.1, foot: -0.6, tube: 0.05, tubeW: 0.075, panel: 0.79, out: 0.07, post: [0.05, 0.025], color: "#9a6c42",
+  tall: { foot: -1.4, panel: 1 } };   // the level above the technical floor: 2500 mm panels, 1 m wide, the same height above the floor (FD-521)
+const SOLID_U = 0.322, SOLID_V = 0.508;   // an uncut spot of media/panel2500.png, 0.1 m of metal all round it
 const around = (ring) => ring.reduce((l, p, i) => { const q = ring[(i + 1) % ring.length]; return l + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0);
-// From far off the rods are thinner than a dot of the screen, so there they are a picture of themselves: white where
-// there is a rod. One bay of sixteen uprights, repeated along the edge of the floor.
-function railTex() {
-  const t = canvasTex(1024, 256, (g, w, h) => {
-    g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
-    const gap = w / RAIL.bay, wide = (RAIL.rod * 3 / RAIL.step) * gap;   // drawn half as thick again as they are, so the far towers keep their copper veil
-    g.strokeStyle = "#fff"; g.lineWidth = wide; g.lineCap = "butt";
-    for (let i = -1; i <= RAIL.bay; i++) {
-      const x = (i + 0.5) * gap, lean = leanOf((i + RAIL.bay) % RAIL.bay);
-      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
-      if (lean) { g.beginPath(); g.moveTo(x + gap * (lean > 0 ? 0.8 : 0.2), 0); g.lineTo(x + gap * (lean > 0 ? 0.2 : 0.8), h); g.stroke(); }
-    }
+// The line a crown stands on (crown.js, off the roof plans): four straight sides and four round corners, as points about `step`
+// metres apart, each { x, z, nx, nz (the way in, square to the screen), s (metres along) }. The corners are rounder than the
+// crown leans in, so the screen never crosses itself however high it rises.
+function crownLine(foot, step) {
+  const n = foot.length, out = []; let area = 0, s = 0;
+  foot.forEach((p, i) => { const q = foot[(i + 1) % n]; area += p[0] * q[1] - q[0] * p[1]; });
+  const w = Math.sign(area), C = foot.map(([x, z, r], i) => {
+    const p = foot[(i + n - 1) % n], q = foot[(i + 1) % n], la = Math.hypot(x - p[0], z - p[1]), lb = Math.hypot(q[0] - x, q[1] - z);
+    const a = [(x - p[0]) / la, (z - p[1]) / la], b = [(q[0] - x) / lb, (q[1] - z) / lb], turn = Math.acos(clamp(a[0] * b[0] + a[1] * b[1], -1, 1)), t = r * Math.tan(turn / 2);
+    return { r, turn, a0: Math.atan2(a[1], a[0]), from: [x - a[0] * t, z - a[1] * t], to: [x + b[0] * t, z + b[1] * t], dir: b };
   });
-  t.colorSpace = THREE.NoColorSpace;
-  t.wrapS = THREE.RepeatWrapping;
+  const put = (x, z, a) => { const l = out[out.length - 1]; if (l) s += Math.hypot(x - l.x, z - l.z); out.push({ x, z, nx: -Math.sin(a) * w, nz: Math.cos(a) * w, s }); };
+  C.forEach((c, i) => {
+    const m = Math.max(4, Math.ceil((c.r * c.turn) / step)), nx = -Math.sin(c.a0) * w, nz = Math.cos(c.a0) * w, ox = c.from[0] + nx * c.r, oz = c.from[1] + nz * c.r;
+    for (let k = 0; k < m; k++) { const a = c.a0 + (w * c.turn * k) / m; put(ox + Math.sin(a) * w * c.r, oz - Math.cos(a) * w * c.r, a); }
+    const d = C[(i + 1) % n], L = Math.hypot(d.from[0] - c.to[0], d.from[1] - c.to[1]), j = Math.max(1, Math.round(L / step)), a = Math.atan2(c.dir[1], c.dir[0]);
+    for (let k = 0; k < j; k++) put(c.to[0] + (c.dir[0] * L * k) / j, c.to[1] + (c.dir[1] * L * k) / j, a);
+  });
+  out.long = s + Math.hypot(out[0].x - out[out.length - 1].x, out[0].z - out[out.length - 1].z);
+  return out;
+}
+function railTex(small, name = "panel790") {
+  const t = new THREE.TextureLoader().load(`media/${name}${small ? "-small" : ""}.png`);
+  t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
   return t;
 }
-// points a step apart along a closed line
-function paced(ring, step) {
-  const n = ring.length, total = around(ring), count = Math.round(total / step), s = total / count, out = [];
-  let seg = 0, from = 0, len = Math.hypot(ring[1][0] - ring[0][0], ring[1][1] - ring[0][1]);
-  for (let k = 0; k < count; k++) {
-    const d = k * s;
-    while (d > from + len && seg < n - 1) { from += len; seg++; const a = ring[seg], b = ring[(seg + 1) % n]; len = Math.hypot(b[0] - a[0], b[1] - a[1]); }
-    const a = ring[seg], b = ring[(seg + 1) % n], f = len ? (d - from) / len : 0;
-    out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+// points every `step` metres along a ring (the panel joints), with the direction of the ring there
+function along(ring, n) {
+  const L = around(ring), out = []; let i = 0, acc = 0;
+  for (let k = 0; k < n; k++) {
+    const want = (k * L) / n;
+    for (;;) { const a = ring[i % ring.length], b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (acc + l >= want || i > ring.length * 2) { const u = l ? (want - acc) / l : 0; out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2(b[1] - a[1], b[0] - a[0])]); break; }
+      acc += l; i++; }
   }
   return out;
 }
-// The rods themselves, for the floor the visitor is on: each a slim five-sided bar from the floor to the handrail.
-function rodsGeo(ring) {
-  const pts = paced(ring, RAIL.step), n = pts.length, top = RAIL.h - RAIL.thick, r = RAIL.rod, S = 5, pos = [], nor = [], idx = [];
-  const rod = (ax, az, bx, bz) => {
-    const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, top, dz), tx = dx / l, ty = top / l, tz = dz / l, base = pos.length / 3;
-    let ux = 1 - tx * tx, uy = -tx * ty, uz = -tx * tz;
-    const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
-    const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
-    for (let k = 0; k < S; k++) {
-      const a = (k / S) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), nx = ux * c + vx * s, ny = uy * c + vy * s, nz = uz * c + vz * s;
-      pos.push(ax + nx * r, ny * r, az + nz * r, bx + nx * r, top + ny * r, bz + nz * r);
-      nor.push(nx, ny, nz, nx, ny, nz);
-    }
-    for (let k = 0; k < S; k++) { const a = base + k * 2, b = base + ((k + 1) % S) * 2; idx.push(a, b, a + 1, b, b + 1, a + 1); }
-  };
-  pts.forEach((p, i) => {
-    const q = pts[(i + 1) % n], lean = leanOf(i), at = (f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f];
-    rod(p[0], p[1], p[0], p[1]);
-    if (lean) { const foot = at(lean > 0 ? 0.2 : 0.8), head = at(lean > 0 ? 0.8 : 0.2); rod(foot[0], foot[1], head[0], head[1]); }
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setIndex(idx);
-  return g;
-}
-// The handrail: a flat bar lying on the heads of the rods, all the way round the floor.
-function barGeo(edge) {
-  const a = grow(edge, -(RAIL.inset - RAIL.bar / 2)), b = grow(edge, -(RAIL.inset + RAIL.bar / 2)), y0 = RAIL.h - RAIL.thick, y1 = RAIL.h, n = a.length, pos = [], idx = [];
+// A steel tube all the way round the floor along the panels: the handrail at the top, and the one at the foot.
+function barGeo(edge, y0, y1, w = RAIL.tubeW) {
+  const a = grow(edge, w / 2), b = grow(edge, -w / 2), n = a.length, pos = [], idx = [];
   const strip = (A, ya, B, yb) => {
     const base = pos.length / 3;
     for (let i = 0; i <= n; i++) { const p = A[i % n], q = B[i % n]; pos.push(p[0], ya, p[1], q[0], yb, q[1]); }
@@ -556,7 +586,7 @@ export function createSection(canvas, shade) {
   // Day and night. After dark the sun becomes a low moon, the homes are lit from inside, whatever gives off light is
   // turned up, and the photograph of the surroundings is darkened with a scatter of lights. An imitation, not a record.
   const C = (hex) => new THREE.Color(hex);
-  const sunDay = C("#fff1dc"), sunNight = C("#9db6ea"), skyDay = C("#fff3e2"), skyNightOut = C("#33436f"), skyNightIn = C("#ffcf9c"), lampDay = C("#ffe9cf"), lampNight = C("#ffc78a"), sunDusk = C("#ff9a55"), hemiDusk = C("#e6b79e"), ceilDay = C("#ffffff"), ceilNight = C("#a98a68"), mixC = C("#000");
+  const sunDay = C("#fff1dc"), sunNight = C("#9db6ea"), skyDay = C("#fff3e2"), skyNightOut = C("#33436f"), skyNightIn = C("#ffcf9c"), lampDay = C("#ffe9cf"), lampNight = C("#ffc78a"), sunDusk = C("#ff9a55"), hemiDusk = C("#e6b79e"), ceilDay = C("#ffffff"), ceilNight = C("#a98a68"), mixC = C("#000"), mixD = C("#000"), skyIn = C("#f4f6fa");   // skyIn: daylight in a room is whiter than the sun outside
   const glows = [];   // [material, strength by day, strength by night]
   const glowing = (m, k = 2.6) => { if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0) glows.push([m, m.emissiveIntensity, m.emissiveIntensity * k]); return m; };
   let nightK = 0, roomNight = 0;
@@ -567,8 +597,8 @@ export function createSection(canvas, shade) {
   let roomSide = -1, roomReady = false;
   const hemi = new THREE.HemisphereLight("#fff3e2", "#6b4a3a", 0.3);   // kept low, so the sun and its shadows shape the model
   scene.add(hemi);
-  const groundOut = new THREE.Color("#6b4a3a"), groundIn = new THREE.Color("#c9b299");
-  const sun = new THREE.DirectionalLight("#fff1dc", 3.0); sun.position.set(-210, 235, 85); sun.target.position.set(0, 40, 0);   // from the left, so the taller tower throws its shadow across the garden
+  const groundOut = new THREE.Color("#6b4a3a"), groundIn = new THREE.Color("#d3c8bb");
+  const sun = new THREE.DirectionalLight("#fff1dc", 3.0); sun.position.set(190, 235, 95); sun.target.position.set(0, 40, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -100, right: 100, top: 125, bottom: -115, near: 20, far: 640 });
@@ -577,26 +607,30 @@ export function createSection(canvas, shade) {
   scene.add(sun, sun.target);
   // Over the whole site the sun stands high. For a visitor inside a floor it is lower, so it reaches in through the
   // glass, and its shadows are drawn finely for that one floor.
-  const sunLow = new THREE.Vector3(-210, 128, 85).normalize();
+  // The day starts with a morning sun in the east, on the side of the pool, the garden and the courts, so the towers throw their
+  // shade away from them; as evening comes it crosses over to the west, where the glow of the sunset is.
+  const sunWay = new THREE.Vector3();
+  const sunFrom = (high, east) => sunWay.set(lerp(-204, 190, east), high + 60 * Math.sin(Math.PI * east), lerp(84, 95, east));
   let sunFor = "";
-  function aimSun(key, x, y, z) {
+  function aimSun(place, x, y, z) {
+    const east = 1 - smooth(clamp((nightK - 0.08) / 0.42)), key = place + "|" + Math.round(east * 40);
     if (sunFor === key) return;
     sunFor = key;
     const sc = sun.shadow.camera;
-    if (key === "deck" || key === "plaza") {   // the whole deck, or the plaza, with the towers' shadows across it
-      if (key === "deck") sun.position.set(-206, 211, 81); else sun.position.set(x + 105, 235, z + 75);   // over the plaza a morning sun, clear of the tower
+    if (place === "deck" || place === "plaza") {   // the whole deck, or the plaza, with the towers' shadows across it
+      sun.position.copy(sunFrom(220, east)); if (place === "plaza") sun.position.x += x;
       sun.target.position.set(x, y, z);
       Object.assign(sc, { left: -50, right: 50, top: 46, bottom: -46, near: 20, far: 640 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.12;
-    } else if (!key) {
-      sun.position.set(-198, 235, 85); sun.target.position.set(12, 40, 0);
-      Object.assign(sc, { left: -100, right: 100, top: 125, bottom: -115, near: 20, far: 640 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
+    } else if (!place) {
+      sun.position.copy(sunFrom(235, east)); sun.target.position.set(0, 40, 0);
+      Object.assign(sc, { left: -105, right: 105, top: 125, bottom: -115, near: 20, far: 640 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.35;
     } else {
-      sun.target.position.set(x, y, z); sun.position.set(x, y, z).addScaledVector(sunLow, 58);
+      sun.target.position.set(x, y, z); sun.position.set(x, y, z).addScaledVector(sunFrom(128, east).normalize(), 58);
       Object.assign(sc, { left: -28, right: 28, top: 28, bottom: -28, near: 18, far: 98 }); sun.shadow.bias = -0.0003; sun.shadow.normalBias = small ? 0.05 : 0.025;
     }
     sc.updateProjectionMatrix();
   }
-  const fill = new THREE.DirectionalLight("#9fb0e0", 0.22); fill.position.set(180, 120, -140); scene.add(fill);
+  const fill = new THREE.DirectionalLight("#9fb0e0", 0.22); fill.position.set(-180, 120, -140); scene.add(fill);
   const lit = (m) => { m.castShadow = m.receiveShadow = true; return m; };
   const clipped = (o) => glowing(new THREE.MeshStandardMaterial({ clippingPlanes: [cut], clipShadows: true, envMapIntensity: 0.2, ...o }));
 
@@ -836,7 +870,6 @@ export function createSection(canvas, shade) {
   life.actors.add(signsOut.group);
 
   // ---- Towers ---------------------------------------------------------------
-  const lattice = latticeTex();
   // walls: painted pure white (RAL 9010) as the designer schedules, with a little shade towards the floor so rooms read from
   // inside. The studios' own paint and the bathroom paint are thin linings over these walls (fitout.js).
   const wallTex = canvasTex(8, 256, (g, w, h) => {
@@ -855,8 +888,8 @@ export function createSection(canvas, shade) {
   const linerAll = new THREE.MeshStandardMaterial({ color: "#a9c9d6", roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: [cut] });
   const stoneAll = clipped({ color: "#dccdb8", roughness: 0.9 });
   const tileAll = clipped({ map: tileTex, roughness: 0.85 });
-  const terracottaAll = clipped({ color: "#b9673f", roughness: 0.8, side: THREE.DoubleSide });
-  const railAll = clipped({ color: RAIL.color, alphaMap: railTex(), transparent: true, depthWrite: false, roughness: 0.5, metalness: 0.15, envMapIntensity: 0.5, side: THREE.DoubleSide });
+  const terracottaAll = clipped({ color: "#8f5844", roughness: 0.8, side: THREE.DoubleSide });
+  const railAll = clipped({ color: RAIL.color, alphaMap: railTex(small), alphaTest: 0.5, roughness: 0.5, metalness: 0.15, envMapIntensity: 0.5, side: THREE.DoubleSide });
   const copperAll = clipped({ color: RAIL.color, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.5, side: THREE.DoubleSide });
   const slabMat = new THREE.MeshStandardMaterial({ color: "#b5a898", roughness: 1 });
   const underAll = clipped({ color: "#f0e0cc", roughness: 0.95, side: THREE.BackSide });   // the underside of the balcony slabs, seen from the podium and the street
@@ -872,7 +905,7 @@ export function createSection(canvas, shade) {
   const dayK = { value: 0 }, corner = cornerShade(renderer, small);
 
   const towers = TOWERS.map((t) => {
-    const L = layout(t), H = t.floors * FH, tex = planTextures(t, L), hw = t.w / 2, hd = t.d / 2;
+    const L = layout(t), H = t.H, tex = planTextures(t, L), hw = t.w / 2, hd = t.d / 2;
     const field = daylightField(L, t.w, t.d, PAD), place = new THREE.Vector4(t.x, t.z, Math.cos(t.rot), Math.sin(t.rot)), lightOf = (m) => daylit(m, field, place, dayK);
     // each tower has its own cutting plane, so one can be opened at a floor while the other stands whole beside it
     const tcut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), tabove = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -890,60 +923,302 @@ export function createSection(canvas, shade) {
     const tglass = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
     const glassMap = glassTex(t), glassMat = new THREE.MeshStandardMaterial({ map: glassMap, emissiveMap: glassMap, emissive: "#ffb46a", emissiveIntensity: 0, roughness: 0.16, metalness: 0.55, envMapIntensity: 1.25, side: THREE.DoubleSide, clippingPlanes: [tglass], clipShadows: true });
     glows.push([glassMat, 0, 0.55]);   // after dark the homes behind the glass are lit
-    const glassWall = lit(new THREE.Mesh(shell(glassRing, 0, H), glassMat));
+    const glassWall = lit(new THREE.Mesh(shell(glassRing, 7, H - SLAB), glassMat));   // from +7.00: the podium's ground storey, with its restaurants, runs under the tower
     glassWall.userData.far = true; glassWall.userData.unseen = true;   // not counted when the shade in corners is worked out: indoors it is cut away at the floor
     g.add(glassWall);
-    const f0 = Math.round(DECK / FH), n = t.floors - f0 + 1;
-    const perFloor = (geo, mat, count = n) => {
-      const m = lit(new THREE.InstancedMesh(geo, mat, count));
-      for (let i = 0; i < count; i++) { dummy.position.set(0, (f0 + i) * FH, 0); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }
-      g.add(m);
-      return m;
-    };
-    perFloor(plate(skinRing, null, [glassRing]), tile);                                           // balcony floors
+    // every level its own slab: the sheets' balcony edges step in as the tower rises, and their bumps move from floor to floor
+    const f0 = 7, kTop = t.floors, ys = t.ys;   // floor 7 is level 2, the first with balconies
+    const lineAt = (k) => edgeOf(t, Math.min(k, kTop));                  // the railing line as the sheets draw it
+    const midRing = lineAt(Math.round((f0 + kTop) / 2));                 // a middle level's, for what is drawn once for the whole tower
+    const slabOf = new Map(), ringAt = (k) => { if (k > kTop) return roofRing; const r = lineAt(k); if (!slabOf.has(r)) slabOf.set(r, grow(r, -RAIL.out)); return slabOf.get(r); };   // the slab edge, 70 mm inside it
+    // the roof's slab has the crown's own line, just inside the screen that hangs past it
+    const CR = CROWN[TOWERS.indexOf(t)], crownFoot = crownLine(CR.foot, 0.4), CY = H - CR.low, roofRing = crownFoot.map((p) => [p.x + p.nx * 0.22, p.z + p.nz * 0.22]);
+    const stackOn = (at, make, k0, k1) => { const parts = []; for (let k = k0; k <= k1; k++) parts.push(make(at(k)).translate(0, ys[k], 0)); return mergeAll(parts); };
+    const stack = (make, k0 = f0, k1 = kTop + 1) => stackOn(ringAt, make, k0, k1);
+    const put = (geo, mat) => { const m = lit(new THREE.Mesh(geo, mat)); g.add(m); return m; };
+    // the open floor wears its own level's slab: its floor reaches the edge of that level's balcony, inside the railing, and
+    // the ceiling seen while walking is the slab of the level above, so both line up with the balconies around them
+    const ringFor = (k) => (k >= f0 ? ringAt(k) : skinRing), plates = new Map();
+    const plateAt = (r) => { if (!plates.has(r)) plates.set(r, plate(r, tex.uv)); return plates.get(r); };
+    const inHole = grow(glassRing, -1.2), holeOf = (r) => [r === roofRing ? inHole : glassRing];   // the crown's round corners cut inside the glass line's square ones
+    put(stack((r) => plate(r, null, holeOf(r))), tile);                                          // balcony floors
     // the underside is painted plaster: darker towards the glass, with small downlights, lit after dark
     const sx = skinRing.map((v) => v[0]), sz = skinRing.map((v) => v[1]), ux = Math.min(...sx), uz = Math.min(...sz), us = Math.max(Math.max(...sx) - ux, Math.max(...sz) - uz), UN = small ? 1024 : 2048;
-    const soffit = plate(skinRing, (x, z) => [(x - ux) / us, 1 - (z - uz) / us], [glassRing]).translate(0, -SLAB, 0);
+    const soffit = stack((r) => plate(r, (x, z) => [(x - ux) / us, 1 - (z - uz) / us], holeOf(r)).translate(0, -SLAB, 0));
     const paint = (night) => canvasTex(night ? UN / 2 : UN, night ? UN / 2 : UN, (g, w) => {
       const k = w / us, path = (r, o = 0) => { g.beginPath(); r.forEach(([x, z], i) => { const X = (x - ux) * k + o, Z = (z - uz) * k; if (i) g.lineTo(X, Z); else g.moveTo(X, Z); }); g.closePath(); };
       g.fillStyle = night ? "#000" : "#fff"; g.fillRect(0, 0, w, w); g.lineJoin = "round";
       if (!night) {
         for (const [reach, a] of [[7, 0.6], [2.6, 0.45], [0.7, 0.55]]) { g.save(); g.shadowColor = `rgba(38,24,16,${a})`; g.shadowBlur = reach * k; g.shadowOffsetX = 4 * w; path(glassRing, -4 * w); g.fill(); g.restore(); }   // only the blur falls on the picture
       }
-      const line = grow(skinRing, -0.8); let left = 1;
+      const line = grow(midRing, -0.8); let left = 1;   // set in from a middle level's own balcony edge
       line.forEach((a, i) => { const b = line[(i + 1) % line.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (; left < l; left += 2.4) { const x = (a[0] + ((b[0] - a[0]) * left) / l - ux) * k, z = (a[1] + ((b[1] - a[1]) * left) / l - uz) * k;
         if (night) { const p = g.createRadialGradient(x, z, 0, x, z, 1.1 * k); p.addColorStop(0, "#ffe2b4"); p.addColorStop(0.07, "#ffd49a"); p.addColorStop(0.1, "rgba(150,98,52,1)"); p.addColorStop(1, "rgba(60,36,16,0)"); g.fillStyle = p; g.fillRect(x - 1.1 * k, z - 1.1 * k, 2.2 * k, 2.2 * k); }
         else { g.beginPath(); g.arc(x, z, 0.085 * k, 0, 7); g.fillStyle = "#6d5a4c"; g.fill(); g.beginPath(); g.arc(x, z, 0.055 * k, 0, 7); g.fillStyle = "#fff6e6"; g.fill(); } }
         left -= l; });
     });
     under.map = paint(false); under.emissiveMap = paint(true); under.emissive.set("#ffffff"); under.emissiveIntensity = 0; glows.push([under, 0, 0.45]);
-    perFloor(soffit, under).name = "soffit";                   // and their underside, so each is a solid slab carried out from the building
-    perFloor(shell(skinRing, -SLAB, 0), terracotta);                                              // their terracotta edge
-    // balustrades: on every floor a handrail, and under it the rods as a picture of themselves; on the floor the visitor
-    // has chosen the rods are real ones instead (they ride with that floor, further down)
-    const railRing = grow(skinRing, -RAIL.inset);
-    const rails = perFloor(shell(railRing, 0, RAIL.h - RAIL.thick, Math.round(around(railRing) / (RAIL.step * RAIL.bay))), railMat, n - 1);
-    rails.castShadow = false;
-    perFloor(barGeo(skinRing), copper, n - 1);
-    const rods = lit(new THREE.Mesh(rodsGeo(railRing), copper));
+    put(soffit, under).name = "soffit";                   // and their underside, so each is a solid slab carried out from the building
+    put(stack((r) => shell(r, -SLAB, 0)), terracotta);                                              // their terracotta edge
+    // balustrades (FD-519): on every floor the CNC-cut panels, 790 mm each, between the handrail tube and the tube at the foot;
+    // the level above the technical floor has the 2500 mm panels of FD-521, which hang down over most of that floor. FD-521 is
+    // drawn for the 20-storey tower; no sheet draws the same spot on the 31-storey one, which is taken to be alike.
+    const kTall = ys.findIndex((y, k) => k && y > t.lv.tech), usual = [], RT = RAIL.tall;
+    for (let k = f0; k <= kTop; k++) if (k !== kTall) usual.push(k);
+    const panels = (ks, foot, w) => mergeAll(ks.map((k) => { const r = lineAt(k); return shell(r, foot + RAIL.tube, RAIL.top - RAIL.tube, Math.max(1, Math.round(around(r) / w))).translate(0, ys[k], 0); }));
+    const rails = put(panels(usual, RAIL.foot, RAIL.panel), railMat);
+    rails.castShadow = false; rails.count = 0;
+    const tallMat = own(railMat.clone()); tallMat.alphaMap = railTex(small, "panel2500");
+    const tallRail = lit(new THREE.Mesh(panels([kTall], RT.foot, RT.panel), tallMat)); tallRail.castShadow = false; rails.add(tallRail);
+    const tubes = (ks, foot) => ks.map((k) => mergeAll([barGeo(lineAt(k), RAIL.top - RAIL.tube, RAIL.top), barGeo(lineAt(k), foot, foot + RAIL.tube)]).translate(0, ys[k], 0));
+    put(mergeAll([...tubes(usual, RAIL.foot), ...tubes([kTall], RT.foot)]), copper);
+    {   // a 50 x 25 mm post at every joint between two panels
+      const joints = []; for (let k = f0; k <= kTop; k++) { const r = lineAt(k), tall = k === kTall; for (const j of along(r, Math.max(1, Math.round(around(r) / (tall ? RT.panel : RAIL.panel))))) joints.push([j, ys[k], tall ? RT.foot : RAIL.foot]); }
+      const posts = lit(new THREE.InstancedMesh(box, copper, joints.length));
+      joints.forEach(([[x, z, a], y, foot], i) => { const h = RAIL.top - foot - 2 * RAIL.tube; dummy.position.set(x, y + foot + RAIL.tube + h / 2, z); dummy.rotation.set(0, -a, 0); dummy.scale.set(RAIL.post[1], h, RAIL.post[0]); dummy.updateMatrix(); posts.setMatrixAt(i, dummy.matrix); });
+      posts.castShadow = false; g.add(posts);
+    }
+    let treeCut;   // the sheets with the trees cut into them, for the screens on the balconies too
+    {
+      // Tower B's corner screens (cornerb.js: its floor plans, and FD-522 under the crown) follow its railing, 0.11 m outside it, down
+      // from the crown to level 2. Its sheets draw no steel frames, so only the thin seams between the sheets are shown.
+      const tallT = t === TOWERS[0];
+      // Tower A's facade element (FD-519; its line on every level from FD-523..526): at each rounded corner six CNC-cut
+      // metal sheets on steel frames stand off the railing, and from level to level they lean out or in, so together they
+      // make the barrel the elevation draws, wide at the foot, slim at level 11, wider again at the top. The sheets run from
+      // each level's line to the next one's; the frames (200 x 100 mm at the ends, 150 x 100 mm between) stand at their joints.
+      // Level 2 draws the element only in part and level 20 is not drawn in full: the level-3 line is carried down to level 2,
+      // and the level-19 line up to level 20. The sheets' own cut is not drawn on these sheets: they wear the tree cut of the
+      // 2500 mm panel (FD-521), one 3 m repeat to 3 m of sheet.
+      const tex = railTex(small, "panel2500"); tex.wrapT = THREE.RepeatWrapping;
+      const sheetMat = own(clipped({ color: RAIL.color, alphaMap: tex, alphaTest: 0.5, roughness: 0.5, metalness: 0.15, envMapIntensity: 0.5, side: THREE.DoubleSide }));
+      const N = 30, U = 3, V = 2.5;
+      const resample = (line) => {
+        const cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+        const L = cum[cum.length - 1], out = []; let j = 0;
+        for (let i = 0; i <= N; i++) { const w = (i / N) * L; while (j < line.length - 2 && cum[j + 1] < w) j++; const u = (w - cum[j]) / (cum[j + 1] - cum[j] || 1); out.push([line[j][0] + (line[j + 1][0] - line[j][0]) * u, line[j][1] + (line[j + 1][1] - line[j][1]) * u]); }
+        return out;
+      };
+      const yOf = (lv) => ys[lv + 5];
+      // Under the crown both elevations spread the sheets out sideways along its foot, and there they end, tucked just inside the
+      // screen. On FD-519 the sheets' inner edge stands 2.2 m in from the crown's end at level 20, 3.0 m at 2.4 m below the roof,
+      // 4.2 m at 0.85 m below it and 6.6 m at the foot. FD-522's spread is in cornerb.js already; it is only laid onto the crown's line.
+      const last = ELEMENT[ELEMENT.length - 1], tuck = 0.12, long = crownFoot.long;
+      const onFoot = (s) => { s = ((s % long) + long) % long; let i = crownFoot.length - 1; while (i && crownFoot[i].s > s) i--; const p = crownFoot[i], q = crownFoot[(i + 1) % crownFoot.length], u = (s - p.s) / (((q.s - p.s) + long) % long || 1); return [lerp(p.x + p.nx * tuck, q.x + q.nx * tuck, u), lerp(p.z + p.nz * tuck, q.z + q.nz * tuck, u)]; };
+      const nearFoot = (c) => crownFoot.reduce((m, p) => { const d = Math.hypot(p.x - c[0], p.z - c[1]); return d < m[0] ? [d, p.s] : m; }, [1e9, 0])[1];
+      // a corner's chain part of the way (k, 0..1) to the crown's foot, where it reaches `half` metres each way round from the corner's middle
+      const toFoot = (step, k, half) => {
+        const chains = [], frames = step.chains.map((c, i) => {
+          const A = resample(c), s0 = nearFoot(A[0]), mid = nearFoot(A[N / 2]), way = Math.sign(((mid - s0 + long * 1.5) % long) - long / 2) || 1, end = Math.abs(((nearFoot(A[N]) - s0 + long * 1.5) % long) - long / 2);
+          const h = half || end / 2, m = half ? mid : s0 + (way * end) / 2, B = A.map((p, j) => { const q = onFoot(m + way * h * ((2 * j) / N - 1)); return [lerp(p[0], q[0], k), lerp(p[1], q[1], k)]; });
+          chains.push(B);
+          return step.frames[i].map((f) => B[A.reduce((b, p, j) => { const d = Math.hypot(p[0] - f[0], p[1] - f[1]); return d < b[0] ? [d, j] : b; }, [1e9, 0])[1]]);
+        });
+        return { chains, frames };
+      };
+      const steps = tallT ? CORNER_B.map((c) => (c.lv ? c : { ...toFoot(c, clamp(1 + c.up / 1.15)), y: CY + c.up })) : [{ lv: 2, chains: ELEMENT[0].chains, frames: ELEMENT[0].frames }, ...ELEMENT, { ...last, lv: last.lv + 1 },
+        { ...toFoot(last, 0.18, 5.5), y: H - 2.4 }, { ...toFoot(last, 0.45, 5.5), y: H - 0.85 }, { ...toFoot(last, 1, 5.5), y: CY }];
+      const pos = [], uv = [], idx = [], bars = [];
+      for (let s = 0; s + 1 < steps.length; s++) {
+        const a = steps[s], b = steps[s + 1], ya = a.y ?? yOf(a.lv), yb = b.y ?? yOf(b.lv);
+        for (let c = 0; c < 4; c++) {
+          const A = resample(a.chains[c]), B = resample(b.chains[c]), base = pos.length / 3;
+          let ua = 0, ub = 0;
+          for (let i = 0; i <= N; i++) {
+            if (i) { ua += Math.hypot(A[i][0] - A[i - 1][0], A[i][1] - A[i - 1][1]); ub += Math.hypot(B[i][0] - B[i - 1][0], B[i][1] - B[i - 1][1]); }
+            pos.push(A[i][0], ya, A[i][1], B[i][0], yb, B[i][1]); uv.push(ua / U, ya / V, ub / U, yb / V);
+            if (i) { const k = base + (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+          }
+          a.frames[c].forEach((f, i) => bars.push([f, b.frames[c][i], ya, yb, i === 0 || i === a.frames[c].length - 1]));
+        }
+      }
+      const sheets = new THREE.BufferGeometry();
+      sheets.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); sheets.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); sheets.setIndex(idx); sheets.computeVertexNormals();
+      const el = put(sheets, sheetMat); el.castShadow = true;
+      const frames = lit(new THREE.InstancedMesh(box, copper, bars.length)), q = new THREE.Vector3();
+      bars.forEach(([f0, f1, y0, y1, end], i) => {
+        dummy.position.set((f0[0] + f1[0]) / 2, (y0 + y1) / 2, (f0[1] + f1[1]) / 2); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+        dummy.lookAt(q.set(f1[0], y1, f1[1]));
+        dummy.scale.set(tallT ? 0.05 : end ? 0.2 : 0.15, tallT ? 0.03 : 0.1, Math.hypot(f1[0] - f0[0], y1 - y0, f1[1] - f0[1]));
+        dummy.updateMatrix(); frames.setMatrixAt(i, dummy.matrix);
+      });
+      g.add(frames);
+      treeCut = sheetMat;
+    }
+    // the technical floor: no homes and no balconies. The window wall runs on past it (FD-519); behind it the plant breathes
+    // through louvre grilles, where the technical floors' plans put them (L12-13-TEC-TB; FD-519 for the 20-storey tower's north
+    // side, 0.7 m wide). Their height, 1.05 m, is FD-519's.
+    {
+      const N = "N", S = "S", W = "W", E = "E", yc = t.lv.tech + 0.375, hh = 1.05, slats = [], backs = [];
+      const at2 = t === TOWERS[0]
+        ? [[W, -5.18, -0.83], [W, 1.29, 4.63], [E, -8.16, -5.4], [E, -3.47, -0.12], [E, 1.32, 3.65], [E, 9.08, 12.42], [S, -7.64, -5.34], [S, -3.22, 0.09], [S, 4.42, 7.76], [S, 8.8, 12.15]]
+        : [[N, 10.8, 11.5], [N, -3.35, -2.5]];
+      const gx = glassRing.map((p) => p[0]), gz = glassRing.map((p) => p[1]), lim = { W: Math.min(...gx), E: Math.max(...gx), N: Math.min(...gz), S: Math.max(...gz) };
+      for (const [s2, a, b] of at2) {
+        const flat = s2 === N || s2 === S, o = s2 === W || s2 === N ? -1 : 1, mid = (a + b) / 2, w = b - a;
+        const spot = (y, out, h, dep) => [flat ? mid : lim[s2] + o * out, y, flat ? lim[s2] + o * out : mid, flat ? w : dep, h, flat ? dep : w];
+        backs.push(spot(yc, 0.03, hh, 0.04));
+        for (let i = 0; i < 9; i++) slats.push(spot(yc - hh / 2 + (i + 0.5) * (hh / 9), 0.09, 0.03, 0.09));
+      }
+      const boxes = (list, mat) => { const m = lit(new THREE.InstancedMesh(box, mat, list.length)); list.forEach(([x, y, z, w, h, d], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(w, h, d); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }); m.castShadow = false; g.add(m); };
+      boxes(backs, own(clipped({ color: "#3b332d", roughness: 0.9 }))); boxes(slats, copper);
+    }
+    const rods = new THREE.Group();   // (the panels are fine enough to stay on the visitor's own floor too)
     rods.visible = false;
-    const fins = lit(new THREE.InstancedMesh(box, terracotta, L.fins.length));   // the walls between homes run out across the balconies
-    L.fins.forEach(([x1, z1, x2, z2], i) => {
-      dummy.position.set((x1 + x2) / 2, H / 2, (z1 + z2) / 2); dummy.rotation.set(0, Math.atan2(z1 - z2, x2 - x1), 0); dummy.scale.set(Math.hypot(x2 - x1, z2 - z1), H, 0.3);
-      dummy.updateMatrix(); fins.setMatrixAt(i, dummy.matrix);
-    });
-    g.add(fins);
-    // the roof: pavers inside a parapet, with the lift and stair core rising through it and plant beside it
-    const roof = lit(new THREE.Mesh(plate(glassRing), clipped({ color: "#a39484", roughness: 1 })));
+    // The walls between homes run out across the balconies, and the patterned screens (screens.js) stand across their ends, floor to
+    // ceiling, right behind the railing; the 20-storey tower's plans draw some on their own as well. Every level wears those of its own
+    // plan. The floor that is open shows the site's one plan, so it wears that plan's instead: a screen is never in front of the wrong room.
+    const SC = SCREENS[t === TOWERS[0] ? 0 : 1], solidsAt = new Map();
+    const inTo = (r, x, z) => { const e = 0.05, a = edgeDist(t, x - e, z, r) - edgeDist(t, x + e, z, r), b = edgeDist(t, x, z - e, r) - edgeDist(t, x, z + e, r), l = Math.hypot(a, b) || 1; return [a / l, b / l]; };
+    const screenLines = (k, home) => {   // the screens of a floor, each set back so that its nearest point stands 0.13 m inside that level's railing
+      const r = lineAt(k);
+      return SC.sets[home ? SC.home : SC.of[k - f0]].map((line) => {
+        const a = line[0], b = line[line.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+        let nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if (nx * mx + nz * mz > 0) { nx = -nx; nz = -nz; }   // towards the tower
+        const pts = [];   // a point at every panel joint, 0.57 m apart
+        line.forEach((p, i) => { if (!i) return pts.push(p); const q = line[i - 1], n = Math.max(1, Math.round(Math.hypot(p[0] - q[0], p[1] - q[1]) / 0.57)); for (let m = 1; m <= n; m++) pts.push([q[0] + ((p[0] - q[0]) * m) / n, q[1] + ((p[1] - q[1]) * m) / n]); });
+        let d = 0; for (let n = 0; n < 3; n++) d += Math.max(...pts.map(([x, z]) => edgeDist(t, x + nx * d, z + nz * d, r))) + 0.13;
+        return { pts: pts.map(([x, z]) => [x + nx * d, z + nz * d]), nx, nz };
+      });
+    };
+    const screensOf = (ks, home) => {
+      const pos = [], uv = [], idx = [], from = new Map();
+      const quad = (a, b, y0, y1, A, B, q) => { const n = pos.length / 3; pos.push(a[0], y0, a[1], b[0], y0, b[1], A[0], y1, A[1], B[0], y1, B[1]); uv.push(...q); idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); };
+      for (const k of ks) {
+        from.set(k, idx.length); const tech = t.lv.tech > ys[k] && t.lv.tech < ys[k + 1], next = tech && !home ? screenLines(k + 1) : null;
+        for (const { pts, nx, nz } of screenLines(k, home)) {
+          const y0 = ys[k] + 0.05, y1 = ys[k + 1] - SLAB, mid = (p) => [(p[0][0] + p[p.length - 1][0]) / 2, (p[0][1] + p[p.length - 1][1]) / 2], c = mid(pts);
+          // past the technical floor they lean over to meet the ones of the level above (FD-519)
+          const up = next?.find((s) => { const e = mid(s.pts); return Math.hypot(e[0] - c[0], e[1] - c[1]) < 1.2; }), u0 = up?.pts, flip = u0 && Math.hypot(u0[0][0] - pts[0][0], u0[0][1] - pts[0][1]) > Math.hypot(u0[0][0] - pts[pts.length - 1][0], u0[0][1] - pts[pts.length - 1][1]);
+          const top = pts.map((p, i) => { if (!u0) return p; let w = (i / (pts.length - 1)) * (u0.length - 1); if (flip) w = u0.length - 1 - w; const m = Math.min(u0.length - 2, Math.floor(w)); return [lerp(u0[m][0], u0[m + 1][0], w - m), lerp(u0[m][1], u0[m + 1][1], w - m)]; });
+          let u = (c[0] + c[1] + k) * 0.37;
+          pts.forEach((p, i) => {
+            if (i) { const q = pts[i - 1], v = u + Math.hypot(p[0] - q[0], p[1] - q[1]) / 3; quad(q, p, y0, y1, top[i - 1], top[i], [u, y0 / 2.5, v, y0 / 2.5, u, y1 / 2.5, v, y1 / 2.5]); u = v; }
+            // the post behind the joint, 25 x 57 mm: its two sides and its back, in the metal of an uncut spot of the sheet
+            const Y1 = y1, s = 0.0125, w = 0.057, at = (o, x, z) => [o[0] + x * -nz + z * nx, o[1] + x * nx + z * nz], S = [SOLID_U, SOLID_V, SOLID_U, SOLID_V, SOLID_U, SOLID_V, SOLID_U, SOLID_V];
+            for (const [x0, z0, x1, z1] of [[-s, 0.004, -s, w], [-s, w, s, w], [s, w, s, 0.004]]) quad(at(p, x0, z0), at(p, x1, z1), y0 - 0.05, Y1, at(top[i], x0, z0), at(top[i], x1, z1), S);
+          });
+        }
+      }
+      from.set("end", idx.length);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      return { geo, from };
+    };
+    const finsOf = (k) => {   // a floor's walls, from the glass out to where its plan ends them, by the railing
+      const r = lineAt(k), y0 = ys[k], y1 = ys[k + 1];
+      return SC.walls[SC.of[k - f0]].map(([x, z]) => {
+        const [ix, iz] = inTo(r, x, z), flat = Math.abs(ix) > Math.abs(iz), vx = flat ? Math.sign(ix) : 0, vz = flat ? 0 : Math.sign(iz);
+        let a = -0.6; while (a < 2 && edgeDist(t, x + vx * a, z + vz * a, r) > -0.2) a += 0.05;
+        let b = a; while (b < 6 && !inPoly(glassRing, x + vx * b, z + vz * b)) b += 0.05;
+        return finBox(x + (vx * (a + b)) / 2, z + (vz * (a + b)) / 2, flat ? 0 : Math.PI / 2, b - a, y0, y1);
+      });
+    };
+    const finBox = (x, z, turn, l, y0, y1) => new THREE.BoxGeometry(l, y1 - y0, 0.3).rotateY(turn).translate(x, (y0 + y1) / 2, z);
+    const homeFins = (k) => {   // the same for the plan the site shows
+      const r = lineAt(k);
+      return L.fins.map(([x1, z1, x2, z2]) => {
+        const l0 = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / l0, uz = (z2 - z1) / l0;
+        let l = 0.2; while (l < 8 && edgeDist(t, x1 + ux * (l + 0.05), z1 + uz * (l + 0.05), r) < -0.2) l += 0.05;
+        return finBox(x1 + (ux * l) / 2, z1 + (uz * l) / 2, Math.atan2(z1 - z2, x2 - x1), l, ys[k], ys[k + 1]);
+      });
+    };
+    // one drawing for the whole tower, in two parts: what is below the open floor and what is above it; the open floor has its own
+    const levels = []; for (let k = f0; k <= kTop; k++) levels.push(k);
+    const split = (geo, from, mat) => { const over = new THREE.BufferGeometry(); for (const n in geo.attributes) over.setAttribute(n, geo.attributes[n]); over.setIndex(geo.index); return { a: put(geo, mat), b: put(over, mat), own: put(new THREE.BufferGeometry(), mat), from }; };
+    const scr = screensOf(levels), finFrom = new Map(), finParts = []; let nf = 0;
+    for (const k of levels) { finFrom.set(k, nf); for (const f of finsOf(k)) { finParts.push(f); nf += 36; } } finFrom.set("end", nf);
+    const finGeo = mergeAll(finParts); finGeo.setIndex(Array.from({ length: nf }, (_, i) => i));
+    const layers = [split(scr.geo, scr.from, treeCut), split(finGeo, finFrom, terracotta)], ownAt = new Map();
+    const openLevel = (k) => {
+      const on = k >= f0 && k <= kTop;
+      if (on && !ownAt.has(k)) ownAt.set(k, [screensOf([k], true).geo, mergeAll(homeFins(k))]);
+      layers.forEach(({ a, b, own, from }, i) => {
+        const end = from.get("end"), s = on ? from.get(k) : end, e = on ? from.get(k < kTop ? k + 1 : "end") : end;
+        a.geometry.setDrawRange(0, s); b.geometry.setDrawRange(e, end - e); b.visible = e < end; own.visible = on; if (on) own.geometry = ownAt.get(k)[i];
+      });
+    };
+    openLevel(-1);
+    // the open floor's screens, as boxes a visitor cannot walk through
+    const screenSolids = (k) => {
+      if (k < f0 || k > kTop) return [];
+      if (!solidsAt.has(k)) solidsAt.set(k, screenLines(k, true).flatMap(({ pts }) => pts.slice(1).map((p, i) => { const q = pts[i]; return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; })));
+      return solidsAt.get(k);
+    };
+    // the roof: pavers out to the crown, with the lift and stair core rising through it and plant beside it
+    const roof = lit(new THREE.Mesh(plate(roofRing), clipped({ color: "#a39484", roughness: 1 })));
     roof.position.y = H + 0.02; g.add(roof);
-    g.add(lit(new THREE.Mesh(shell(skinRing, H, H + 1.15), terracotta)));
     const roofBox = (x, z, w, hh, d, mat) => { const m = lit(new THREE.Mesh(box, mat)); m.position.set(x, H + hh / 2, z); m.scale.set(w, hh, d); g.add(m); };
     roofBox((L.core[0] + L.core[2]) / 2, (L.core[1] + L.core[3]) / 2, L.core[2] - L.core[0], 3.3, L.core[3] - L.core[1], stone);
     roofBox(-t.w * 0.26, t.d * 0.2, t.w * 0.13, 1.5, t.d * 0.14, plantMat);
     roofBox(t.w * 0.25, -t.d * 0.21, t.w * 0.16, 1.7, t.d * 0.12, plantMat);
-    const [c0, c1, ph] = t.crown;
-    g.add(new THREE.Mesh(shell(grow(skinRing, 0.15), H, (u) => H + c0 + c1 * Math.sin(u * Math.PI * 2 + ph), 9),
-      glowing(new THREE.MeshStandardMaterial({ map: lattice, emissiveMap: lattice, emissive: "#ffb574", emissiveIntensity: 0.5, transparent: true, alphaTest: 0.25, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.5, clippingPlanes: [tcut], clipShadows: true }), 3.6)));
+    // the crown (sheet DD-DR-A-FD-522; the 20-storey tower's from FD-519's elevation): a screen of powder-coated aluminium cut
+    // in the same flowing pattern as the railings, on 200 x 200 mm steel posts about 2.2 m apart with a standing seam at each
+    // (FD-522's level 32 plan: 160 mm seams between 2.04 m sheets), leaning in as it rises as far as its ends do in the
+    // elevation, and capped by a coping. Its top follows the elevations' lines (crown.js): the 31-storey tower's, seen from the
+    // west, is high at the north-west and south-east corners and low at the south-west; the 20-storey tower's, seen from the
+    // north, is high to the east and falls to the west. The tree cut itself is FD-521's (the crown's own perforation is not drawn).
+    // It stands on its own line off the roof plans (L21-TA; FD-522's level 32 plan), smooth and round-cornered, not on the
+    // balconies' line below, and every part of it leans straight in from there: L22-TA draws its top 3 m in at the high corner.
+    const wide = crownFoot.map((p) => (CR.axis === "z" ? p.z : p.x)), deep = crownFoot.map((p) => p.x), pad = CR.lean * (CR.low + CR.read);
+    const U0 = Math.min(...wide) + pad, U1 = Math.max(...wide) - pad, X0 = Math.min(...deep), X1 = Math.max(...deep), Z0 = Math.min(...crownFoot.map((p) => p.z)), Z1 = Math.max(...crownFoot.map((p) => p.z));
+    const prof = (arr, u) => { const T = CR.t; u = clamp(u, T[0], T[T.length - 1]); let i = 0; while (i < T.length - 2 && T[i + 1] < u) i++; return lerp(arr[i], arr[i + 1], (u - T[i]) / (T[i + 1] - T[i])); };
+    const ease = (v) => v * v * (3 - 2 * v);
+    const at = (p, y, back = 0) => { const d = CR.lean * (y - CY) + back; return [p.x + p.nx * d, y, p.z + p.nz * d]; };
+    // the elevations give the height where the top edge itself stands, leaned in
+    const topAt = ([x, , z]) => CR.axis === "z" ? lerp(prof(CR.W, (z - U0) / (U1 - U0)), prof(CR.E, (z - U0) / (U1 - U0)), ease(clamp((x - X0 - 2) / (X1 - X0 - 4)))) : prof(CR.P, (x - U0) / (U1 - U0));
+    const topOf = (p) => { let y = H + 5; for (let i = 0; i < 12; i++) y = topAt(at(p, y)); return y; };
+    crownFoot.forEach((p) => { p.top = topOf(p); });
+    const phi = Math.atan(CR.lean), [capW, capH] = CR.cap, cN = crownFoot.length;
+    const cpos = [], cuv = [], cidx = [];
+    crownFoot.concat([{ ...crownFoot[0], s: crownFoot.long }]).forEach((p, i) => {
+      const y1 = p.top - capH * 0.7;   // up into the coping
+      cpos.push(...at(p, CY), ...at(p, y1)); cuv.push(p.s / 3, CY / 2.5, p.s / 3, y1 / 2.5);
+      if (i) { const k = (i - 1) * 2; cidx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+    });
+    const screenGeo = new THREE.BufferGeometry();
+    screenGeo.setAttribute("position", new THREE.Float32BufferAttribute(cpos, 3)); screenGeo.setAttribute("uv", new THREE.Float32BufferAttribute(cuv, 2)); screenGeo.setIndex(cidx); screenGeo.computeVertexNormals();
+    const crownCut = railTex(small, "panel2500"); crownCut.wrapT = THREE.RepeatWrapping;
+    const screen = lit(new THREE.Mesh(screenGeo, own(clipped({ color: RAIL.color, alphaMap: crownCut, alphaTest: 0.5, roughness: 0.5, metalness: 0.2, envMapIntensity: 0.5, side: THREE.DoubleSide })))); g.add(screen);
+    {   // the coping (FD-522, head detail): one closed box all the way round, square to the leaning screen and 40 mm proud of it
+      const cap = [], capIdx = [], edge = (p, across, down) => { const a = across - 0.04, q = at(p, p.top), d = a * Math.cos(phi) - down * Math.sin(phi); return [q[0] + p.nx * d, q[1] - a * Math.sin(phi) - down * Math.cos(phi), q[2] + p.nz * d]; };
+      const corners = [[0, 0], [capW, 0], [capW, capH], [0, capH]];
+      corners.forEach((A, f) => { const B = corners[(f + 1) % 4], m = cap.length / 3; crownFoot.forEach((p, i) => { cap.push(...edge(p, ...A), ...edge(p, ...B)); const k = m + i * 2, l = m + ((i + 1) % cN) * 2; capIdx.push(k, k + 1, l, k + 1, l + 1, l); }); });   // each face has its own points, so its edges are crisp
+      const capGeo = new THREE.BufferGeometry(); capGeo.setAttribute("position", new THREE.Float32BufferAttribute(cap, 3)); capGeo.setIndex(capIdx); capGeo.computeVertexNormals();
+      g.add(lit(new THREE.Mesh(capGeo, own(clipped({ color: "#8a6040", roughness: 0.45, metalness: 0.3 })))));
+    }
+    { // the posts behind the screen and the standing seam on its face, every 2.2 m (FD-522, level 32 plan)
+      const P = Array.from({ length: Math.round(crownFoot.long / 2.2) }, (_, i, a) => { const s = (i * crownFoot.long) / Math.round(crownFoot.long / 2.2); return crownFoot.reduce((b, p) => (Math.abs(p.s - s) < Math.abs(b.s - s) ? p : b)); });
+      const bars = lit(new THREE.InstancedMesh(box, copper, P.length * 2)), up = new THREE.Vector3(), side = new THREE.Vector3(), out = new THREE.Vector3(), M = new THREE.Matrix4();
+      P.forEach((p, i) => {
+        for (const [k, back, w, d, y0] of [[0, 0.2, 0.2, 0.2, H], [1, -0.04, 0.16, 0.06, CY]]) {
+          const b = at(p, y0, back), q = at(p, p.top - capH, back), l = Math.hypot(q[0] - b[0], q[1] - b[1], q[2] - b[2]);
+          up.set(q[0] - b[0], q[1] - b[1], q[2] - b[2]).normalize(); side.set(-p.nz, 0, p.nx); out.crossVectors(side, up).normalize();
+          M.makeBasis(side.multiplyScalar(w), up.multiplyScalar(l), out.multiplyScalar(d)).setPosition((b[0] + q[0]) / 2, (b[1] + q[1]) / 2, (b[2] + q[2]) / 2); bars.setMatrixAt(i * 2 + k, M);
+        }
+      });
+      g.add(bars);
+    }
+    // the channel letters (FD-522 elevation 6: JABALI 1540 mm high over a 6.09 m run, 70 mm gap, TOWERS 600 mm over 3.95 m), on
+    // the crown's face where each elevation puts them: the 31-storey tower's west face near its north end, the 20-storey
+    // tower's north face towards its east end; standing 0.45 m proud on their supports
+    const S = CR.sign, faces = crownFoot.filter((p) => CR.axis === "z" ? p.x < (X0 + X1) / 2 : p.z < (Z0 + Z1) / 2);
+    const want = U0 + S.t * (U1 - U0);
+    const sp = faces.reduce((a, p) => Math.abs((CR.axis === "z" ? p.z : p.x) - want) < Math.abs((CR.axis === "z" ? a.z : a.x) - want) ? p : a);
+    const HOOK = 0.25;   // room under the line for the hook of the J, as a share of the letters' height
+    const letters = (text, font, spacing) => { const draw = (g2, w, hh) => { const h = hh / (1 + HOOK); g2.setTransform(1, 0, 0, 1, 0, 0);
+      g2.clearRect(0, 0, w, hh); g2.fillStyle = "#fff3e4"; g2.textAlign = "center"; g2.textBaseline = "alphabetic";
+      if ("letterSpacing" in g2) g2.letterSpacing = spacing; g2.font = font; const m = g2.measureText(text), s2 = Math.min(w / m.width, h / (m.actualBoundingBoxAscent || h));
+      g2.setTransform(s2, 0, 0, s2, w / 2, h); g2.fillText(text, 0, 0);
+    }, tex = canvasTex(1024, 320, draw);
+      document.fonts?.load(font, text).then(() => { draw(tex.image.getContext("2d"), 1024, 320); tex.needsUpdate = true; }, () => {});   // drawn again once its own typeface has come
+      return tex; };
+    const n = [sp.nx, sp.nz], tilt = phi;
+    for (const [text, font, spacing, top, bot, wd] of [["JABALI", "200px Marcellus, Georgia, serif", "0px", S.jt, S.jb, S.jw], ["TOWERS", '500 200px Jost, "Segoe UI", sans-serif', "40px", S.tt, S.tb, S.tw]]) {
+      const tex = letters(text, font, spacing), mat = glowing(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: "#fff0d8", emissiveIntensity: 0.3, transparent: true, alphaTest: 0.3, roughness: 0.4, metalness: 0.3, clippingPlanes: [tcut] }), 2.4);
+      const low = bot - (top - bot) * HOOK, y = (top + low) / 2, c = at(sp, y, -0.45), m = new THREE.Mesh(new THREE.PlaneGeometry(wd, top - low), mat);
+      m.position.set(c[0], c[1], c[2]); m.lookAt(c[0] - n[0] * Math.cos(tilt), c[1] + Math.sin(tilt), c[2] - n[1] * Math.cos(tilt)); g.add(m);
+    }
 
     // the floor the cut is passing through: its walls, its floor finish, the picked home and the labels
     const level = new THREE.Group();
@@ -955,7 +1230,7 @@ export function createSection(canvas, shade) {
     });
     lit(walls);
     level.add(walls, new THREE.Mesh(shell(glassRing, 0, WH), linerMat));
-    const floor = new THREE.Mesh(plate(skinRing, tex.uv), lightOf(new THREE.MeshStandardMaterial({ map: tex.floor, roughness: 0.58, envMapIntensity: 0.3 })));
+    const floor = new THREE.Mesh(plate(skinRing, tex.uv), floorFinish(lightOf(new THREE.MeshStandardMaterial({ map: tex.floor, roughness: 0.58, envMapIntensity: 0.3 })), tex.kinds, L.glass, place));
     floor.position.y = 0.03; floor.receiveShadow = true;
     const hl = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.pick["1br"], transparent: true, depthWrite: false, toneMapped: false })); hl.name = "pick"; const hlTop = hl.clone(); hlTop.material = hl.material.clone(); hlTop.material.depthTest = false; hlTop.renderOrder = 3; hlTop.visible = false; level.add(hlTop);
     const topUv = TOP["t" + TOWERS.indexOf(t)], overT = overhead(plate(skinRing, (x, z) => [x / topUv.w + 0.5, 0.5 - z / topUv.h]), "t" + TOWERS.indexOf(t), 0); g.add(overT.mesh);
@@ -973,20 +1248,22 @@ export function createSection(canvas, shade) {
     // what the cutting plane leaves behind: dark wall tops inside a floor, a solid plate inside a slab
     const wallCap = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.wall, transparent: true, alphaTest: 0.4, toneMapped: false }));
     const slabCap = new THREE.Mesh(plate(skinRing), slabMat);
-    const edge = new THREE.Mesh(shell(grow(skinRing, 0.2), -0.08, 0.08), new THREE.MeshBasicMaterial({ color: "#ffe6c2", side: THREE.DoubleSide, toneMapped: false }));
+    const edge = new THREE.Mesh(shell(grow(midRing, 0.2), -0.08, 0.08), new THREE.MeshBasicMaterial({ color: "#ffe6c2", side: THREE.DoubleSide, toneMapped: false }));
     g.add(wallCap, slabCap, edge);
 
     // the rest of the tower, still to come: one faint loop per floor
-    const gp = [], pts = skinRing.filter((_, i) => i % 3 === 0);
-    for (let f = 1; f <= t.floors; f++) pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; gp.push(p[0], f * FH, p[1], q[0], f * FH, q[1]); });
+    const gp = [], pts = midRing.filter((_, i) => i % 3 === 0);
+    for (let f = 2; f <= t.floors + 1; f++) pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; gp.push(p[0], ys[f], p[1], q[0], ys[f], q[1]); });
     pts.forEach((p, i) => { if (i % 3 === 0) gp.push(p[0], 0, p[1], p[0], H, p[1]); });
     const ghost = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(gp, 3)), new THREE.LineBasicMaterial({ color: "#f0a763", transparent: true, opacity: 0.16, clippingPlanes: [tabove] }));
     g.add(ghost);
 
     // the light that marks a level while the visitor scrolls up and down the tower
+    // (it wears the balcony line of the level it stands on)
     const glow = (out, y0, y1, opacity) => {
-      const m = new THREE.Mesh(shell(grow(skinRing, out - 0.35), y0, y1), new THREE.MeshBasicMaterial({ color: "#ffd9a3", transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-      m.userData.o = opacity; m.renderOrder = 4;
+      const made = new Map(), at = (r) => { if (!made.has(r)) made.set(r, shell(grow(r, out - 0.35), y0, y1)); return made.get(r); };
+      const m = new THREE.Mesh(at(midRing), new THREE.MeshBasicMaterial({ color: "#ffd9a3", transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+      m.userData.o = opacity; m.userData.at = at; m.renderOrder = 4;
       return m;
     };
     const band = new THREE.Group();
@@ -999,11 +1276,15 @@ export function createSection(canvas, shade) {
 
     // where a visitor stands to look out from each home: on its balcony, facing away from the tower. Kept as an angle
     // round the floor (th) and the way they face (fa), in order round the tower, so the view can step on to the next home's side.
+    const openScreens = screenLines(Math.round((f0 + kTop) / 2), true).map((q) => q.pts);
     const stand = {}, ring = [], o = TOWERS.find((q) => q !== t);
     for (const u of L.units) {
       const [ux, uz] = u.at, side = Math.abs(ux) / hw > Math.abs(uz) / hd;
       const ex = side ? Math.sign(ux) * (hw - 0.6) : ux, ez = side ? uz : Math.sign(uz) * (hd - 0.6), th = Math.atan2(ex, ez);
       const spot = { th, fa: th + turnTo(th, side ? Math.sign(ux) * Math.PI / 2 : uz > 0 ? 0 : Math.PI) };
+      // a screen of its balcony straight ahead: a step or two along the railing, so the view goes past it
+      const ahead = (q) => { const [x, z] = edgeAt(t, q, 0.6, midRing), dx = Math.sin(spot.fa), dz = Math.cos(spot.fa); return Math.min(9, ...openScreens.flat().map(([a, b]) => ((a - x) * dx + (b - z) * dz > -0.5 ? Math.abs((a - x) * dz - (b - z) * dx) : 9))); };
+      if (ahead(th) < 0.6) { let d = 0; while (d < 0.2 && ahead(th + d) < 1 && ahead(th - d) < 1) d += 0.01; spot.th += ahead(th + d) >= 1 ? d : -d; }
       ring.push(spot);
       // of the homes of one type, the visitor is shown the one that looks away from the other tower
       const open = (Math.sin(spot.fa + t.rot) * (t.x - o.x) + Math.cos(spot.fa + t.rot) * (t.z - o.z)) / Math.hypot(t.x - o.x, t.z - o.z);
@@ -1030,7 +1311,7 @@ export function createSection(canvas, shade) {
     const paneIs = (v) => (r, s, c, g, m) => { if (m.uniforms?.pane) { m.uniforms.pane.value = v; m.uniformsNeedUpdate = true; } };
     pane.visible = false; pane.onBeforeRender = paneIs(1); pane.onAfterRender = paneIs(2); level.add(pane);
 
-    return { t, L, H, tex, level, hl, hlTop, over: overT, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, lid, furn, fit, signs, field, lines, liner: linerMat, glass: tglass, hh: 0, rails, rods, pane, f0, railAt: -1 };
+    return { t, openLevel, screenSolids, screens: [], L, H, tex, level, hl, hlTop, over: overT, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, lid, furn, fit, signs, field, lines, floorM: floor, finWalls: L.fins.map(([x1, z1, x2, z2]) => { const l = Math.hypot(x2 - x1, z2 - z1), X = x1 + ((x2 - x1) / l) * 8, Z = z1 + ((z2 - z1) / l) * 8; return [Math.min(x1, X) - 0.15, Math.min(z1, Z) - 0.15, Math.max(x1, X) + 0.15, Math.max(z1, Z) + 0.15]; }), ringFor, lineAt, plateAt, kAt: -1, liner: linerMat, glass: tglass, hh: 0, rails, rods, pane, f0, railAt: -1 };
   });
 
   function setText(names) {
@@ -1045,6 +1326,10 @@ export function createSection(canvas, shade) {
 
   // ---- Free rotation: drag anywhere on the picture ---------------------------
   let yaw = 0, pitch = 0, lookYaw = 0, lookPitch = 0, looking = false, drag = null, active = false;
+  // zoom: 1 as the page frames it; above 1 the camera backs away until the whole tower is in view, below 1 it comes in
+  // closer (inside a home, the view narrows). It goes back to 1 whenever the way of looking changes.
+  let zoom = 1, zoomGoal = 1, zoomMode = "";
+  const pinch = new Map(), zoomBy = (f) => { zoomGoal = clamp(zoomGoal * f, 0.35, 4); };
   // walking a floor: where the visitor stands (metres from the centre of the plate), which way they face, and where they were asked to go
   let liftAt = -1, liftT = null, ride = null;   // the lift car the visitor stands in; a ride under way: { T, car, go, stage, t }
   let strolling = false, wasOut = false, blink = 0, outY = DECK + 1.62, arrive = -1;   // out on the podium; just gone in or out; the blink that covers it; eye height there; the tower whose lift brought them
@@ -1052,6 +1337,30 @@ export function createSection(canvas, shade) {
   // the realistic rooms: the home's spots (with plan metres lx, lz), the one stood on, the one just left (offered
   // again once the visitor is well clear of it), the one in the picture, how far it has faded in, how long still
   let realKey = "", realSpots = [], ringSpots = [], realAt = null, realLeft = null, realShown = null, realK = 0, realIdle = 0, realBusy = false;
+  // one press on a spot, on its ring or on its sign, goes straight there: what is on the screen is held as a still, the
+  // visitor is stood exactly where the picture was taken, facing as it does, and the still fades off the new room
+  let hopTo = null, veilK = 0, veilNew = false, spotHome = "", ringTags = [];
+  const veil = document.createElement("canvas"), veilInk = veil.getContext("2d");
+  veil.id = "veil"; veil.setAttribute("aria-hidden", "true"); canvas.after(veil);
+  function goSpot(s, x = W / 2, y = Hh / 2) {
+    if (!s || !walking || ride || (s === realAt && !hopTo)) return;
+    hopTo = { s, at: performance.now() }; goal = null; faceTo = null; veil.style.transformOrigin = `${x}px ${y}px`;
+    if (!s.asked) fetchReal(s);
+  }
+  // the ring under a press: its disc or the light that stands on it, on the screen, so a far one is as easy to press as a near one
+  const pin = new THREE.Vector3();
+  function ringAt(x, y) {
+    let best = null, bd = 1;
+    rings.forEach((r, i) => {
+      if (!r.visible) return;
+      const at = (h) => { pin.copy(r.position); pin.y += h; pin.project(camera); return pin.z < 1 ? [(pin.x + 1) / 2 * W, (1 - pin.y) / 2 * Hh] : null; };
+      const a = at(0), b = at(0.75); if (!a || !b) return;
+      const far = r.position.distanceTo(camera.position), R = Math.max(24, 0.5 * (Hh / 2) * camera.projectionMatrix.elements[5] / far);
+      const k = clamp(((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / Math.max(1, (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2)), d = Math.hypot(x - a[0] - k * (b[0] - a[0]), y - a[1] - k * (b[1] - a[1])) / R;
+      if (d < bd) { bd = d; best = ringSpots[i]; }
+    });
+    return best;
+  }
   const keys = {}, KEYS = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "tl", ArrowRight: "tr", KeyA: "sl", KeyD: "sr" };
   const api = { onDouble: null };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -1061,7 +1370,7 @@ export function createSection(canvas, shade) {
     const r = aimRay(x, y);
     let best = null;
     TOWERS.forEach((t, i) => {
-      const c = Math.cos(t.rot), sn = Math.sin(t.rot), H = t.floors * FH;
+      const c = Math.cos(t.rot), sn = Math.sin(t.rot), H = t.H;
       const ox = (r.origin.x - t.x) * c - (r.origin.z - t.z) * sn, oz = (r.origin.x - t.x) * sn + (r.origin.z - t.z) * c;
       const dx = r.direction.x * c - r.direction.z * sn, dz = r.direction.x * sn + r.direction.z * c;
       let t0 = 0, t1 = Infinity;
@@ -1070,7 +1379,7 @@ export function createSection(canvas, shade) {
         const a = (lo - o) / d, b = (hi - o) / d;
         t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
       }
-      if (t0 <= t1 && (!best || t0 < best.at)) best = { tower: i, at: t0, floor: clamp(Math.floor((r.origin.y + r.direction.y * t0) / FH) + 1, 1, t.floors) };
+      if (t0 <= t1 && (!best || t0 < best.at)) best = { tower: i, at: t0, floor: floorOf(t, r.origin.y + r.direction.y * t0) };
     });
     const k = (DECK - r.origin.y) / r.direction.y;   // the podium's deck, where no tower stands in front of it
     if (k > 0 && (!best || k < best.at) && inPoly(deck.rim, r.origin.x + r.direction.x * k, r.origin.z + r.direction.z * k)) best = { tower: -1, at: k, floor: 0 };
@@ -1078,8 +1387,25 @@ export function createSection(canvas, shade) {
     if (g > 0 && (!best || g < best.at) && plaza.heightAt(r.origin.x + r.direction.x * g, r.origin.z + r.direction.z * g) !== null) best = { tower: -2, at: g, floor: 0 };
     return best;
   }
+  // ctrl + wheel (and a trackpad's pinch, which arrives as one) zooms; inside a home, where the page does not scroll, the plain wheel does
+  addEventListener("wheel", (e) => {
+    if (!active || !(e.ctrlKey || walking || looking) || (e.target instanceof Element && e.target.closest("#menu,.modal,.panel,.dock,#planCard"))) return;
+    e.preventDefault(); zoomBy(Math.exp(clamp(e.deltaY, -120, 120) * (e.ctrlKey ? 0.01 : 0.0025)));
+  }, { passive: false });
+  // two fingers on a touch screen: pinch to zoom
+  addEventListener("pointerdown", (e) => { if (active && e.pointerType === "touch") pinch.set(e.pointerId, [e.clientX, e.clientY]); });
+  addEventListener("pointermove", (e) => {
+    if (!pinch.has(e.pointerId)) return;
+    const was = [...pinch.values()], d0 = was.length === 2 ? Math.hypot(was[0][0] - was[1][0], was[0][1] - was[1][1]) : 0;
+    pinch.set(e.pointerId, [e.clientX, e.clientY]);
+    if (was.length !== 2) return;
+    const now = [...pinch.values()], d1 = Math.hypot(now[0][0] - now[1][0], now[0][1] - now[1][1]);
+    if (d0 > 10 && d1 > 10) { zoomBy(d0 / d1); drag = null; }   // two fingers apart: in; together: out
+  });
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, (e) => pinch.delete(e.pointerId));
+  addEventListener("touchmove", (e) => { if (active && e.touches.length === 2 && !(e.target instanceof Element && e.target.closest(".panel,.dock,.modal,#menu"))) e.preventDefault(); }, { passive: false });
   addEventListener("pointerdown", (e) => {
-    if (!active || !(e.target instanceof Element) || e.target.closest("button,a,input,label,.panel,.dock,#planCard,#modes,#sky,#sides,#pad,#car,.modal,#top,footer")) return;
+    if (!active || pinch.size > 1 || !(e.target instanceof Element) || e.target.closest("button,a,input,label,.panel,.dock,#planCard,#modes,#sky,#sides,#pad,#car,.modal,#top,footer")) return;
     drag = { x: e.clientX, y: e.clientY, id: e.pointerId, mouse: e.pointerType === "mouse", moved: 0 };
   });
   addEventListener("pointermove", (e) => {
@@ -1104,42 +1430,43 @@ export function createSection(canvas, shade) {
     if (!d || e.pointerId !== d.id || d.moved > 8) return;
     const now = performance.now(), twice = lastTap && now - lastTap.at < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 34;
     lastTap = twice ? null : { at: now, x: e.clientX, y: e.clientY };
-    if (walking) {   // a press on the floor: walk to that spot
+    if (walking) {   // a press on a ring goes straight to its room; one on the floor walks there
+      const on = ringAt(e.clientX, e.clientY); if (on) return goSpot(on, e.clientX, e.clientY);
+      hopTo = null;
       const r = aimRay(e.clientX, e.clientY), y0 = camera.position.y - 1.57;
       if (r.direction.y > -0.04) return;
       if (strolling) {   // the deck has several heights: the first floor the press meets
         for (const y of yard.levels) {
           const k = (y - r.origin.y) / r.direction.y, X = r.origin.x + r.direction.x * k, Z = r.origin.z + r.direction.z * k, at = k > 0 && k < 60 ? yard.heightAt(X, Z) : null;
-          if (at !== null && Math.abs(at - y) < 0.08) { const s = realSpots.find((s) => Math.hypot(s.pos[0] - X, s.pos[1] - Z) < 0.9); goal = s ? { x: s.lx, z: s.lz, stuck: 0, real: s } : { x: X - yard.at.x, z: Z - yard.at.z, stuck: 0 }; if (s) realLeft = null; return; }
+          if (at !== null && Math.abs(at - y) < 0.08) { goal = { x: X - yard.at.x, z: Z - yard.at.z, stuck: 0 }; return; }
         }
         return;
       }
       const k = (y0 - r.origin.y) / r.direction.y, c = Math.cos(focus.rot), sn = Math.sin(focus.rot);
       const X = r.origin.x + r.direction.x * k - focus.x, Z = r.origin.z + r.direction.z * k - focus.z, lx = X * c - Z * sn, lz = X * sn + Z * c;
-      if (k < 45 && edgeDist(focus, lx, lz) < -0.3) {   // a press on or by a ring goes to its spot
-        const s = realSpots.find((s) => Math.hypot(s.lx - lx, s.lz - lz) < 0.6);
-        goal = s ? { x: s.lx, z: s.lz, stuck: 0, real: s } : { x: lx, z: lz, stuck: 0 };
-        if (s) realLeft = null;
-      }
+      if (k < 45 && edgeDist(focus, lx, lz, lineOf(towers[TOWERS.findIndex((t) => t.x === focus.x && t.z === focus.z)] || towers[0])) < 0) goal = { x: lx, z: lz, stuck: 0 };
     } else if (twice) api.onDouble?.(hit(e.clientX, e.clientY));   // a double press on a level goes straight inside it
   });
   addEventListener("pointercancel", () => (drag = null));
   addEventListener("keydown", (e) => {
     const k = KEYS[e.code];
     if (!walking || !k || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof Element && e.target.closest("input,textarea,select"))) return;
-    keys[k] = true; goal = null; e.preventDefault();
+    keys[k] = true; goal = hopTo = null; e.preventDefault();
   });
   addEventListener("keyup", (e) => { const k = KEYS[e.code]; if (k) keys[k] = false; });
   addEventListener("blur", () => { for (const k in keys) keys[k] = false; });
-  // keeps the visitor clear of the walls and inside the balustrade
+  // keeps the visitor clear of the walls and inside the balustrade. Every level has its own balcony line, so the edge is the one
+  // of the level stood on, and a visitor can come up to its railing: REACH metres from the slab's edge, which the rail stands 70 mm past
+  const REACH = 0.28, lineOf = (T) => T.ringFor(Math.max(1, T.kAt));
   // whether a visitor can stand at a point of a floor, doors taken as open; walls and furniture are looked up by square metre
   function canStand(T, x, z) {
-    const at = T.near ||= (() => { const m = new Map(), put = (rects, R) => { for (const q of rects) { const e = [...q, R - 0.02]; for (let i = Math.floor(q[0] - R); i <= Math.floor(q[2] + R); i++) for (let j = Math.floor(q[1] - R); j <= Math.floor(q[3] + R); j++) { const k = i * 1000 + j; m.has(k) ? m.get(k).push(e) : m.set(k, [e]); } } }; put(T.fit.solids, 0.16); put(T.L.walls, 0.27); return m; })();
+    const at = T.near ||= (() => { const m = new Map(), put = (rects, R) => { for (const q of rects) { const e = [...q, R - 0.02]; for (let i = Math.floor(q[0] - R); i <= Math.floor(q[2] + R); i++) for (let j = Math.floor(q[1] - R); j <= Math.floor(q[3] + R); j++) { const k = i * 1000 + j; m.has(k) ? m.get(k).push(e) : m.set(k, [e]); } } }; put(T.fit.solids, 0.16); put(T.L.walls, 0.27); put(T.finWalls, 0.2); return m; })();
     for (const [x0, z0, x1, z1, R] of at.get(Math.floor(x) * 1000 + Math.floor(z)) || []) { const dx = x - clamp(x, x0, x1), dz = z - clamp(z, z0, z1); if (dx * dx + dz * dz < R * R) return false; }
-    return edgeDist(T.t, x, z) + 0.55 < 0.02;
+    for (const [x0, z0, x1, z1] of T.screens) if (Math.hypot(x - clamp(x, x0, x1), z - clamp(z, z0, z1)) < 0.14) return false;
+    return edgeDist(T.t, x, z, lineOf(T)) + REACH < 0.02;
   }
   function keepClear(T, x, z, way) {   // way: on a way that was found clear, only shut doors stop them
-    const d0 = 0.05, gates = T.fit.gates();
+    const d0 = 0.05, gates = T.fit.gates(), e = lineOf(T);
     const clear = (rects, R) => {
       for (const [x0, z0, x1, z1] of rects) {
         const cx = clamp(x, x0, x1), cz = clamp(z, z0, z1), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
@@ -1155,10 +1482,10 @@ export function createSection(canvas, shade) {
       clear(gates, 0.27);          // doors that are shut
       if (way) continue;
       clear(T.fit.solids, 0.16);   // furniture, with a little less room kept than from a wall
-      clear(T.L.walls, 0.27);
-      const over = edgeDist(T.t, x, z) + 0.55;
+      clear(T.L.walls, 0.27); clear(T.finWalls, 0.2); clear(T.screens, 0.16);
+      const over = edgeDist(T.t, x, z, e) + REACH;
       if (over > 0) {
-        const nx = edgeDist(T.t, x + d0, z) - edgeDist(T.t, x - d0, z), nz = edgeDist(T.t, x, z + d0) - edgeDist(T.t, x, z - d0), l = Math.hypot(nx, nz) || 1;
+        const nx = edgeDist(T.t, x + d0, z, e) - edgeDist(T.t, x - d0, z, e), nz = edgeDist(T.t, x, z + d0, e) - edgeDist(T.t, x, z - d0, e), l = Math.hypot(nx, nz) || 1;
         x -= (nx / l) * over; z -= (nz / l) * over;
       }
     }
@@ -1274,7 +1601,7 @@ export function createSection(canvas, shade) {
     return [mx, mz, f || side];
   }
 
-  const floorAt = (struct) => Math.min(TOWERS[0].floors, Math.floor((struct * HTOP) / FH));
+  const floorAt = (struct) => floorOf(TOWERS[0], struct * HTOP) - 1;
 
   // s: { vis, model, struct, pick, shift, lift, dir, mx }   vis fades the dark backdrop, model the model on it.
   // pick: null while the towers rise, or { tower, floor, type, open, top, walk, view, side, label } in the home finder:
@@ -1288,7 +1615,7 @@ export function createSection(canvas, shade) {
   const smooth = (k) => k * k * (3 - 2 * k);
   function set(s) {
     if (s.vis < 0.004) {
-      if (live) { live = false; active = false; looking = walking = strolling = wasOut = false; walkKey = ""; goal = null; drag = null; yaw = pitch = lookYaw = lookPitch = 0; canvas.style.opacity = shade.style.opacity = 0; canvas.style.visibility = "hidden"; document.body.classList.remove("cutting"); }
+      if (live) { live = false; active = false; looking = walking = strolling = wasOut = false; walkKey = ""; goal = hopTo = null; veilK = 0; veil.style.opacity = 0; drag = null; yaw = pitch = lookYaw = lookPitch = 0; canvas.style.opacity = shade.style.opacity = 0; canvas.style.visibility = "hidden"; document.body.classList.remove("cutting"); }
       return;
     }
     const p = s.pick, pod = !!p && !!p.podium, walk = !!p && !!p.walk, stroll = walk && pod, view = !!p && !!p.view && !walk && !pod, open = !!p && (!!p.open || walk) && !view, top = open && !walk && !!p.top;
@@ -1300,11 +1627,14 @@ export function createSection(canvas, shade) {
       live = true; canvas.style.visibility = "visible";
       h = p ? HTOP : s.struct * HTOP; homeK = p ? 1 : 0; openK = viewK = walkK = topK = bandK = 0; podK = pod ? 1 : 0; cityK = p && panoState === 2 ? 1 : 0;
       for (const T of towers) T.hh = h;
-      if (p) bandY = eyeY = (p.floor - 1) * FH;
+      if (p) bandY = eyeY = TOWERS[p.tower].ys[p.floor];
     }
     const moved0 = pod && yard !== (p.ground ? plaza : deck); if (moved0) yard = p.ground ? plaza : deck;
     const hop = walk && walking && (stroll !== wasOut || (stroll && moved0));   // from a floor out to the podium, or back in: a blink, not a flight through walls
     wasOut = strolling = stroll;
+    if (!walk || hop) { hopTo = null; veilK = 0; }
+    if (veilNew) veilNew = false; else veilK = Math.max(0, veilK - Math.min(gap, 0.05) / 0.6);   // it starts to fade only once the new room has been drawn
+    veil.style.opacity = smooth(veilK); if (veilK && !noMotion) veil.style.transform = `scale(${1.1 - 0.1 * smooth(veilK)})`;
     if (hop) { blink = 1; realK = 0; realAt = realLeft = null; goal = null; } else blink = Math.max(0, blink - gap / 0.5);
     shade.style.opacity = s.vis; canvas.style.opacity = (s.model ?? s.vis) * (1 - smooth(blink));
     if (active !== s.vis > 0.5) { active = s.vis > 0.5; document.body.classList.toggle("cutting", active); }
@@ -1316,7 +1646,7 @@ export function createSection(canvas, shade) {
     if (walking !== walk) { walking = walk; steerF = steerT = 0; for (const k in keys) keys[k] = false; if (!walk) { walkKey = ""; goal = null; } }
 
     // where the cut is: it follows the scroll while the towers rise, and glides to the chosen floor when a home is opened
-    const yFloor = pod ? yard.y : p ? (p.floor - 1) * FH : 0;
+    const yFloor = pod ? yard.y : p ? TOWERS[p.tower].ys[p.floor] : 0;
     const want = p ? (open && !pod ? yFloor + (walk ? WH - 0.02 : CUT_AT) : HTOP) : s.struct * HTOP;   // a plan is cut at table height; to walk the floor its walls stand to the ceiling
     h = lerp(h, want, pace(p ? 0.085 : 0.35));
     if (hop || Math.abs(h - want) < 0.01) h = want;
@@ -1331,7 +1661,7 @@ export function createSection(canvas, shade) {
     cityU.night.value = nt; realNight.value = nt;
     for (const [m, d, n] of glows) m.emissiveIntensity = lerp(d, n, nt);
     sun.color.lerpColors(sunDay, sunNight, nt).lerp(sunDusk, dusk * 0.75); sun.intensity = lerp(3.0, 0.75, nt); fill.intensity = lerp(0.22, 0.07, nt);
-    renderer.toneMappingExposure = lerp(1.12 + 0.1 * smooth(clamp(walkK)), 1.0, nt);   // indoors the eye opens up a little
+    renderer.toneMappingExposure = lerp(1.12 + 0.24 * smooth(clamp(walkK)) * (1 - podK), 1.0, nt);   // indoors the eye opens up a little
 
     // the real surroundings come in for the home finder
     cityK = lerp(cityK, p && panoState === 2 ? 1 : 0, pace(0.06));
@@ -1353,15 +1683,22 @@ export function createSection(canvas, shade) {
       const was = T.hh, mine = !p || p.tower === i;
       if (p) { const w = pod ? (open && !walk ? DECK + CUT_AT : HTOP) : mine ? want : HTOP; if (hop) T.hh = w; T.hh = lerp(T.hh, w, pace(walk && walkK > 0.9 ? 0.3 : 0.085)); if (Math.abs(T.hh - w) < 0.01) T.hh = w; } else T.hh = h;   // inside a floor the lift is quick
       const hh = T.hh;
-      T.cut.constant = hh; T.above.constant = -hh;
-      const done = hh >= T.H, f = Math.min(T.t.floors - 1, Math.floor(hh / FH)), y0 = f * FH, inWall = hh - y0 < WH;
+      // inside a home (or zoomed far out from it) the tower above stays standing, so from a balcony the slabs, railings and crown overhead are there;
+      // only the glass stops at the visitor's floor (its own plane), and the open floor's furniture belongs to that floor alone
+      const roofed = mine && !!p && !pod && ((walk && walkK > 0.9) || (!walk && !view && zoom > 2.2));   // also when zoomed far out: the whole tower
+      T.cut.constant = roofed ? HTOP : hh; T.above.constant = -hh;
+      const done = hh >= T.H, f = floorOf(T.t, hh) - 1, y0 = T.t.ys[f + 1], inWall = hh - y0 < WH;
       T.level.visible = !done; T.level.position.y = y0;
-      T.wallCap.visible = !done; T.slabCap.visible = false; T.edge.visible = !done && walkK < 0.4;   // the plan stays drawn at the cut the whole way up, so it never blinks between floors
+      if (T.kAt !== f + 1) {   // a new level: its own floor outline, and the slab above it for the ceiling
+        T.kAt = f + 1; T.openLevel(T.kAt); T.screens = T.screenSolids(T.kAt); const fl = T.plateAt(T.ringFor(f + 1)), cl = T.plateAt(T.ringFor(f + 2));
+        T.floorM.geometry = T.lines.geometry = T.hl.geometry = T.hlTop.geometry = fl; T.ceil.geometry = T.lid.geometry = cl;
+      }
+      T.wallCap.visible = !done && !roofed; T.slabCap.visible = false; T.edge.visible = !done && walkK < 0.4;   // the plan stays drawn at the cut the whole way up, so it never blinks between floors
       T.wallCap.position.y = T.slabCap.position.y = hh - 0.01; T.edge.position.y = hh;
       T.ghost.visible = (cityK < 0.5 || ((mine || pod) && open)) && walkK < 0.3;
       const sel = !!p && mine && !done && !pod, inside = mine && !done && !pod ? walkK : 0;
       // the chosen floor wears real rods, and its picture of them steps aside
-      const near = sel && f >= T.f0 ? f - T.f0 : -1;
+      const near = -1;
       T.rods.visible = near >= 0;
       if (near !== T.railAt) {
         for (const [i, k] of [[T.railAt, 1], [near, 0]]) if (i >= 0 && i < T.rails.count) { dummy.position.set(0, (T.f0 + i) * FH, 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(k); dummy.updateMatrix(); T.rails.setMatrixAt(i, dummy.matrix); }
@@ -1372,7 +1709,7 @@ export function createSection(canvas, shade) {
       T.lines.visible = inside < 0.98; T.lines.material.opacity = 1 - inside;
       const caller = life.resident(T, dt, wx, wz, walk && mine && !done && !pod && !ride && !realBall.visible && inside > 0.5);
       if (T.fit.update(dt, wx, wz, walk && mine && !done && !pod, caller) || T.hh !== was || hop) stirred = true;
-      if (sel && (T.hh === was || !T.signs.mesh.visible)) T.signs.floor(f + 1);
+      if (sel && (T.hh === was || !T.signs.mesh.visible)) T.signs.floor(f + 1 - 5);   // the door numbers carry the architect's level
       T.liner.opacity = lerp(0.4, 0.12, inside); T.liner.roughness = lerp(0.08, 0.7, inside);
       T.glass.constant = inside > 0.5 ? Math.min(hh, y0) : hh;
       if (sel && T.hlType !== p.type) { T.hlType = p.type; T.hl.material.map = T.tex.pick[p.type]; T.hl.material.needsUpdate = true; }
@@ -1382,6 +1719,8 @@ export function createSection(canvas, shade) {
       T.band.visible = glowOn;
       if (glowOn) {
         T.band.position.y = bandY;
+        const onRing = T.lineAt(floorOf(T.t, bandY + 0.1));
+        for (const m of T.band.children) if (m.userData.at) m.geometry = m.userData.at(onRing);
         for (const m of T.band.children) m.material.opacity = (m.userData.o ?? 1) * bandK * (m === T.tag ? 1 : pulse);
         if (p.label && T.tagText !== p.label) {
           T.tagText = p.label;
@@ -1412,10 +1751,10 @@ export function createSection(canvas, shade) {
     if (p) focus = pod ? yard.at : TOWERS[p.tower];
     podK = hop ? (pod ? 1 : 0) : lerp(podK, pod ? 1 : 0, pace(0.07));
     const tall = W < Hh, T = towers[p ? p.tower : 0];
-    const wholeY = lerp(T.H * 0.5, yFloor, 0.12), pickY = lerp(wholeY, lerp(h, yard.y + 1, podK), openK), pickX = lerp(focus.x * 0.55, focus.x, openK), pickZ = lerp(focus.z * 0.55, focus.z, openK);
+    const reach = crownHi(TOWERS.indexOf(T.t)), fitK = reach / 114, wholeY = lerp(reach * 0.5, yFloor, 0.12), pickY = lerp(wholeY, lerp(h, yard.y + 1, podK), openK), pickX = lerp(focus.x * 0.55, focus.x, openK), pickZ = lerp(focus.z * 0.55, focus.z, openK);
     look.set(lerp(0, pickX, homeK), lerp(clamp(h - 9, 5, HTOP), pickY, homeK), lerp(0, pickZ, homeK));   // the camera climbs with the cut, so the plan at the cut stays in view
     const tk = smooth(clamp(topK));
-    let dist = lerp(lerp(tall ? 190 : 142, lerp(tall ? 285 : 232, tall ? 108 : 86, openK), homeK), tall ? 108 : 74, tk) * lerp(1, tall ? 1.6 : 1.62, podK * openK * (1 - tk));   // the podium is wider than a tower
+    let dist = lerp(lerp((tall ? 190 : 142) * (HTOP / 126), lerp((tall ? 285 : 232) * fitK, tall ? 108 : 86, openK), homeK), tall ? 108 : 74, tk) * lerp(1, tall ? 1.6 : 1.62, podK * openK * (1 - tk));   // the podium is wider than a tower
     const el = clamp(lerp(lerp(0.74, lerp(0.2, 0.95, openK), homeK), 1.5, tk) + pitch, 0.06, 1.52);
     lastEl = el;
     const azFree = lerp(tall ? 0.95 + s.struct * 0.35 : 0.4 + s.struct * 0.75, 0.95 - 0.12 * (s.dir || 1), homeK) + (s.mx || 0) * 0.12;   // from the south-east, where neither tower hides the other
@@ -1425,6 +1764,11 @@ export function createSection(canvas, shade) {
       const up = tall ? 0 : (0.085 - (s.lift || 0)) * high, side = s.shift * high * (W / Hh);
       dist = lerp(dist, far, tk); look.x = lerp(look.x, tall ? cx + up : cx + side, tk); look.z = lerp(look.z, tall ? cz - side : cz + up, tk);
     }
+    const zm = p ? (walk ? "w" : view ? "v" : top ? "t" : open ? "o" : "f") + p.tower + (pod ? "p" : "") : "";
+    if (zm !== zoomMode) { zoomMode = zm; zoomGoal = 1; }
+    zoom = lerp(zoom, zoomGoal, pace(0.15)); if (Math.abs(zoom - zoomGoal) < 0.002) zoom = zoomGoal;
+    dist *= zoom;
+    if (zoom > 1) look.y = lerp(look.y, reach * 0.48, clamp((zoom - 1) / 1.6) * homeK * (1 - podK));   // backing away, the camera turns to the middle of the tower
     const az = lerp(azFree, azPlan, tk) + yaw;
     camera.position.set(look.x + dist * Math.sin(az) * Math.cos(el), look.y + dist * Math.sin(el), look.z + dist * Math.cos(az) * Math.cos(el));
     const e = smooth(clamp(viewK)), c = Math.cos(focus.rot), sn = Math.sin(focus.rot);
@@ -1434,7 +1778,7 @@ export function createSection(canvas, shade) {
       // the balcony of the chosen home; `side` steps on round the tower, one home's balcony at a time
       const n = T.ring.length, i = T.ring.indexOf(T.stand[p.type] || T.ring[0]) + (p.side | 0), spot = T.ring[((i % n) + n) % n], turns = Math.floor(i / n) * 2 * Math.PI;
       vTh = lerp(vTh, spot.th + turns, pace(0.07)); vHead = lerp(vHead, spot.fa + turns, pace(0.07));
-      const [x, z] = ringAt(T.t, vTh, 0.95);
+      const [x, z] = ringAt(T.t, vTh, 0.6, T.ringFor(p.floor));   // by the railing of that level
       onFloor(x, z, eyeY + 1.62); facing(vHead + focus.rot + lookYaw, -0.1 + lookPitch, 80);
       camera.position.lerp(eye, e); look.lerp(aim, e);
     }
@@ -1478,6 +1822,10 @@ export function createSection(canvas, shade) {
         const [x, z] = goal?.real && Math.hypot(goal.x - wx, goal.z - wz) < 0.7 ? [wx + mx, wz + mz] : keepClear(T, wx + mx, wz + mz, goal?.sure);
         if (goal) goal.stuck = Math.hypot(x - wx, z - wz) < Math.hypot(mx, mz) * 0.25 ? goal.stuck + dt : 0;
         wx = x; wz = z;
+      }
+      if (T.stoodAt !== T.kAt && Math.abs(T.hh - want) < 0.011) {   // come to a level whose balcony is shallower: back inside its railing
+        T.stoodAt = T.kAt;
+        if (edgeDist(T.t, wx, wz, lineOf(T)) > -0.2) [wx, wz] = keepClear(T, wx, wz);
       }
       realStep(p, dt, !!(moved || (goal && goal.real !== realAt) || ride));
     }
@@ -1524,10 +1872,10 @@ export function createSection(canvas, shade) {
     dayK.value = wi * (1 - nt);
     const litK = Math.max(wi, openK * 0.9 * (1 - wo * 0.75));   // an open floor is lit from within too, so its plan still reads after dark
     hemi.intensity = lerp(0.3 + 1.4 * wi + 0.85 * wo, 0.28 + 0.62 * litK + 0.5 * wo, nt); hemi.groundColor.lerpColors(groundOut, groundIn, Math.max(w, litK * nt));
-    hemi.color.lerpColors(skyDay, mixC.lerpColors(skyNightOut, skyNightIn, litK), nt).lerp(hemiDusk, dusk * 0.5);
+    hemi.color.lerpColors(mixD.lerpColors(skyDay, skyIn, wi), mixC.lerpColors(skyNightOut, skyNightIn, litK), nt).lerp(hemiDusk, dusk * 0.5);
     if (stroll && walkK > 0.5) yard === plaza ? aimSun("plaza", yard.at.x, 0, yard.at.z) : aimSun("deck", yard.at.x - 2, DECK, yard.at.z); else if (walk && p && walkK > 0.5) aimSun(p.tower + ":" + T.level.position.y, focus.x, T.level.position.y + 1.4, focus.z); else aimSun("");
     const ew = Math.max(e, w);
-    const fov = lerp(lerp(fov0, tall ? 80 : 66, e), tall ? 84 : 72, w), near = w > 0.4 ? 0.12 : e > 0.4 ? 0.3 : 1;
+    const fov = lerp(lerp(fov0, tall ? 80 : 66, e), tall ? 84 : 72, w) * lerp(1, Math.min(1, zoom), ew), near = w > 0.4 ? 0.12 : e > 0.4 ? 0.3 : 1;
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
     camera.lookAt(look);
     dome.position.copy(camera.position);
@@ -1577,12 +1925,37 @@ export function createSection(canvas, shade) {
     life.actors.visible = pod && (!realBall.visible || !!realShown.out); if (pod) signsOut.open();
     life.tick(dt, nt, cityK * (1 - siteK), covered && realShown.out ? lifeEye : null, camera.position, pod ? (yard === plaza ? "plaza" : "deck") : "");
     if (covered) rings.forEach((r, i) => { if (r.visible) r.visible = pod || T.field.sees(wx, wz, ringSpots[i].lx, ringSpots[i].lz); });
+    // where the sign of every other spot of this home (or garden) floats: over its ring, seen through the walls, for it is the way to the next room
+    ringTags = [];
+    if (ringOn && !veilK) for (const s of realSpots) {
+      const far = Math.hypot(s.lx - wx, s.lz - wz); if (far < 0.55 || s.home !== spotHome) continue;
+      pin.set(s.pos[0], (pod ? yard.heightAt(...s.pos) ?? 0 : T.level.position.y) + (pod ? 1.4 : 1.2), s.pos[1]);
+      const side = pin.applyMatrix4(camera.matrixWorldInverse).x < 0 ? -1 : 1, front = pin.z < -0.2; pin.applyMatrix4(camera.projectionMatrix);
+      const seen = front && Math.abs(pin.x) < 1 && Math.abs(pin.y) < 1;   // one out of view waits at the edge of the screen it lies towards
+      ringTags.push({ id: s.id, name: s.name, x: (pin.x + 1) / 2 * W, y: (1 - pin.y) / 2 * Hh, far, side: seen ? 0 : side });
+    }
     pacePixels(gap, now, covered, stirred || (walk && w < 0.9985));
     // seen from above, the towers lie wholly under the picture of the site: once it is fully there (and the shadows are still) they need no drawing
     const under = siteK === 1 && !renderer.shadowMap.autoUpdate ? towerGroups.filter((g) => g.visible) : []; for (const g of under) g.visible = false;
     renderer.render(covered && !realShown.open ? realG : scene, camera);
     for (const g of under) g.visible = true;
     if (!covered && siteK < 1) corner.draw(scene, camera, Math.max(w, e) * (1 - realK) * (1 - siteK), T.cut, dt);
+    // the pressed spot, once its picture is here (or after three seconds without it: the picture then fades in over the model)
+    if (hopTo && walk && p && w > 0.9985 && (hopTo.s.tex || now - hopTo.at > 3000)) {
+      const s = hopTo.s, k = Math.min(1, 1600 / canvas.width); hopTo = null;
+      if (realSpots.includes(s)) {
+        veil.width = Math.round(canvas.width * k); veil.height = Math.round(canvas.height * k); veilInk.drawImage(canvas, 0, 0, veil.width, veil.height);
+        veilK = 1; veilNew = true; veil.style.opacity = 1; veil.style.transform = "none";
+        wx = s.lx; wz = s.lz; wa = Math.PI - (s.look ?? s.yaw) - (pod ? yard.at : focus).rot; wp = -0.06; goal = faceTo = realLeft = null; realIdle = 0;
+        if (pod) outY = (yard.heightAt(...s.pos) ?? outY - 1.62) + 1.62;
+        realAt = s; realK = s.tex ? 1 : 0; if (s.tex) realShown = s; spotHome = s.home;
+      }
+    }
+  }
+
+  function fetchReal(s) {
+    const max = renderer.capabilities.maxTextureSize; s.asked = realBusy = true;
+    return realPic(s, max).then((t) => { s.tex = t; if (s.out) realGlow(s).then((g) => (s.light = g)).catch(() => {}); }).catch(() => {}).finally(() => (realBusy = false));
   }
 
   // the realistic rooms of the home walked in: a visitor who stops near a spot glides on to it and the picture fades in;
@@ -1590,7 +1963,7 @@ export function createSection(canvas, shade) {
   function realStep(p, dt, moving, out) {   // out: on the podium, where the spots are placed round the garden
     const at = yard === plaza ? "plaza" : "deck", key = out ? at : p.tower + ":" + p.type;
     if (realKey !== key) {
-      realKey = key; realAt = realLeft = null; realIdle = 0;
+      realKey = key; realAt = realLeft = hopTo = null; realIdle = 0; spotHome = key;
       const o = out ? yard.at : focus, c = Math.cos(o.rot), sn = Math.sin(o.rot);
       realSpots = realOf(out ? at : p.tower).map((s) => { const dx = s.pos[0] - o.x, dz = s.pos[1] - o.z; return { ...s, lx: dx * c - dz * sn, lz: dx * sn + dz * c, tex: null }; }); ringSpots = [];
     }
@@ -1600,14 +1973,16 @@ export function createSection(canvas, shade) {
       const max = renderer.capabilities.maxTextureSize, held = realSpots.filter((s) => s.tex), away = (s) => Math.hypot(s.lx - wx, s.lz - wz);
       if (new Set(held.map((s) => s.tex)).size > 7) {   // only the nearest pictures are kept
         const last = [...new Set(held.map((s) => s.tex))].map((t) => [Math.min(...held.filter((s) => s.tex === t).map(away)), t]).sort((a, b) => b[0] - a[0])[0][1];
-        if (last !== realBall.material.map) { realDrop(held.find((s) => s.tex === last), max); for (const s of held) if (s.tex === last) { s.tex = null; s.asked = false; } }
+        if (last !== realBall.material.map && last !== hopTo?.s.tex) { realDrop(held.find((s) => s.tex === last), max); for (const s of held) if (s.tex === last) { s.tex = null; s.asked = false; } }
       }
       let next = null, far = out ? 90 : held.length > 6 ? 5 : 12;   // and only the rooms around are fetched
       for (const s of realSpots) if (!s.asked) { const d = Math.hypot(s.lx - wx, s.lz - wz); if (d < far) { far = d; next = s; } }
-      if (next) { next.asked = realBusy = true; realPic(next, max).then((t) => { next.tex = t; if (next.out) realGlow(next).then((g) => (next.light = g)).catch(() => {}); }).catch(() => {}).finally(() => (realBusy = false)); }
+      if (next) fetchReal(next);
     }
+    if (hopTo) return;
     let near = null, nd = Infinity;
     for (const s of realSpots) { const d = Math.hypot(s.lx - wx, s.lz - wz); if (d < nd) { nd = d; near = s; } }
+    if (near.home !== spotHome && (realAt || (nd < 3 && towers[p.tower]?.field.sees(wx, wz, near.lx, near.lz)))) spotHome = near.home;   // walked over into a neighbour's home
     if (realAt && Math.hypot(realAt.lx - wx, realAt.lz - wz) > 0.3) moving = true;   // stood elsewhere (a new floor plan, a jump)
     if (moving) { realIdle = 0; if (realAt) { realLeft = realAt; realAt = null; } } else realIdle += dt;
     if (realLeft) { const d = Math.hypot(realLeft.lx - wx, realLeft.lz - wz); if (d > 1.3 || (d < 0.2 && realIdle > 0.5) || (out && realIdle > 2.5)) realLeft = null; }   // also if the step was blocked; and outdoors, where water and railings are close, after a short stay
@@ -1621,7 +1996,11 @@ export function createSection(canvas, shade) {
     first: () => { if (walking && !ride && realSpots.length) walkKey = ""; },
     // for checking a room and for filming: stand the visitor at a spot on the open floor's plan (metres), facing a
     yard: () => ({ ...yard, off: towerOff, garden: yard.at }),
+    zoom: (f) => zoomBy(f),
     warp: (x, z, a = wa) => { wx = x; wz = z; wa = a; goal = null; },
+    // the spots one press away: those of the home (or the garden) the visitor is in, the one on the way to, and where the signs of those in view float
+    spots: () => ({ list: walking && !ride ? realSpots.filter((s) => s.home === spotHome) : [], to: hopTo?.s.id || "", tags: walking && !ride ? ringTags : [] }),
+    goSpot: (id, x, y) => goSpot(realSpots.find((s) => s.id === id), x, y),
     // the realistic rooms: whether the home walked in has them, how far the picture has faded in, and its room's text key
     real: () => ({ has: walking && !strolling && realSpots.length > 0, out: strolling, k: realK, room: realShown?.name || "", on: realAt?.id || "", at: [wx, wz] }),
     // the lift: whether the visitor stands in a car, whether it is on its way, and a ride: `go` is called once the doors have shut
