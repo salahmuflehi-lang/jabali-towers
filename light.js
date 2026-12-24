@@ -117,10 +117,10 @@ export function cornerShade(renderer, small) {
   sheet.frustumCulled = false; stage.add(sheet);
   const px = new THREE.Vector2(), flat = { depthTest: false, depthWrite: false, toneMapped: false, vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }" };
   const shadeM = new THREE.ShaderMaterial({ ...flat,
-    uniforms: { tDepth: { value: depth }, proj: { value: new THREE.Matrix4() }, projInv: { value: new THREE.Matrix4() }, px: { value: px }, radius: { value: 0.3 }, strength: { value: 0.3 } },
+    uniforms: { tDepth: { value: depth }, proj: { value: new THREE.Matrix4() }, projInv: { value: new THREE.Matrix4() }, px: { value: px }, radius: { value: 0.3 }, strength: { value: 0.3 }, fade: { value: new THREE.Vector2(14, 30) }, wide: { value: new THREE.Vector2(0, 0.003) }, most: { value: 1 } }   /* wide: how much further it reaches with each metre away, and how much is forgiven */,
     fragmentShader: `
       #define N ${N}
-      uniform sampler2D tDepth; uniform mat4 proj, projInv; uniform vec2 px; uniform float radius, strength;
+      uniform sampler2D tDepth; uniform mat4 proj, projInv; uniform vec2 px; uniform float radius, strength, most; uniform vec2 fade, wide;
       varying vec2 vUv;
       vec3 at( vec2 uv ) { vec4 c = projInv * vec4( uv * 2.0 - 1.0, texture2D( tDepth, uv ).x * 2.0 - 1.0, 1.0 ); return c.xyz / c.w; }
       void main() {
@@ -128,17 +128,17 @@ export function cornerShade(renderer, small) {
         vec3 p = at( vUv ), l = at( vUv - vec2( px.x, 0.0 ) ), r = at( vUv + vec2( px.x, 0.0 ) ), dn = at( vUv - vec2( 0.0, px.y ) ), up = at( vUv + vec2( 0.0, px.y ) );
         vec3 dx = abs( l.z - p.z ) < abs( r.z - p.z ) ? p - l : r - p, dy = abs( dn.z - p.z ) < abs( up.z - p.z ) ? p - dn : up - p;
         vec3 n = normalize( cross( dx, dy ) );
-        float far = - p.z;
-        vec2 reach = min( vec2( proj[ 0 ][ 0 ], proj[ 1 ][ 1 ] ) * 0.5 * radius / far, vec2( 0.16 ) );
-        float turn = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853, r2 = radius * radius, sum = 0.0, bias = 0.012 + 0.003 * far;
+        float far = - p.z, R = radius * ( 1.0 + far * wide.x );
+        vec2 reach = min( vec2( proj[ 0 ][ 0 ], proj[ 1 ][ 1 ] ) * 0.5 * R / far, vec2( 0.16 ) );
+        float turn = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) * 6.2831853, r2 = R * R, sum = 0.0, bias = 0.012 + wide.y * far;
         for ( int i = 0; i < N; i ++ ) {
           float k = ( float( i ) + 0.5 ) / float( N ), ang = turn + k * 17.6;
           vec3 v = at( vUv + vec2( cos( ang ), sin( ang ) ) * reach * k ) - p;
           float vv = dot( v, v ), f = max( r2 - vv, 0.0 );
           sum += f * f * f * max( ( dot( v, n ) - bias ) / ( vv + 0.0006 ), 0.0 );
         }
-        float ao = max( 0.0, 1.0 - sum * strength * 5.0 * radius / ( r2 * r2 * r2 * float( N ) ) );
-        gl_FragColor = vec4( mix( 1.0, mix( ao, 1.0, smoothstep( 14.0, 30.0, far ) ), smoothstep( 0.3, 0.9, far ) ), 0.0, 0.0, 1.0 );   // nothing right in front of the eye, where a wall fills the view
+        float shut = sum * strength * 5.0 * R / ( r2 * r2 * r2 * float( N ) ), ao = most < 1.0 ? 1.0 - most * ( 1.0 - exp( - shut / most ) ) : max( 0.0, 1.0 - shut );   // most: the darkest a corner may get
+        gl_FragColor = vec4( mix( 1.0, mix( ao, 1.0, smoothstep( fade.x, fade.y, far ) ), smoothstep( 0.3, 0.9, far ) ), 0.0, 0.0, 1.0 );   // nothing right in front of the eye, where a wall fills the view
       }` });
   const blurM = new THREE.ShaderMaterial({ ...flat,
     uniforms: { tAo: { value: null }, tDepth: { value: depth }, dir: { value: new THREE.Vector2() }, zk: { value: new THREE.Vector2() } },
@@ -163,37 +163,164 @@ export function cornerShade(renderer, small) {
     uniforms: { tAo: { value: a.texture }, k: { value: 1 } },
     fragmentShader: "uniform sampler2D tAo; uniform float k; varying vec2 vUv; void main() { float s = mix( 1.0, texture2D( tAo, vUv ).r, k ); gl_FragColor = vec4( mix( vec3( 0.3, 0.23, 0.19 ), vec3( 1.0 ), s ), 1.0 ); }" });
 
-  let off = false, slow = 0;
+  let off = false, slow = 0, fresh = false, ready = false;   // fresh: the view is known; ready: its shade is worked out
   const hidden = [];
   function resize(w, h, ratio) {
     const rw = Math.max(4, Math.round(w * ratio * scale)), rh = Math.max(4, Math.round(h * ratio * scale));
     seen.setSize(rw, rh); a.setSize(rw, rh); b.setSize(rw, rh);
-    px.set(1 / rw, 1 / rh);
+    px.set(1 / rw, 1 / rh); fresh = ready = false;
+  }
+  // from the found distances: the shade, softened both ways, laid over the picture
+  function work(camera, radius, strength, f0, f1, wide, slack, most = 1) {
+    const u = shadeM.uniforms; u.radius.value = radius; u.strength.value = strength; u.fade.value.set(f0, f1); u.wide.value.set(wide, slack); u.most.value = most;
+    u.proj.value.copy(camera.projectionMatrix); u.projInv.value.copy(camera.projectionMatrixInverse);
+    blurM.uniforms.zk.value.set(camera.projectionMatrix.elements[14], camera.projectionMatrix.elements[10]);
+    sheet.material = shadeM; renderer.setRenderTarget(a); renderer.render(stage, cam);
+    sheet.material = blurM;
+    blurM.uniforms.tAo.value = a.texture; blurM.uniforms.dir.value.set(px.x, 0); renderer.setRenderTarget(b); renderer.render(stage, cam);
+    blurM.uniforms.tAo.value = b.texture; blurM.uniforms.dir.value.set(0, px.y); renderer.setRenderTarget(a); renderer.render(stage, cam);
+    renderer.setRenderTarget(null);
+  }
+  function lay(k) { const clear = renderer.autoClear; sheet.material = mixM; mixM.uniforms.k.value = k; renderer.autoClear = false; renderer.render(stage, cam); renderer.autoClear = clear; }
+
+  // The towers seen from outside: shade round the podium's windows, under seats and
+  // steps and where walls meet the ground. It reaches further than in a room and fades out with distance, where the towers' own shade
+  // (underSlabs) carries on. A patterned panel counts as whole: its thousand holes would speckle what is behind it. It is worked out again only when the view or
+  // `stamp` (what is cut, and where) has changed; a phone waits until the view rests, so that turning the towers stays smooth.
+  const OUT = { reach: 1.3, strength: 0.4, wide: 0.004, most: 0.55 }, plainOf = new WeakMap(), worn = [], last = new Float64Array(33);
+  const thin = (m) => { let q = plainOf.get(m); if (!q) plainOf.set(m, q = new THREE.MeshBasicMaterial({ side: m.side === THREE.BackSide ? THREE.BackSide : THREE.DoubleSide, colorWrite: false, map: m.alphaTest && !m.alphaMap ? m.map : null, alphaTest: m.alphaMap ? 0 : m.alphaTest || 0, clippingPlanes: m.clippingPlanes, clipIntersection: m.clipIntersection })); return q; };
+  let offOut = false, slowOut = 0, rest = 0;
+  function drawOut(scene, camera, k, stamp, dt) {
+    if (offOut || k < 0.02) { fresh = false; rest = 0; return; }
+    if (document.visibilityState === "visible" && dt < 0.2) { slowOut = dt > 1 / 18 ? slowOut + dt : Math.max(0, slowOut - dt * 2); if (slowOut > 4) { offOut = true; return; } }
+    let same = fresh; const A = camera.matrixWorld.elements, B = camera.projectionMatrix.elements;
+    for (let i = 0; i < 33; i++) { const v = i < 16 ? A[i] : i < 32 ? B[i - 16] : stamp; if (Math.abs(v - last[i]) > 1e-4) same = false; last[i] = v; }
+    if (small && !same) { rest = 0; fresh = true; ready = false; return; }
+    if (!same || !ready) {
+      scene.traverseVisible((o) => {
+        const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m) return;
+        if (!o.userData.sheet && (!o.isMesh || o.userData.unseen || m.depthWrite === false || m.colorWrite === false || (m.transparent && m.opacity < 0.6))) {   // `sheet`: water, whose surface takes the shade, not its floor
+          o.visible = false; hidden.push(o); }
+        else { worn.push(o, o.material); o.material = Array.isArray(o.material) ? o.material.map(thin) : thin(m); }
+      });
+      const auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(seen); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = auto;
+      for (let i = 0; i < worn.length; i += 2) worn[i].material = worn[i + 1];
+      for (const o of hidden) o.visible = true;
+      worn.length = hidden.length = 0;
+      work(camera, OUT.reach, OUT.strength, 60, 130, OUT.wide, 0.0012, OUT.most); fresh = ready = true;
+    }
+    rest = small ? Math.min(1, rest + dt / 0.5) : 1;
+    lay(k * rest);
   }
   // k: how strongly, 0 to 1. plane: the cut of the tower the visitor is in. dt: the time since the last picture.
   function draw(scene, camera, k, plane, dt) {
     if (off || k < 0.02) return;
+    fresh = ready = false;
     if (document.visibilityState === "visible" && dt < 0.2) { slow = dt > 1 / 21 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 3) { off = true; return; } }
     // only what would hide a thing behind it is drawn: no glass, no gauze, no labels
     scene.traverseVisible((o) => {
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (m && (!o.isMesh || o.userData.unseen || m.depthWrite === false || m.colorWrite === false)) { o.visible = false; hidden.push(o); }
     });
-    const auto = renderer.shadowMap.autoUpdate, clear = renderer.autoClear, was = scene.overrideMaterial;
+    const auto = renderer.shadowMap.autoUpdate, was = scene.overrideMaterial;
     plain.clippingPlanes = plane ? [plane] : null;
     renderer.shadowMap.autoUpdate = false; scene.overrideMaterial = plain;
     renderer.setRenderTarget(seen); renderer.render(scene, camera);
     scene.overrideMaterial = was; renderer.shadowMap.autoUpdate = auto;
     for (const o of hidden) o.visible = true;
     hidden.length = 0;
-    shadeM.uniforms.proj.value.copy(camera.projectionMatrix); shadeM.uniforms.projInv.value.copy(camera.projectionMatrixInverse);
-    blurM.uniforms.zk.value.set(camera.projectionMatrix.elements[14], camera.projectionMatrix.elements[10]);
-    sheet.material = shadeM; renderer.setRenderTarget(a); renderer.render(stage, cam);
-    sheet.material = blurM;
-    blurM.uniforms.tAo.value = a.texture; blurM.uniforms.dir.value.set(px.x, 0); renderer.setRenderTarget(b); renderer.render(stage, cam);
-    blurM.uniforms.tAo.value = b.texture; blurM.uniforms.dir.value.set(0, px.y); renderer.setRenderTarget(a); renderer.render(stage, cam);
-    sheet.material = mixM; mixM.uniforms.k.value = k;
-    renderer.setRenderTarget(null); renderer.autoClear = false; renderer.render(stage, cam); renderer.autoClear = clear;
+    work(camera, 0.3, 0.3, 14, 30, 0, 0.003); lay(k);
   }
-  return { resize, draw, tune: shadeM.uniforms, get off() { return off; } };
+  return { resize, draw, drawOut, OUT, tune: shadeM.uniforms, get off() { return off; }, get offOut() { return offOut; } };
+}
+
+// ---- Glass behind a balcony ----
+// Shade gathers under the slab above and, less, where the glass meets the floor; and what the glass mirrors is the balcony's own
+// ceiling or floor wherever one of them is in the way of the sky. `floors` are the tower's own floor heights, `slab` the slabs'
+// thickness, `out` how far a balcony stands out on average. How dark it gets is this site's own estimate.
+export function underSlabs(m, floors, slab, top, out = 1.6) {
+  const N = 2048, d = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++) {
+    const y = ((i + 0.5) / N) * top; let up = 99, down = 99;
+    for (const f of floors) { if (f - slab >= y) up = Math.min(up, f - slab - y); if (f <= y) down = Math.min(down, y - f); }
+    d[i * 2] = up; d[i * 2 + 1] = down;
+  }
+  const map = new THREE.DataTexture(d, N, 1, THREE.RGFormat, THREE.FloatType); map.needsUpdate = true;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { bMap: { value: map }, bTop: { value: top }, bOut: { value: out } });
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vHigh;").replace("#include <project_vertex>", "#include <project_vertex>\nvHigh = ( modelMatrix * vec4( transformed, 1.0 ) ).y;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vHigh; uniform sampler2D bMap; uniform float bTop, bOut;")
+      .replace("#include <aomap_fragment>", `#include <aomap_fragment>
+      {
+        vec2 b = texture2D( bMap, vec2( vHigh / bTop, 0.5 ) ).rg;
+        float shut = 1.0 - 0.58 * exp( - b.x / 0.85 ) - 0.26 * exp( - b.y / 0.45 );
+        vec3 way = inverseTransformDirection( reflect( - normalize( vViewPosition ), normal ), viewMatrix );
+        float climb = bOut * way.y / max( length( way.xz ), 0.05 );
+        reflectedLight.indirectDiffuse *= shut;
+        reflectedLight.directDiffuse *= 0.25 + 0.75 * shut;
+        reflectedLight.indirectSpecular *= mix( 0.75 + 0.25 * shut, 0.42, smoothstep( -0.25, 0.25, climb - b.x ) ) * mix( 1.0, 0.62, smoothstep( -0.25, 0.25, - climb - b.y ) );
+      }`);
+  };
+  m.customProgramCacheKey = () => "underSlabs"; return m;
+}
+
+// ---- The pool ----
+// The surface: small waves crossing one another, clear when looked down through and like a mirror when looked along. The basin: seen
+// through those waves, so its tiles waver, deeper water is greener, and where the sun falls lines of light move over the floor.
+// `time` is in seconds; it stands still for visitors who asked for less motion. The movement is an artist's impression.
+const WAVES = `
+  uniform float wT; varying vec3 vWet;
+  vec2 wSlope( vec2 p ) {
+    vec2 s = vec2( 0.0 ); float a = 1.0;
+    for ( int i = 0; i < 5; i ++ ) { float t = float( i ) * 2.4 + 0.6, f = 2.1 * pow( 1.62, float( i ) ); vec2 d = vec2( cos( t ), sin( t ) ); s += d * a * cos( dot( p, d ) * f + wT * ( 0.9 + 0.42 * float( i ) ) + sin( dot( p, d.yx ) * f * 0.37 + wT * 0.4 ) * 1.3 ); a *= 0.8; }
+    return s;
+  }
+  vec2 wDot( vec2 c ) { vec2 h = fract( sin( vec2( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); return 0.5 + 0.38 * sin( wT * ( 0.5 + 0.5 * h.x ) + 6.2831853 * h ); }
+  float wCell( vec2 p ) {
+    vec2 c = floor( p ), f = fract( p ); float a = 9.0, b = 9.0;
+    for ( int y = -1; y <= 1; y ++ ) for ( int x = -1; x <= 1; x ++ ) { vec2 g = vec2( float( x ), float( y ) ), v = g + wDot( c + g ) - f; float d = dot( v, v ); if ( d < a ) { b = a; a = d; } else if ( d < b ) b = d; }
+    return 1.0 - smoothstep( 0.0, 0.17, sqrt( b ) - sqrt( a ) );
+  }
+  float wNet( vec2 p ) { vec2 q = p + 0.16 * sin( p.yx * 2.3 + wT * 0.7 ); return pow( wCell( q * 1.9 ), 2.0 ) * 0.75 + pow( wCell( q * 3.1 + 7.0 ), 2.0 ) * 0.4; }`;
+const wetPlace = (sh, time) => {
+  sh.uniforms.wT = time;
+  sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWet;").replace("#include <project_vertex>", "#include <project_vertex>\nvWet = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + WAVES);
+};
+export function waterTop(m, time) {
+  m.onBeforeCompile = (sh) => {
+    wetPlace(sh, time);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      float wFar = distance( cameraPosition, vWet );
+      vec2 wS = wSlope( vWet.xz * 1.35 ) * mix( 0.055, 0.014, smoothstep( 6.0, 90.0, wFar ) );
+      normal = normalize( ( viewMatrix * vec4( normalize( vec3( - wS.x, 1.0, - wS.y ) ), 0.0 ) ).xyz );
+      float wGlance = pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), 4.0 );`)
+      .replace("#include <opaque_fragment>", "diffuseColor.a = mix( diffuseColor.a, 0.86, wGlance );\n#include <opaque_fragment>");
+  };
+  m.customProgramCacheKey = () => "wetTop"; return m;
+}
+export function waterBed(m, time, level) {
+  m.onBeforeCompile = (sh) => {
+    wetPlace(sh, time); sh.uniforms.wY = { value: level };
+    // Water bends light: seen from the side a basin looks far shallower than it is. Each point under water is drawn where the eye sees it,
+    // straight above its real place, at a depth of cos / sqrt( 1.333^2 - sin^2 ) of the real one for the angle looked along.
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float wY;").replace("#include <project_vertex>", `
+      vec3 wReal = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; float wSink = max( 0.0, wY - wReal.y ), wUp = cameraPosition.y - wY;
+      if ( wSink > 0.0 && wUp > 0.0 && ! isOrthographic ) { float wC = ( wUp + wSink * 0.35 ) / length( vec2( distance( cameraPosition.xz, wReal.xz ), wUp + wSink * 0.35 ) ); transformed.y += wSink * ( 1.0 - wC / sqrt( 0.777 + wC * wC ) ); }
+      #include <project_vertex>`).replace("vWet = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;", "vWet = wReal;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float wY;")
+      .replace("#include <map_fragment>", `
+      float wDeep = max( 0.0, wY - vWet.y ), wIn = step( 0.001, wDeep );
+      vec2 wOff = wSlope( vWet.xz * 1.35 ) * 0.011 * min( 1.0, wDeep * 2.0 );
+      diffuseColor *= texture2D( map, vMapUv + wOff );
+      diffuseColor.rgb *= exp( - vec3( 0.95, 0.16, 0.13 ) * wDeep );`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      float wLace = wNet( vWet.xz + wOff * 6.0 ) * ( 1.0 - 0.8 * smoothstep( 12.0, 70.0, distance( cameraPosition, vWet ) ) );
+      float wLies = abs( normalize( cross( dFdx( vWet ), dFdy( vWet ) ) ).y );   // the pool's own lamps after dark: brighter on what lies flat and shallow
+      totalEmissiveRadiance *= vColor.rgb * mix( 0.45, ( 0.5 + 0.55 * exp( - 1.3 * wDeep ) ) * mix( 0.62, 1.0, wLies ) * ( 0.88 + 0.5 * wLace ), wIn );`)
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+      reflectedLight.directDiffuse *= 1.0 + wIn * ( 1.15 * wLace - 0.12 ) * smoothstep( 0.0, 0.25, wDeep );`);
+  };
+  m.customProgramCacheKey = () => "wetBed"; return m;
 }

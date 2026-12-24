@@ -6,7 +6,7 @@
 // wherever something in that cube is nearer: a post in front of a seat stays in front of it.
 import * as THREE from "./vendor/three.module.min.js";
 import { canvasTex } from "./scene.js?v=2";
-import { WHO, SHEET, FIGURES } from "./people.js?v=6";
+import { WHO, SHEET, FIGURES } from "./people.js?v=7";
 
 const V = THREE.Vector3;
 // pieces welded into one geometry: [geometry, colour] each; the colour goes on its corners

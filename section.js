@@ -11,9 +11,9 @@ import { TOWERS as FILM, FH, shell, canvasTex } from "./scene.js?v=2";
 import { PLANS } from "./plans.js";
 import { withTVs, realDoors, showersOf } from "./tvs.js?v=10";
 import { fitOut, wetRooms } from "./fitout.js?v=21";
-import { daylightField, daylit, cornerShade } from "./light.js?v=9";
-import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=27";
-import { buildLife } from "./life.js?v=14";
+import { daylightField, daylit, cornerShade, underSlabs } from "./light.js?v=10";
+import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=28";
+import { buildLife } from "./life.js?v=15";
 import { floorSigns, outdoorSigns } from "./signs.js?v=1";
 import { REAL, realOf, realPic, realDrop, realGlow, TOP, topPic } from "./real360.js?v=36";
 import { LEVELS } from "./levels.js?v=2";
@@ -663,15 +663,13 @@ export function createSection(canvas, shade) {
   // A 360-degree drone photograph taken at the plot, 81 m above the ground. Below the horizon it is laid
   // onto the ground as seen from where the drone was, so the view changes correctly with the height of the
   // floor; above the horizon it is a dome. Used in the home finder only. See PANO for where the drone was.
-  const PANO = { origin: new THREE.Vector3(-31, 81, 20), yaw: 65.5, far: 2600 };
-  const cityU = { map: { value: null }, origin: { value: PANO.origin }, yaw: { value: PANO.yaw / 360 }, reach: { value: PANO.far }, k: { value: 0 }, night: { value: 0 } };
+  const PANO = { origin: new THREE.Vector3(-33.9, 85.3, 20.06), yaw: 65.5, far: 2600 };
+  const cityU = { map: { value: null }, origin: { value: PANO.origin }, yaw: { value: PANO.yaw / 360 }, reach: { value: PANO.far }, k: { value: 0 }, night: { value: 0 }, near: { value: null }, mid: { value: null }, area: { value: 0 } };
   const cityVert = "varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }";
   const cityLook = `
-    uniform sampler2D map; uniform float yaw, k, reach, night; uniform vec3 origin; varying vec3 vW;
+    uniform sampler2D map, near, mid; uniform float yaw, k, reach, night, area; uniform vec3 origin; varying vec3 vW;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    vec3 pano(vec3 d) {
-      float u = fract(atan(d.x, -d.z) / 6.2831853 - yaw + 0.5), v = 0.5 + asin(clamp(d.y, -1.0, 1.0)) / 3.14159265;
-      vec3 c = texture2D(map, vec2(u, v)).rgb;
+    vec3 grade(vec3 c, float u, float v, vec3 d) {
       vec3 g = pow(c, vec3(0.4545));                                     // graded as the eye sees it: a little contrast and warmth, to sit with the model
       g = mix(g, g * g * (3.0 - 2.0 * g), 0.22) * vec3(1.04, 1.0, 0.95);
       if (night > 0.0) {
@@ -689,18 +687,38 @@ export function createSection(canvas, shade) {
         g = g * mix(vec3(1.0), vec3(1.08, 0.9, 0.82), dusk) + vec3(0.62, 0.25, 0.06) * dusk * (0.22 + 0.78 * west * west) * exp(-abs(v - 0.5) * (v > 0.5 ? 11.0 : 34.0));
       }
       return pow(g, vec3(2.2));
-    }`;
+    }
+    vec2 where(vec3 d) { return vec2(fract(atan(d.x, -d.z) / 6.2831853 - yaw + 0.5), 0.5 + asin(clamp(d.y, -1.0, 1.0)) / 3.14159265); }
+    vec3 pano(vec3 d) { vec2 q = where(d); return grade(texture2D(map, q).rgb, q.x, q.y, d); }`;
   const cityMat = (main) => new THREE.ShaderMaterial({ uniforms: cityU, vertexShader: cityVert, fragmentShader: cityLook + main, transparent: true, depthWrite: false, toneMapped: false });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(2000, 48, 24), cityMat("void main(){ gl_FragColor = vec4(pano(normalize(vW - cameraPosition)), k);\n#include <colorspace_fragment>\n}"));
   dome.material.side = THREE.BackSide; dome.renderOrder = -20; dome.frustumCulled = false; dome.visible = false;
   const land = new THREE.Mesh(new THREE.CircleGeometry(PANO.far, 72), cityMat(`void main(){
-    vec3 c = pano(normalize(vW - origin));
+    vec3 d = normalize(vW - origin); vec2 q = where(d); vec3 c = texture2D(map, q).rgb;
+    if (area > 0.0) {   // the true ground plan of the neighbourhood (area.js), cleared of the leaning shapes of a photograph taken from one point
+      vec3 m = texture2D(mid, vec2(0.5 + vW.x / 2500.0, 0.5 - vW.z / 2500.0)).rgb, n = texture2D(near, vec2(0.5 + vW.x / 600.0, 0.5 - vW.z / 600.0)).rgb;
+      m = mix(n, m, smoothstep(0.86, 0.985, max(abs(vW.x), abs(vW.z)) / 300.0));
+      c = mix(c, m, area * (1.0 - smoothstep(0.8, 0.985, length(vW.xz) / 1250.0)));
+    }
+    c = grade(c, q.x, q.y, d);
     c = mix(c, pano(normalize(vW - cameraPosition)), smoothstep(reach * 0.4, reach, distance(vW.xz, origin.xz)));   // melts into the dome towards the horizon
     gl_FragColor = vec4(c, k);
     #include <colorspace_fragment>
   }`));
   land.rotation.x = -Math.PI / 2; land.position.set(PANO.origin.x, 0.01, PANO.origin.z); land.renderOrder = -19; land.visible = false;
   scene.add(dome, land);
+  // The neighbourhood itself, fetched once the photograph is there: its ground, buildings, trees and water. Should it fail, the photograph stays.
+  let area = null, water = null, areaK = 0;
+  function prepareArea() {
+    const tex = (f) => new THREE.TextureLoader().loadAsync(f).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(small ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); return t; });
+    Promise.all([import("./area.js?v=1"), tex("media/area-near.jpg"), tex("media/area-mid.jpg")]).then(([m, near, mid]) => {
+      cityU.near.value = near; cityU.mid.value = mid; renderer.initTexture(near); renderer.initTexture(mid);
+      const made = m.buildArea({ small, anisotropy: small ? 2 : 8, treeGeo, treeMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.2, map: treeMat.map, alphaTest: 0.42, side: THREE.DoubleSide }) });
+      water = new THREE.Mesh(made.lake, cityMat("void main(){ vec3 e = normalize(vW - cameraPosition); float f = 0.06 + 0.94 * pow(1.0 - clamp(-e.y, 0.0, 1.0), 4.0); vec3 s = pano(normalize(vec3(e.x + 0.004 * sin(vW.x * 0.7 + vW.z * 0.4), max(0.03, -e.y), e.z))); gl_FragColor = vec4(mix(vec3(0.045, 0.062, 0.05) * mix(1.0, 0.12, night), s * mix(1.0, 0.45, night), f * 0.85), k * area);\n#include <colorspace_fragment>\n}"));
+      water.material.side = THREE.DoubleSide; water.renderOrder = -18; water.frustumCulled = false; water.visible = false; made.group.visible = false;
+      scene.add(water, made.group); area = made;
+    }).catch(() => {});
+  }
 
   // ---- The realistic rooms (real360.js) -----------------------------------------
   // a sphere round the spot, painted inside with its 360 picture and drawn over the model, lined up with it, and a
@@ -817,7 +835,7 @@ export function createSection(canvas, shade) {
     const big = !small && renderer.capabilities.maxTextureSize >= 8192;
     new THREE.TextureLoader().load(big ? "media/pano-81m.jpg" : "media/pano-81m-small.jpg", (tx) => {
       tx.colorSpace = THREE.SRGBColorSpace; tx.generateMipmaps = false; tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.wrapS = THREE.RepeatWrapping;
-      cityU.map.value = tx; renderer.initTexture(tx); panoState = 2;
+      cityU.map.value = tx; renderer.initTexture(tx); panoState = 2; prepareArea();
     }, undefined, () => { panoState = 3; });
   }
 
@@ -922,6 +940,7 @@ export function createSection(canvas, shade) {
     // the glass wall has a cutting plane of its own: when the visitor is inside a floor it stops at that floor, so they look out through clear glass
     const tglass = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
     const glassMap = glassTex(t), glassMat = new THREE.MeshStandardMaterial({ map: glassMap, emissiveMap: glassMap, emissive: "#ffb46a", emissiveIntensity: 0, roughness: 0.16, metalness: 0.55, envMapIntensity: 1.25, side: THREE.DoubleSide, clippingPlanes: [tglass], clipShadows: true });
+    underSlabs(glassMat, t.ys.slice(7, t.floors + 2), SLAB, H);
     glows.push([glassMat, 0, 0.55]);   // after dark the homes behind the glass are lit
     const glassWall = lit(new THREE.Mesh(shell(glassRing, 7, H - SLAB), glassMat));   // from +7.00: the podium's ground storey, with its restaurants, runs under the tower
     glassWall.userData.far = true; glassWall.userData.unseen = true;   // not counted when the shade in corners is worked out: indoors it is cut away at the floor
@@ -1652,7 +1671,7 @@ export function createSection(canvas, shade) {
     if (hop || Math.abs(h - want) < 0.01) h = want;
     cut.constant = h; above.constant = -h;
     sheet.position.y = h - 0.06; sheet.visible = h < HTOP - 0.5 && walkK < 0.3;
-    podium.cutAt(h);
+    podium.cutAt(h); if (!noMotion) podium.wetTime.value = (performance.now() / 1000) % 3600;
 
     const nWant = clamp(+s.night || 0);   // the time of day: 0 by day, 1 after dark, and the evening between
     nightK = lerp(nightK, nWant, pace(0.07));
@@ -1668,6 +1687,7 @@ export function createSection(canvas, shade) {
     if (cityK < 0.003) cityK = 0;
     dome.visible = land.visible = cityK > 0;
     cityU.k.value = cityK;
+    if (area) { areaK = hop ? 1 : lerp(areaK, 1, pace(0.05)); if (areaK > 0.997) areaK = 1; const far = areaK * (1 - smooth(clamp(Math.max(viewK, pod ? 0 : walkK) * 1.6))); cityU.area.value = far; area.tick(Math.min(cityK, far), nt); water.visible = cityK > 0 && far > 0; }   // from a home's window or balcony the photograph itself is the truer view, for it was taken from there
     grid.material.opacity = 0.1 * (1 - cityK); plotLoop.material.opacity = 0.55 * (1 - cityK);
     baseMat.opacity = 1 - cityK; base.visible = cityK < 0.98;
 
@@ -1778,7 +1798,7 @@ export function createSection(canvas, shade) {
       // the balcony of the chosen home; `side` steps on round the tower, one home's balcony at a time
       const n = T.ring.length, i = T.ring.indexOf(T.stand[p.type] || T.ring[0]) + (p.side | 0), spot = T.ring[((i % n) + n) % n], turns = Math.floor(i / n) * 2 * Math.PI;
       vTh = lerp(vTh, spot.th + turns, pace(0.07)); vHead = lerp(vHead, spot.fa + turns, pace(0.07));
-      const [x, z] = ringAt(T.t, vTh, 0.6, T.ringFor(p.floor));   // by the railing of that level
+      const [x, z] = edgeAt(T.t, vTh, 0.6, T.ringFor(p.floor));   // by the railing of that level
       onFloor(x, z, eyeY + 1.62); facing(vHead + focus.rot + lookYaw, -0.1 + lookPitch, 80);
       camera.position.lerp(eye, e); look.lerp(aim, e);
     }
@@ -1921,7 +1941,7 @@ export function createSection(canvas, shade) {
     }
     // once the picture covers everything, nothing behind it is drawn; a ring is then shown only where no wall stands between
     const covered = realK === 1 && realOn;
-    if (realOn && realShown.out && w > 0.9985) life.measure(renderer, scene, realShown.id, lifeEye.set(realShown.pos[0], camera.position.y, realShown.pos[1]), [realG, dome, land]);
+    if (realOn && realShown.out && w > 0.9985) life.measure(renderer, scene, realShown.id, lifeEye.set(realShown.pos[0], camera.position.y, realShown.pos[1]), [realG, dome, land, ...(area ? [area.group, water] : [])]);
     life.actors.visible = pod && (!realBall.visible || !!realShown.out); if (pod) signsOut.open();
     life.tick(dt, nt, cityK * (1 - siteK), covered && realShown.out ? lifeEye : null, camera.position, pod ? (yard === plaza ? "plaza" : "deck") : "");
     if (covered) rings.forEach((r, i) => { if (r.visible) r.visible = pod || T.field.sees(wx, wz, ringSpots[i].lx, ringSpots[i].lz); });
@@ -1939,7 +1959,9 @@ export function createSection(canvas, shade) {
     const under = siteK === 1 && !renderer.shadowMap.autoUpdate ? towerGroups.filter((g) => g.visible) : []; for (const g of under) g.visible = false;
     renderer.render(covered && !realShown.open ? realG : scene, camera);
     for (const g of under) g.visible = true;
-    if (!covered && siteK < 1) corner.draw(scene, camera, Math.max(w, e) * (1 - realK) * (1 - siteK), T.cut, dt);
+    const inK = Math.max(w, e);   // from outside the shade reaches far, inside it is fine; between the two one fades out before the other comes in
+    if (!covered && siteK < 1 && inK >= 0.5) corner.draw(scene, camera, (inK * 2 - 1) * (1 - realK) * (1 - siteK), T.cut, dt);
+    if (!covered && siteK < 1 && inK < 0.5) corner.drawOut(scene, camera, (1 - inK * 2) * (1 - siteK) * lerp(1, 0.55, nt), towers.reduce((n, t, i) => n + t.hh * (i + 1), h * 7) + (podium.group?.visible ? 1000 : 0), gap);
     // the pressed spot, once its picture is here (or after three seconds without it: the picture then fades in over the model)
     if (hopTo && walk && p && w > 0.9985 && (hopTo.s.tex || now - hopTo.at > 3000)) {
       const s = hopTo.s, k = Math.min(1, 1600 / canvas.width); hopTo = null;
