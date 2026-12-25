@@ -7,7 +7,9 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { canvasTex } from "./scene.js?v=2";
 import { OUT } from "./signs.js?v=1";
-import { waterTop, waterBed } from "./light.js?v=10";
+import { waterTop, waterBed } from "./light.js?v=11";
+import { heightOf, relief, finely, hummocks, lawnBlades } from "./fx.js?v=1";
+import { skin } from "./facade.js?v=1";
 
 // Positions are read off the sheets and turned into metres: x east, z south, with the origin between the towers.
 const K = 0.0705556, OX = 57, OZ = 58;
@@ -76,7 +78,7 @@ function band(pts, y0, y1, bay, only) {
   return g;
 }
 
-export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows, hatch, poche, small, holes }) {
+export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows, hatch, poche, small, holes, wet }) {
   const group = new THREE.Group(), q = small ? 0.5 : 1, r = rnd(5), dummy = new THREE.Object3D();
   const wrap = (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   // a front drawn twice: by day, and what shines after dark (draw gets night = true for that one)
@@ -204,7 +206,8 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
 
   // ---- the base, the open passage beside it, and the terrace on top ----
   const G7 = 7, T2 = 10.2, street = [0, 6, 7, 8, 9], link = [2, 3, 4, 5];
-  const plain = clipped({ color: "#d8ccb9", roughness: 0.9 }), soffit = clipped({ color: "#b9ab97", roughness: 0.95, side: THREE.DoubleSide });
+  const plain = skin(clipped({ color: "#d8ccb9", roughness: 0.9 }), { bump: 0.0014, tone: 0.03, small }), soffit = skin(clipped({ color: "#b9ab97", roughness: 0.95, side: THREE.DoubleSide }), { bump: 0.001, tone: 0.025, small });
+  skin(ribs, { bump: 0.0014, tone: 0.045, small });
   // the podium base: FD-515 curtain wall with FD-517 panels over it, and FD-511 stone over louvres with FD-516 panels
   add(band(BASE, 0, G7, 2.74, [6, 7, 9]), curtain); add(band(BASE, G7, T2, 12.72, [6, 7, 9]), p2);
   add(band(BASE, 0, G7, 4.3, [0, 8]), ash); add(band(BASE, G7, T2, 1.5, [0, 8]), p1);
@@ -292,8 +295,14 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   }));
   const by = (m) => (x, z) => [x / m, z / m], FLAT = DECK - 0.08;
   const roof = dusk(clipped({ roughness: 0.95, map: stoneTex }), 0.17), grass = dusk(clipped({ roughness: 1, map: grassTex }), 0.12);
+  // relief: joints 9 mm deep in the paving and gaps 12 mm deep in the decks; the lawns rise and fall by up to 5 cm. These depths are indicative.
+  const RISE = { map: hummocks(), scale: 0.05, per: 9 }, lawnsUp = []; RISE.map.repeat.set(3 / RISE.per, 3 / RISE.per);
+  Object.assign(grass, { displacementMap: RISE.map, displacementScale: RISE.scale, bumpMap: heightOf(grassTex, 0.2, 0.62), bumpScale: 1.2 });
+  const lawn = (p, y) => { lawnsUp.push(p); return add(finely(plate(p, by(3)), small ? 1.6 : 0.8), grass, y); };
+  if (!small) relief(roof, heightOf(stoneTex, 0.6, 0.7, 1024), 0.009, 7.2, 1.6);
   add(plate(UPPER, by(7.2)), roof, FLAT); add(plate(POOLB, by(7.2)), roof, FLAT);
-  for (const p of [[[408, 46], [870, 260], [862, 282], [420, 80]], [[404, 46], [106, 700], [130, 712], [424, 70]], [[225, 780], [330, 800], [430, 826], [560, 842], [660, 890], [640, 990], [520, 985], [380, 955], [230, 930]], [[690, 780], [812, 846], [720, 1010], [690, 960]], [[56, 968], [84, 968], [84, 1528], [56, 1528]], [[84, 1500], [664, 1500], [664, 1530], [84, 1530]], [[634, 1160], [666, 1160], [666, 1500], [634, 1500]], [[842, 808], [1110, 808], [1110, 834], [842, 834]]]) add(plate(all(L, p), by(3)), grass, FLAT + 0.04);
+  for (const p of [[[408, 46], [870, 260], [862, 282], [420, 80]], [[404, 46], [106, 700], [130, 712], [424, 70]], [[225, 780], [330, 800], [430, 826], [560, 842], [660, 890], [640, 990], [520, 985], [380, 955], [230, 930]], [[690, 780], [812, 846], [720, 1010], [690, 960]], [[56, 968], [84, 968], [84, 1528], [56, 1528]], [[84, 1500], [664, 1500], [664, 1530], [84, 1530]], [[634, 1160], [666, 1160], [666, 1500], [634, 1500]], [[842, 808], [1110, 808], [1110, 834], [842, 834]]]) lawn(all(L, p), FLAT + 0.04);
+  const upLawns = lawnsUp.splice(0);
   { // the winding path over the garden, 1.5 m wide
     const p = all(L, [[220, 860], [330, 850], [430, 905], [560, 900], [690, 850]]), c = [], mid = (i) => [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2];
     for (let i = 1; i < p.length - 1; i++) { const a = i === 1 ? p[0] : mid(i - 1), b = i === p.length - 2 ? p[i + 1] : mid(i); for (let k = i === 1 ? 0 : 1; k <= 8; k++) { const t = k / 8, u = 1 - t; c.push([0, 1].map((q) => u * u * a[q] + 2 * u * t * p[i][q] + t * t * b[q])); } }
@@ -308,6 +317,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
       for (let n = 0; n < 5; n++) { g.fillStyle = rr() < 0.5 ? "rgba(30,14,6,.16)" : "rgba(255,214,170,.09)"; const q = rr() * 27; if (up) g.fillRect(x + q, y, 1.5, h); else g.fillRect(x, y + q, w, 1.5); }
     }
   })) });
+  if (!small) relief(wood, heightOf(wood.map, 0.1, 0.2, 1024), 0.012, 2.4, 1.4);
   dusk(wood, 0.16, "#ffd9b0"); dusk(ribs, 0.14); dusk(ivy, 0.2); glows.push([red, 0, 0.12]);
   const planks = by(2.4);
   add(plate(BARDECK, planks), wood, 18); add(band(BARDECK, DECK - 0.1, 18, 24, [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]), plain);
@@ -319,6 +329,17 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) { g.fillStyle = `hsl(${180 + rr() * 8},${50 + rr() * 16}%,${45 + rr() * 13}%)`; g.fillRect(i * 25.6 + 1, j * 25.6 + 1, 23.6, 23.6); }
   })) }), 0.8, "#9ff5ee"), wetTime = { value: 0 }; waterBed(mosaic, wetTime, WATER);
   let top;   // the water's surface, one kind for both pools
+  // Which way the water runs: round and round in the small pool, from its inlets; in the infinity pool towards the edge it spills over, faster the nearer it is
+  const flow = (() => {
+    const all2 = [...POOL, ...TANK, ...lip(12)], x0 = Math.min(...all2.map((p) => p[0])) - 0.5, z0 = Math.min(...all2.map((p) => p[1])) - 0.5, w = Math.max(...all2.map((p) => p[0])) + 0.5 - x0, d = Math.max(...all2.map((p) => p[1])) + 0.5 - z0, N = 128, D = new Uint8Array(N * N * 4), e = lip(0), [ax, az] = POOL[0], [bx2, bz2] = POOL[2];
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = x0 + ((i + 0.5) / N) * w, z = z0 + ((j + 0.5) / N) * d; let vx = 0, vz = 0, edge = 0;
+      if (x > ax - 0.4 && x < bx2 + 0.4 && z > az - 0.4 && z < bz2 + 0.4) { const u = (x - (ax + bx2) / 2) / (bx2 - ax), v = (z - (az + bz2) / 2) / (bz2 - az); vx = -v * 0.55; vz = u * 0.55; }
+      else { let best = 1e9; for (let k = 0; k < e.length - 1; k++) { const [px, pz] = e[k], [qx, qz] = e[k + 1], ex = qx - px, ez = qz - pz, t = Math.min(1, Math.max(0, ((x - px) * ex + (z - pz) * ez) / (ex * ex + ez * ez))), dx = px + ex * t - x, dz = pz + ez * t - z, l = Math.hypot(dx, dz); if (l < best) { best = l; const s = (0.18 + 0.75 * Math.exp(-l / 1.1)) / (l || 1); vx = dx * s; vz = dz * s; edge = Math.exp(-l / 0.35); } } }
+      const o = (j * N + i) * 4; D[o] = 127.5 + 127 * Math.max(-1, Math.min(1, vx)); D[o + 1] = 127.5 + 127 * Math.max(-1, Math.min(1, vz)); D[o + 2] = 255 * edge; D[o + 3] = 255;
+    }
+    const t = new THREE.DataTexture(D, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return { map: t, box: new THREE.Vector4(x0, z0, 1 / w, 1 / d) };
+  })();
   {
     const pos = [], nor = [], uv = [], idx = [], col = [], quad = (a, b, c, d, n, tone = [1, 1, 1]) => { const k = pos.length / 3; for (const p of [a, b, c, d]) { pos.push(...p); col.push(...tone); nor.push(...n); uv.push(...(n[1] ? [p[0], p[2]] : n[0] ? [p[2], p[1]] : [p[0], p[1]]).map((v) => v / 2)); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
     const flat = (y, z0, z1, tone) => quad([px, y, z0], [px, y, z1], [qx, y, z1], [qx, y, z0], [0, 1, 0], tone), rise = (z, y0, y1, n = 1) => quad([px, y0, z], [qx, y0, z], [qx, y1, z], [px, y1, z], [0, 0, n]);
@@ -327,7 +348,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     flat(BED, z, qz); rise(pz, BED, 17.7); rise(qz, BED, 17.7, -1);
     for (const [x, n] of [[px, 1], [qx, -1]]) quad([x, BED, pz], [x, BED, qz], [x, 17.7, qz], [x, 17.7, pz], [n, 0, 0]);
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); add(g, mosaic).castShadow = false;
-    const w = new THREE.Mesh(plate(POOL), top = waterTop(new THREE.MeshStandardMaterial({ color: "#2fb6bd", roughness: 0.05, metalness: 0.25, envMapIntensity: 1.1, transparent: true, opacity: 0.2, depthWrite: false, clippingPlanes: ribs.clippingPlanes }), wetTime)); w.position.y = WATER; w.userData.sheet = true; group.add(w);
+    const w = new THREE.Mesh(finely(plate(POOL), small ? 1.2 : 0.5), top = waterTop(new THREE.MeshStandardMaterial({ color: "#2fb6bd", roughness: 0.05, metalness: 0.25, envMapIntensity: 1.1, transparent: true, opacity: 0.2, depthWrite: false, clippingPlanes: ribs.clippingPlanes }), wetTime, flow, wet)); w.position.y = WATER; w.userData.sheet = true; group.add(w);
     // the timber grille round the water
     for (const [a, b, n, sx, sz] of [[px - 0.1, pz, Math.round((qz - pz) / 0.07), 0, 1], [qx + 0.1, pz, Math.round((qz - pz) / 0.07), 0, 1], [px - 0.2, pz - 0.1, Math.round((qx - px + 0.4) / 0.07), 1, 0], [px - 0.2, qz + 0.1, Math.round((qx - px + 0.4) / 0.07), 1, 0]]) {
       const l = n * 0.07; put("dark", a + (sx * l) / 2, 17.62, b + (sz * l) / 2, sx ? l : 0.2, 0.04, sz ? l : 0.2);
@@ -335,6 +356,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     }
   }
   // the infinity pool: everything under water in the same tiles, as one piece
+  const dropNight = { value: 0 };
   const WATER2 = 17.92, OVER = 17.88, GUTTER = 17.3, [wet2, wet3] = [WATER2, GUTTER].map((y) => { const m = dusk(clipped({ roughness: 0.35, vertexColors: true, side: THREE.DoubleSide, map: mosaic.map }), 0.8, "#9ff5ee"); waterBed(m, wetTime, y); return m; });
   {
     const piece = () => {
@@ -357,7 +379,15 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     }
     add(t.done(), wet2).castShadow = false; add(c.done(), wet3).castShadow = false;
     const w = piece(); w.flat([TANK[0], ...over, ...TANK.slice(4)], WATER2); w.flat([...over, ...out.slice().reverse()], GUTTER);
-    const m = new THREE.Mesh(w.done(), top); m.userData.sheet = true; group.add(m);
+    const m = new THREE.Mesh(finely(w.done(), small ? 1.2 : 0.5), top); m.userData.sheet = true; group.add(m);
+    // drops: where the water goes over the edge and falls into the channel. Each has a path and a time of its own.
+    const e = lip(0), f = lip(3.3), n = small ? 160 : 620, at = [], own = []; let s = 9; const rr = () => ((s = (s * 16807) % 2147483647) / 2147483647), lens = [0, 1].map((k) => Math.hypot(e[k + 1][0] - e[k][0], e[k + 1][1] - e[k][1]));
+    for (let i = 0; i < n; i++) { const k = rr() * (lens[0] + lens[1]) < lens[0] ? 0 : 1, t = rr(), P = (l) => [0, 1].map((c) => l[k][c] + (l[k + 1][c] - l[k][c]) * t), a = P(f), b = P(e), l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; at.push(a[0], WATER2 - 0.03, a[1]); own.push((a[0] - b[0]) / l * (0.05 + 0.15 * rr()), (a[1] - b[1]) / l * (0.05 + 0.15 * rr()), rr(), 0.02 + 0.09 * rr()); }
+    const dg = new THREE.BufferGeometry(); dg.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); dg.setAttribute("own", new THREE.Float32BufferAttribute(own, 4));
+    const drops = new THREE.Points(dg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, clipping: true, clippingPlanes: ribs.clippingPlanes, uniforms: { wT: wetTime, dN: dropNight },
+      vertexShader: "#include <clipping_planes_pars_vertex>\nattribute vec4 own; uniform float wT; varying float vA; void main() { float t = fract( wT * 1.15 + own.z ); vec3 p = position + vec3( own.x * t, own.w * 4.0 * t - ( 0.62 + own.w * 4.0 ) * t * t, own.y * t ); vec4 mvPosition = modelViewMatrix * vec4( p, 1.0 ); float l = - mvPosition.z; vA = smoothstep( 0.0, 0.15, t ) * ( 1.0 - smoothstep( 0.8, 1.0, t ) ) * ( 1.0 - smoothstep( 14.0, 32.0, l ) ); gl_Position = projectionMatrix * mvPosition; gl_PointSize = clamp( 14.0 / l, 1.0, 5.0 );\n#include <clipping_planes_vertex>\n}",
+      fragmentShader: "#include <clipping_planes_pars_fragment>\nuniform float dN; varying float vA; void main() {\n#include <clipping_planes_fragment>\n gl_FragColor = vec4( mix( vec3( 0.93, 0.98, 1.0 ), vec3( 0.45, 0.62, 0.66 ), dN ), vA * 0.6 * smoothstep( 0.5, 0.15, length( gl_PointCoord - 0.5 ) ) ); }" }));
+    drops.userData.unseen = true; group.add(drops);
     add(plate(WALLW), plain, 18); add(band(WALLW, DECK - 0.1, 18, 24, [0, 1, 3]), plain); add(plate(WALLE), plain, 18); add(band(WALLE, DECK - 0.1, 18, 24, [0, 1, 2]), plain);
     add(plate(WALLN), plain, 17.55); add(band(WALLN, DECK - 0.1, 17.55, 24, [0, 1]), plain);
   }
@@ -487,7 +517,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     [[190, 1062], [232, 1072], [215, 1215], [290, 1222], [288, 1264], [160, 1264], [162, 1120]], [[362, 1200], [410, 1150], [440, 1240], [590, 1250], [372, 1256]],
   ].map((p) => all(G, p));
   for (const [x, y, w] of [[1015, 410, 60], [1010, 690, 50], [1036, 150, 40], [1020, 300, 34]]) { const [a, b] = G(x, y), k = (w / 1.5) * K; greens.push(disc([a + 1, b], k, k * 1.7)); }
-  greens.forEach((p, i) => { add(plate(p, by(3)), grass, Y0 + 0.05 + i * 0.001).castShadow = false; add(band(p, Y0 - 0.02, Y0 + 0.05, 24), plain).castShadow = false; });
+  greens.forEach((p, i) => { lawn(p, Y0 + 0.05 + i * 0.001).castShadow = false; add(band(p, Y0 - 0.02, Y0 + 0.05, 24), plain).castShadow = false; });
   // the basketball court: a coloured sports floor with its lines
   const COURT = [G(163, 1316), G(446, 1495)], cw = COURT[1][0] - COURT[0][0], cd = COURT[1][1] - COURT[0][1], cx = COURT[0][0] + cw / 2, cz = COURT[0][1] + cd / 2;
   const courtTex = canvasTex(1600 * q, Math.round((1600 * q * cd) / cw), (g) => {
@@ -943,7 +973,9 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   // ---- everything that repeats, as instances ----
   const MAT = { mazeras: ["#e6cdb2", 0.85], bronze: ["#9a6c42", 0.5], orange: ["#cf7a3c", 0.7], timber: ["#9c6238", 0.8], pale: ["#e2d8c7", 0.85], white: ["#f7f2ea", 0.8], grey: ["#8f8a82", 0.85], redb: ["#b92725", 0.6], bed: ["#4f7a3d", 1], dark: ["#2b211b", 0.9], mahog: ["#4b2c21", 0.65], linen: ["#e3d5be", 0.95], blue: ["#3d5f86", 0.95], steel: ["#c4c7c9", 0.4], p1: ["#b5523f", 0.8], p2: ["#e3b76a", 0.8], p3: ["#4f6f8f", 0.8], p4: ["#71905e", 0.85], p5: ["#ece5d8", 0.8] };
   const each = (geo, mat, list, set) => { const im = lit(new THREE.InstancedMesh(geo, mat, list.length)); list.forEach((v, i) => { dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); set(v, i); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); group.add(im); return im; };
-  for (const [key, list] of lists) { const [k, inside] = key.split("/"), im = each(BOX, clipped({ color: MAT[k][0], roughness: MAT[k][1], side: THREE.DoubleSide }), list, ([x, y, z, w, h, d, rot, tilt, roll]) => { dummy.position.set(x, y + h / 2, z); dummy.rotation.set(tilt, rot, roll, "YXZ"); dummy.scale.set(w, h, d); }); if (inside) im.castShadow = false; }
+  // stone, plaster and metal get their grain and their softened edges (facade.js); wood, cloth and planting stay as they are
+  const FINISH = { mazeras: { bump: 0.0016, size: 0.7, deep: 0.003, tone: 0.06, rough: 0.09, bevel: 0.012 }, pale: { bump: 0.0012, tone: 0.03, bevel: 0.01 }, white: { bump: 0.0008, tone: 0.02, bevel: 0.008 }, grey: { bump: 0.0012, tone: 0.04, bevel: 0.01 }, bronze: { bump: 0.00025, size: 0.12, tone: 0.03, bevel: 0.004 } }, finish = (m, k) => (FINISH[k] ? skin(m, { ...FINISH[k], small }) : m);
+  for (const [key, list] of lists) { const [k, inside] = key.split("/"), im = each(BOX, finish(clipped({ color: MAT[k][0], roughness: MAT[k][1], side: THREE.DoubleSide }), k), list, ([x, y, z, w, h, d, rot, tilt, roll]) => { dummy.position.set(x, y + h / 2, z); dummy.rotation.set(tilt, rot, roll, "YXZ"); dummy.scale.set(w, h, d); }); if (inside) im.castShadow = false; }
   each(BOX, clipped({ color: "#d5e4e8", roughness: 0.05, metalness: 0, envMapIntensity: 0.1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }), leaves, ([x, z, rot]) => { dummy.position.set(x, Y0 + 1.33, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(1.02, 2.6, 0.025); });   // the doors' leaves, slid open
   each(new THREE.ConeGeometry(1.7, 0.6, 8, 1, true).translate(0, 2.6, 0), clipped({ color: "#e0a878", roughness: 0.9, side: THREE.DoubleSide }), shades, ([x, z, y], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, i, 0); });
   each(new THREE.CylinderGeometry(0.04, 0.05, 2.7, 6).translate(0, 1.35, 0), clipped({ color: "#4a3a2e", roughness: 0.7, side: THREE.DoubleSide }), shades, ([x, z, y]) => dummy.position.set(x, y, z));
@@ -1067,7 +1099,8 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     ground: Y0, level: FLAT, wall: { x: bx, y: FLAT + 0.92, z: bz + 0.03, n: [0, 1] }, food: { x: fx - 0.01, y: 1.62, z: fz, n: [-1, 0] },
     wc: [-0.065, 0.065].map((k) => { const c = Math.cos(SITE[1].rot), s = Math.sin(SITE[1].rot); return { x: SITE[1].x + 15.46 * c + (k - 2.12) * s, y: DECK + 1.5, z: SITE[1].z - 15.46 * s + (k - 2.12) * c, n: [c, -s] }; }),
   };
-  return { wetTime,
+  const blades = lawnBlades({ clipped, small, plot: PLOT, time: wetTime, rise: RISE, lawns: [{ polys: upLawns, y: FLAT + 0.04 }, { polys: greens, y: Y0 + 0.05 }] }); group.add(blades.mesh);
+  return { wetTime, dropNight, pools: { small: WATER, big: WATER2, at: [(px + qx) / 2, (pz + qz) / 2], bigAt: [0, 1].map((k) => TANK.reduce((s, p) => s + p[k], 0) / TANK.length) }, blades: (at, camera) => blades.tick(at, camera, grass.emissiveIntensity),
     group, caps, deck, plaza, signs,
     cutAt(h) { for (const c of caps.children) c.visible = h > c.userData.a + 0.02 && h < c.userData.b; caps.position.y = h - 0.03; },
   };

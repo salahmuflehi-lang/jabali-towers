@@ -1395,7 +1395,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     geo.setIndex(bin.idx);
     const { own, ...look } = M[key];
     const mesh = new THREE.Mesh(geo, key === "steel" ? steel : clipped(look));
-    mesh.castShadow = !/^(glow|light|cap|rug|rug2|ivory|art\d|shade|sheer|screen)$/.test(key); mesh.receiveShadow = true;
+    mesh.castShadow = !/^(glow|light|cap|rug|rug2|ivory|art\d|shade|sheer|screen)$/.test(key); mesh.receiveShadow = true; if (key === "sheer") mesh.userData.cloth = true;
     group.add(mesh);
     tris += bin.idx.length / 3;
   }

@@ -1,7 +1,7 @@
 // Jabali Towers: page logic. Scroll position drives the film: the photoreal one in photo.js, or the 3D model in scene.js.
 import { createScene, TOWERS } from "./scene.js?v=2";
 import { createPhoto } from "./photo.js";
-import { createSection } from "./section.js?v=99";
+import { createSection } from "./section.js?v=102";
 import { LANGS, FONTS, MORE } from "./lang.js?v=16";
 import { REAL } from "./real360.js?v=36";
 import { sound } from "./sound.js?v=2";
@@ -639,4 +639,4 @@ requestAnimationFrame(frame);
   }, 42);
 }
 addEventListener("load", measure);
-window.jabali = { goTo, state: () => ({ sy, tops, heights }), warp: (x, z, a) => sect && sect.warp(x, z, a), real: () => sect && sect.real(), deck: () => sect && sect.yard(), spots: () => sect && sect.spots(), goSpot: (id) => sect && sect.goSpot(id), time: (v) => setTime(v), light: () => sect && sect.corner };
+window.jabali = { goTo, state: () => ({ sy, tops, heights }), warp: (x, z, a) => sect && sect.warp(x, z, a), real: () => sect && sect.real(), deck: () => sect && sect.yard(), spots: () => sect && sect.spots(), goSpot: (id) => sect && sect.goSpot(id), time: (v) => setTime(v), light: () => sect && sect.corner, fx: () => sect && sect.fx };

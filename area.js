@@ -23,7 +23,7 @@ export function buildArea({ small, anisotropy, treeGeo, treeMat }) {
     });
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = anisotropy; return t;
   };
-  const make = () => ({ p: [], n: [], c: [], u: [] }), all = make();
+  const make = () => ({ p: [], n: [], c: [], u: [] }), all = make(), tanks = [];
   const quad = (o, a, b, c, d, col, uv) => {   // seen from outside: a, b along the foot, c, d above them
     const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
     const q = uv || [[0.02, 0.98], [0.02, 0.98], [0.02, 0.98], [0.02, 0.98]];
@@ -56,11 +56,34 @@ export function buildArea({ small, anisotropy, treeGeo, treeMat }) {
     } else {
       const v = P.map(([x, z]) => new THREE.Vector2(x, z));
       for (const t of THREE.ShapeUtils.triangulateShape(v, [])) { const [a, b, c] = t.map((i) => P[i]), up = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0; for (const q of up ? [a, b, c] : [a, c, b]) { all.p.push(q[0], h, q[1]); all.n.push(0, 1, 0); all.c.push(roof.r, roof.g, roof.b); all.u.push(0.02, 0.98); } }
+      // roofs by rule: a parapet round each flat roof, black water tanks on stands, and on the taller houses balconies along the longest side (all indicative)
+      if ("fh".includes(k) && !(small && h < 12)) {
+        P.forEach((a, i) => { const b = P[(i + 1) % P.length], t = 0.2, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * t, nz = (b[0] - a[0]) / l * t; quad(all, [a[0], h, a[1]], [b[0], h, b[1]], [b[0], h + 0.9, b[1]], [a[0], h + 0.9, a[1]], wall); quad(all, [b[0] - nx, h, b[1] - nz], [a[0] - nx, h, a[1] - nz], [a[0] - nx, h + 0.9, a[1] - nz], [b[0] - nx, h + 0.9, b[1] - nz], wall); });
+        const mx = P.reduce((s, p) => s + p[0], 0) / P.length, mz = P.reduce((s, p) => s + p[1], 0) / P.length, r = Math.min(...P.map((p) => Math.hypot(p[0] - mx, p[1] - mz))) * 0.42;
+        for (let i = 0, n = 1 + Math.floor(rnd() * 3); i < n; i++) { const a = rnd() * 6.28; tanks.push([mx + Math.cos(a) * r, h, mz + Math.sin(a) * r, 0.8 + rnd() * 0.5]); }
+        let e = 0, best = 0; P.forEach((a, i) => { const b = P[(i + 1) % P.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > best) { best = l; e = i; } });
+        if (k === "f" && best > 5) { const a = P[e], b = P[(e + 1) % P.length], ux = (b[0] - a[0]) / best, uz = (b[1] - a[1]) / best, nx = -uz * 1.1, nz = ux * 1.1, side = (nx * ((a[0] + b[0]) / 2 - mx) + nz * ((a[1] + b[1]) / 2 - mz)) > 0 ? 1 : -1, A0 = [a[0] + ux * best * 0.14, a[1] + uz * best * 0.14], B0 = [b[0] - ux * best * 0.14, b[1] - uz * best * 0.14], A1 = [A0[0] + nx * side, A0[1] + nz * side], B1 = [B0[0] + nx * side, B0[1] + nz * side], pale = wall.clone().multiplyScalar(0.82);
+          for (let y = 3.2; y < h - 1; y += 3.2) { quad(all, [A1[0], y - 0.15, A1[1]], [B1[0], y - 0.15, B1[1]], [B1[0], y + 0.95, B1[1]], [A1[0], y + 0.95, A1[1]], pale); quad(all, [A0[0], y, A0[1]], [A1[0], y, A1[1]], [B1[0], y, B1[1]], [B0[0], y, B0[1]], roof); for (const [p, q] of [[A0, A1], [B0, B1]]) quad(all, [p[0], y - 0.15, p[1]], [q[0], y - 0.15, q[1]], [q[0], y + 0.95, q[1]], [p[0], y + 0.95, p[1]], pale); } }
+      }
       if (k === "f" && h > 12) { const [x, z] = P[0], [X, Z] = P[2], cx = x * 0.62 + X * 0.38, cz = z * 0.62 + Z * 0.38, r = 1.5, B = [[cx - r, cz + r], [cx + r, cz + r], [cx + r, cz - r], [cx - r, cz - r]]; B.forEach((a, i) => { const b = B[(i + 1) % 4]; quad(all, [a[0], h, a[1]], [b[0], h, b[1]], [b[0], h + 2.4, b[1]], [a[0], h + 2.4, a[1]], wall); }); quad(all, ...B.map(([p, q]) => [p, h + 2.4, q]), roof); }   // the stair and tank on the roof
     }
   }
   const town = new THREE.MeshStandardMaterial({ roughness: 0.9, envMapIntensity: 0.75, vertexColors: true, map: bays(false), emissive: "#ffffff", emissiveMap: bays(true), emissiveIntensity: 0, side: THREE.DoubleSide });
-  mesh(all, town).userData.unseen = true;
+  // streaks of rain and dust down the walls, sheets and stains on the roofs, worked out from where each point is
+  town.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt; varying vec3 vFace;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position; vFace = normal;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+      varying vec3 vAt; varying vec3 vFace;
+      float tH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+      float tN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( tH( i ), tH( i + vec2( 1.0, 0.0 ) ), f.x ), mix( tH( i + vec2( 0.0, 1.0 ) ), tH( i + 1.0 ), f.x ), f.y ); }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+      { float up = abs( vFace.y ), run = dot( vAt.xz, normalize( vec2( - vFace.z, vFace.x ) + 1e-4 ) ), near = 1.0 - smoothstep( 160.0, 420.0, length( vViewPosition ) );
+        float wall = 0.80 + 0.30 * tN( vec2( run * 1.7, vAt.y * 0.16 ) ) - 0.16 * smoothstep( 2.2, 0.0, vAt.y ), top = 0.76 + 0.36 * tN( vAt.xz * 0.55 ) + 0.10 * tN( vAt.xz * 2.3 );
+        if ( up > 0.2 && up < 0.995 ) top *= 1.0 - 0.16 * near * smoothstep( 0.72, 0.95, abs( fract( run * 1.05 ) * 2.0 - 1.0 ) );
+        diffuseColor.rgb *= mix( wall, top, step( 0.2, up ) ); }`);
+  };
+  town.customProgramCacheKey = () => "town"; mesh(all, town).userData.unseen = true;
+  { const g = new THREE.CylinderGeometry(0.62, 0.66, 1.5, small ? 7 : 10).translate(0, 1.25, 0), m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: "#1d1f21", roughness: 0.55, envMapIntensity: 0.6 }), tanks.length), o = new THREE.Object3D(); tanks.forEach(([x, y, z, s], i) => { o.position.set(x, y, z); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; m.userData.unseen = true; group.add(m); }
 
   // ---- the two office buildings north of the park: their fronts lean out over a glass ground floor, with pale bands between the windows
   // and slats down the long sides. Size and height are measured on the photograph.
@@ -113,7 +136,7 @@ export function buildArea({ small, anisotropy, treeGeo, treeMat }) {
   const lake = new THREE.BufferGeometry(); lake.setAttribute("position", new THREE.Float32BufferAttribute(wp, 3));
 
   group.traverse((m) => { m.matrixAutoUpdate = false; }); group.matrixAutoUpdate = true;
-  return { group, lake, counts: { trees: idx.length, near: close.length, houses: BUILDINGS.length, tris: all.p.length / 9 }, tick(k, night) {   // k: how far the surroundings have come in; they rise out of the ground
+  return { group, lake, counts: { tanks: tanks.length, trees: idx.length, near: close.length, houses: BUILDINGS.length, tris: all.p.length / 9 }, tick(k, night) {   // k: how far the surroundings have come in; they rise out of the ground
     group.visible = k > 0.02; group.scale.y = Math.max(0.001, k * k * (3 - 2 * k)); town.emissiveIntensity = night * 0.9; office.forEach((m) => { m.emissiveIntensity = night * 0.8; }); lamp.opacity = night; lamps.visible = night > 0.02;
   } };
 }

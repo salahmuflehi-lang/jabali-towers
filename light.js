@@ -190,8 +190,9 @@ export function cornerShade(renderer, small) {
   const OUT = { reach: 1.3, strength: 0.4, wide: 0.004, most: 0.55 }, plainOf = new WeakMap(), worn = [], last = new Float64Array(33);
   const thin = (m) => { let q = plainOf.get(m); if (!q) plainOf.set(m, q = new THREE.MeshBasicMaterial({ side: m.side === THREE.BackSide ? THREE.BackSide : THREE.DoubleSide, colorWrite: false, map: m.alphaTest && !m.alphaMap ? m.map : null, alphaTest: m.alphaMap ? 0 : m.alphaTest || 0, clippingPlanes: m.clippingPlanes, clipIntersection: m.clipIntersection })); return q; };
   let offOut = false, slowOut = 0, rest = 0;
+  let has = false;   // whether the found distances are those of the picture now on the screen
   function drawOut(scene, camera, k, stamp, dt) {
-    if (offOut || k < 0.02) { fresh = false; rest = 0; return; }
+    has = false; if (offOut || k < 0.02) { fresh = false; rest = 0; return; }
     if (document.visibilityState === "visible" && dt < 0.2) { slowOut = dt > 1 / 18 ? slowOut + dt : Math.max(0, slowOut - dt * 2); if (slowOut > 4) { offOut = true; return; } }
     let same = fresh; const A = camera.matrixWorld.elements, B = camera.projectionMatrix.elements;
     for (let i = 0; i < 33; i++) { const v = i < 16 ? A[i] : i < 32 ? B[i - 16] : stamp; if (Math.abs(v - last[i]) > 1e-4) same = false; last[i] = v; }
@@ -211,11 +212,11 @@ export function cornerShade(renderer, small) {
       work(camera, OUT.reach, OUT.strength, 60, 130, OUT.wide, 0.0012, OUT.most); fresh = ready = true;
     }
     rest = small ? Math.min(1, rest + dt / 0.5) : 1;
-    lay(k * rest);
+    lay(k * rest); has = true;
   }
   // k: how strongly, 0 to 1. plane: the cut of the tower the visitor is in. dt: the time since the last picture.
   function draw(scene, camera, k, plane, dt) {
-    if (off || k < 0.02) return;
+    has = false; if (off || k < 0.02) return;
     fresh = ready = false;
     if (document.visibilityState === "visible" && dt < 0.2) { slow = dt > 1 / 21 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 3) { off = true; return; } }
     // only what would hide a thing behind it is drawn: no glass, no gauze, no labels
@@ -230,9 +231,9 @@ export function cornerShade(renderer, small) {
     scene.overrideMaterial = was; renderer.shadowMap.autoUpdate = auto;
     for (const o of hidden) o.visible = true;
     hidden.length = 0;
-    work(camera, 0.3, 0.3, 14, 30, 0, 0.003); lay(k);
+    work(camera, 0.3, 0.3, 14, 30, 0, 0.003); lay(k); has = true;
   }
-  return { resize, draw, drawOut, OUT, tune: shadeM.uniforms, get off() { return off; }, get offOut() { return offOut; } };
+  return { resize, draw, drawOut, OUT, get depth() { return has ? depth : null; }, tune: shadeM.uniforms, get off() { return off; }, get offOut() { return offOut; } };
 }
 
 // ---- Glass behind a balcony ----
@@ -288,15 +289,28 @@ const wetPlace = (sh, time) => {
   sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWet;").replace("#include <project_vertex>", "#include <project_vertex>\nvWet = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
   sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + WAVES);
 };
-export function waterTop(m, time) {
+// flow: {map, box}: which way the water runs at each place, and how fast (red, green; 0.5 stands still), and how near the edge it
+// spills over (blue). wet: the mirror picture of what stands over the water (fx.js), if there is one.
+export function waterTop(m, time, flow, wet) {
   m.onBeforeCompile = (sh) => {
-    wetPlace(sh, time);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+    wetPlace(sh, time); Object.assign(sh.uniforms, wet, { wFlow: { value: flow.map }, wBox: { value: flow.box } });
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float wT;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.y += 0.005 * sin( position.x * 2.3 + wT * 1.1 ) + 0.005 * sin( position.z * 1.9 - wT * 0.9 ) + 0.003 * sin( ( position.x + position.z ) * 3.7 + wT * 1.9 );");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D wFlow, mTex; uniform vec4 wBox; uniform mat4 mMat; uniform float mK;")
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       float wFar = distance( cameraPosition, vWet );
-      vec2 wS = wSlope( vWet.xz * 1.35 ) * mix( 0.055, 0.014, smoothstep( 6.0, 90.0, wFar ) );
+      vec4 wF = texture2D( wFlow, ( vWet.xz - wBox.xy ) * wBox.zw ); vec2 wV = ( wF.rg - 0.5 ) * 2.4;
+      float wA = fract( wT * 0.4 ), wB = fract( wT * 0.4 + 0.5 );   // the ripples are carried along by the flow; two sets take turns, so none is ever seen to jump back
+      vec2 wP = vWet.xz * 1.35, wS = mix( wSlope( wP - wV * wA * 1.6 ), wSlope( wP + 3.7 - wV * wB * 1.6 ), abs( wA * 2.0 - 1.0 ) ) * mix( 0.055, 0.014, smoothstep( 6.0, 90.0, wFar ) ) * ( 1.0 - 0.45 * wF.b );
       normal = normalize( ( viewMatrix * vec4( normalize( vec3( - wS.x, 1.0, - wS.y ) ), 0.0 ) ).xyz );
       float wGlance = pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), 4.0 );`)
-      .replace("#include <opaque_fragment>", "diffuseColor.a = mix( diffuseColor.a, 0.86, wGlance );\n#include <opaque_fragment>");
+      .replace("#include <opaque_fragment>", "diffuseColor.a = mix( diffuseColor.a, 0.86, wGlance );\n#include <opaque_fragment>")
+      .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>
+      if ( mK > 0.0 ) {
+        vec4 mP = mMat * vec4( vWet, 1.0 ); vec2 mU = mP.xy / mP.w + wS * vec2( 0.34, 0.6 ) / ( 1.0 + wFar * 0.12 );
+        float mF = mK * clamp( 0.05 + 0.95 * pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), 3.2 ), 0.0, 0.92 );
+        gl_FragColor = vec4( mix( gl_FragColor.rgb, texture2D( mTex, clamp( mU, 0.002, 0.998 ) ).rgb, clamp( mF / max( gl_FragColor.a, mF ), 0.0, 1.0 ) ), max( gl_FragColor.a, mF ) );
+      }
+      gl_FragColor.rgb += 0.10 * wF.b * smoothstep( 0.35, 1.0, wS.x * 12.0 + 0.5 );`);
   };
   m.customProgramCacheKey = () => "wetTop"; return m;
 }
