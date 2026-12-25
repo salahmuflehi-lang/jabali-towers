@@ -191,17 +191,18 @@ export function buildFx({ renderer, scene, sun, corner, small, still }) {
   }
 
   // -- light in the air: along each line of sight it is asked at several places whether the sun gets there (from its own shadow picture)
-  const shine = { sMap: { value: null }, sMat: { value: new THREE.Matrix4() }, toSun: { value: V() }, tone: { value: new THREE.Color() } };
+  // hMap: the plan of the home's tower within its glass line, white inside; hBox: where on the site it lies. Indoors only the air within it shines, never the open air before a balcony or a window, or it would lie over the view as a fog
+  const shine = { hMap: { value: null }, hBox: { value: new THREE.Vector4(0, 0, 1, 1) }, sMap: { value: null }, sMat: { value: new THREE.Matrix4() }, toSun: { value: V() }, tone: { value: new THREE.Color() } };
   const beamRT = RT(), beamM = new THREE.ShaderMaterial({ ...flat, uniforms: { ...shine, tDepth: { value: null }, inv: { value: new THREE.Matrix4() }, eye: { value: V() }, thick: { value: 0 }, reach: { value: 40 }, open: { value: 1 } },
     fragmentShader: `
-      uniform sampler2D tDepth, sMap; uniform mat4 inv, sMat; uniform vec3 eye, toSun, tone; uniform float thick, reach, open; varying vec2 vUv;
+      uniform sampler2D tDepth, sMap, hMap; uniform vec4 hBox; uniform mat4 inv, sMat; uniform vec3 eye, toSun, tone; uniform float thick, reach, open; varying vec2 vUv;
       ${GRAIN} ${UNPACK}
       void main() {
         vec4 e = inv * vec4( vUv * 2.0 - 1.0, texture2D( tDepth, vUv ).x * 2.0 - 1.0, 1.0 ); vec3 way = e.xyz / e.w - eye; float l = length( way ); way /= l; l = min( l, reach );
         float sum = 0.0, j = grain( gl_FragCoord.xy );
         for ( int i = 0; i < ${small ? 12 : 26}; i ++ ) {
-          vec4 s = sMat * vec4( eye + way * l * ( float( i ) + j ) / ${small ? "12.0" : "26.0"}, 1.0 ); s.xyz /= s.w; vec2 o = abs( s.xy - 0.5 );
-          sum += max( o.x, o.y ) > 0.497 || s.z > 1.0 ? open : step( s.z - 0.0015, far4( texture2D( sMap, s.xy ) ) );
+          vec3 at = eye + way * l * ( float( i ) + j ) / ${small ? "12.0" : "26.0"}; vec4 s = sMat * vec4( at, 1.0 ); s.xyz /= s.w; vec2 o = abs( s.xy - 0.5 );
+          sum += ( max( o.x, o.y ) > 0.497 || s.z > 1.0 ? open : step( s.z - 0.0015, far4( texture2D( sMap, s.xy ) ) ) ) * max( open, texture2D( hMap, ( at.xz - hBox.xy ) / hBox.zw ).r );
         }
         float ph = 0.45 + 1.5 * pow( max( dot( way, toSun ), 0.0 ), 5.0 );
         gl_FragColor = vec4( tone * ( 1.0 - exp( - sum / ${small ? "12.0" : "26.0"} * l * thick * ph ) ), 1.0 );
@@ -218,11 +219,11 @@ export function buildFx({ renderer, scene, sun, corner, small, still }) {
   // -- dust in the sunlight, seen only where the sun falls; it drifts, unless the visitor asked for less motion
   const motes = small ? 260 : 900, mg = new THREE.BufferGeometry(); { const p = new Float32Array(motes * 3); let s = 5; for (let i = 0; i < p.length; i++) p[i] = (s = (s * 16807) % 2147483647) / 2147483647; mg.setAttribute("position", new THREE.BufferAttribute(p, 3)); }
   const mu = { ...shine, mEye: { value: V() }, mT: { value: 0 }, mK2: { value: 0 }, mPx: { value: 1 } }, dust = new THREE.Points(mg, new THREE.ShaderMaterial({ uniforms: mu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-    vertexShader: `uniform vec3 mEye; uniform float mT, mK2, mPx; uniform mat4 sMat; uniform sampler2D sMap; varying float vOn; ${UNPACK}
+    vertexShader: `uniform vec3 mEye; uniform float mT, mK2, mPx; uniform mat4 sMat; uniform sampler2D sMap, hMap; uniform vec4 hBox; varying float vOn; ${UNPACK}
       void main() {
         vec3 box = vec3( 9.0, 3.4, 9.0 ), p = position * box + vec3( sin( mT * 0.11 + position.y * 40.0 ), - 0.4 * mod( mT, 1000.0 ) * 0.05 + 0.3 * sin( mT * 0.17 + position.x * 50.0 ), cos( mT * 0.09 + position.z * 45.0 ) ) * 0.35;
         p = mEye + ( fract( ( p - mEye ) / box ) - 0.5 ) * box; vec4 s = sMat * vec4( p, 1.0 ); s.xyz /= s.w; float l = distance( p, mEye );
-        vOn = step( s.z - 0.0015, far4( texture2D( sMap, s.xy ) ) ) * smoothstep( 0.35, 1.0, l ) * ( 1.0 - smoothstep( 3.0, 4.5, l ) ) * mK2 * ( 0.35 + 0.65 * fract( position.x * 77.0 ) );
+        vOn = step( s.z - 0.0015, far4( texture2D( sMap, s.xy ) ) ) * texture2D( hMap, ( p.xz - hBox.xy ) / hBox.zw ).r * smoothstep( 0.35, 1.0, l ) * ( 1.0 - smoothstep( 3.0, 4.5, l ) ) * mK2 * ( 0.35 + 0.65 * fract( position.x * 77.0 ) );
         gl_Position = vOn > 0.01 ? projectionMatrix * viewMatrix * vec4( p, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 ); gl_PointSize = mPx * clamp( 5.0 / max( l, 0.4 ), 1.2, 5.0 );
       }`, fragmentShader: "uniform vec3 tone; varying float vOn; void main() { float d = length( gl_PointCoord - 0.5 ); gl_FragColor = vec4( tone * vOn * smoothstep( 0.5, 0.1, d ), 1.0 ); }" }));
   dust.frustumCulled = false; dust.visible = false; dust.userData.unseen = true; scene.add(dust);
@@ -248,7 +249,8 @@ export function buildFx({ renderer, scene, sun, corner, small, still }) {
   const mix3 = (x, y, z, i, j) => shine.tone.value.setRGB(x[0], x[1], x[2]).lerp(new THREE.Color().setRGB(...y), i).lerp(new THREE.Color().setRGB(...z), j);
   return { on, wet, mirror, keepUp, dust,
     // before the picture: where the sun stands, and the dust
-    air(camera, inside, nt, dusk) {
+    air(camera, inside, nt, dusk, plan) {
+      if (plan) { shine.hMap.value = plan.map; shine.hBox.value.copy(plan.box); }
       const map = sun.shadow.map?.texture; if (!map) { dust.visible = false; return; }
       shine.sMap.value = map; shine.sMat.value.copy(sun.shadow.matrix); shine.toSun.value.copy(sun.position).sub(sun.target.position).normalize(); mix3([1, 0.94, 0.82], [0.45, 0.55, 0.85], [1, 0.62, 0.32], nt, dusk);
       dust.visible = on.dust && inside > 0.5 && nt < 0.6; mu.mK2.value = 0.55 * inside * (1 - nt); mu.mEye.value.setFromMatrixPosition(camera.matrixWorld); if (!still) mu.mT.value = (performance.now() / 1000) % 1000; mu.mPx.value = renderer.getPixelRatio();

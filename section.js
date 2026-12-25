@@ -11,10 +11,10 @@ import { TOWERS as FILM, FH, shell, canvasTex } from "./scene.js?v=2";
 import { PLANS } from "./plans.js";
 import { withTVs, realDoors, showersOf } from "./tvs.js?v=10";
 import { fitOut, wetRooms } from "./fitout.js?v=22";
-import { skin, windows, mirrored } from "./facade.js?v=1";
+import { skin, windows, mirrored } from "./facade.js?v=2";
 import { daylightField, daylit, cornerShade, underSlabs } from "./light.js?v=11";
-import { softSun, spreadOf, realSky, buildFx, grit, buildWiden } from "./fx.js?v=1";
-import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=30";
+import { softSun, spreadOf, realSky, buildFx, grit, buildWiden } from "./fx.js?v=2";
+import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=31";
 import { buildLife } from "./life.js?v=15";
 import { floorSigns, outdoorSigns } from "./signs.js?v=1";
 import { REAL, realOf, realPic, realDrop, realGlow, TOP, topPic } from "./real360.js?v=36";
@@ -890,6 +890,12 @@ export function createSection(canvas, shade) {
   const holes = TOWERS.map((t) => {
     const c = Math.cos(t.rot), s = Math.sin(t.rot);
     return grow(t.plan.glass, 0.25).map(([x, z]) => [t.x + x * c + z * s, t.z - x * s + z * c]);
+  });
+  // each tower's plan within its glass, drawn small as seen from above: tells the light in the air (fx.js) what is indoors
+  const indoors = TOWERS.map((t) => {
+    const c = Math.cos(t.rot), s = Math.sin(t.rot), ring = grow(t.plan.glass, -0.12).map(([x, z]) => [t.x + x * c + z * s, t.z - x * s + z * c]), X = ring.map((q) => q[0]), Z = ring.map((q) => q[1]), x0 = Math.min(...X) - 1, z0 = Math.min(...Z) - 1, w = Math.max(...X) + 1 - x0, d = Math.max(...Z) + 1 - z0;
+    const map = canvasTex(512, 512, (g) => { g.fillStyle = "#000"; g.fillRect(0, 0, 512, 512); g.fillStyle = "#fff"; g.beginPath(); ring.forEach(([x, z], i) => g[i ? "lineTo" : "moveTo"]((x - x0) / w * 512, (z - z0) / d * 512)); g.fill(); });
+    map.flipY = false; map.colorSpace = THREE.NoColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; return { map, box: new THREE.Vector4(x0, z0, w, d) };
   });
   const treeMat = clipped({ vertexColors: true, roughness: 1, map: leafTex(), alphaTest: 0.42, side: THREE.DoubleSide });
   const corner = cornerShade(renderer, small), rich = buildFx({ renderer, scene, sun, corner, small, still: noMotion });
@@ -2011,7 +2017,7 @@ export function createSection(canvas, shade) {
     const near2 = pod && !covered && h > DECK, onYard = near2 && stroll && w > 0.5; podium.blades(onYard ? (yard === plaza ? 1 : 0) : -1, camera);
     const pools = podium.pools, toBig = Math.hypot(camera.position.x - pools.bigAt[0], camera.position.z - pools.bigAt[1]), toSmall = Math.hypot(camera.position.x - pools.at[0], camera.position.z - pools.at[1]);
     rich.mirror(camera, toSmall < toBig ? pools.small : pools.big, near2 && camera.position.y > pools.big ? 1 - smooth(clamp((Math.min(toBig, toSmall) - 38) / 14)) : 0, [rich.dust, siteTop.mesh, ground, ...podium.group.children.filter((o) => o.userData.sheet), ...(area ? [water, area.group] : []), realG]);
-    rich.air(camera, !pod && p && !covered ? w : 0, nt, dusk); rich.keepUp(gap, !(covered || stirred || (walk && w < 0.9985)), ratio < 0.62);
+    rich.air(camera, !pod && p && !covered ? w : 0, nt, dusk, p && !pod ? indoors[p.tower] : null); rich.keepUp(gap, !(covered || stirred || (walk && w < 0.9985)), ratio < 0.62);
     // seen from above, the towers lie wholly under the picture of the site: once it is fully there (and the shadows are still) they need no drawing
     const under = siteK === 1 && !renderer.shadowMap.autoUpdate ? towerGroups.filter((g) => g.visible) : []; for (const g of under) g.visible = false;
     renderer.render(covered && !realShown.open ? realG : scene, camera);

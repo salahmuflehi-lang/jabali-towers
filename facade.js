@@ -1,7 +1,7 @@
 // What the towers' outside is made of: plaster, cladding, powder-coated metal and glass as real surfaces, in metres.
 // Nothing here moves or adds a wall: the shapes stay exactly as the drawings give them, only the way they take the light changes.
 import * as THREE from "./vendor/three.module.min.js";
-import { grit } from "./fx.js?v=1";
+import { grit } from "./fx.js?v=2";
 
 // the sky the tower glass mirrors, sharp, once the real one is there and it is day
 export const mirrored = { sky: { value: null }, on: { value: 0 } };

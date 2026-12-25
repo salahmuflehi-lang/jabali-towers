@@ -8,8 +8,8 @@ import * as THREE from "./vendor/three.module.min.js";
 import { canvasTex } from "./scene.js?v=2";
 import { OUT } from "./signs.js?v=1";
 import { waterTop, waterBed } from "./light.js?v=11";
-import { heightOf, relief, finely, hummocks, lawnBlades } from "./fx.js?v=1";
-import { skin } from "./facade.js?v=1";
+import { heightOf, relief, finely, hummocks, lawnBlades } from "./fx.js?v=2";
+import { skin } from "./facade.js?v=2";
 
 // Positions are read off the sheets and turned into metres: x east, z south, with the origin between the towers.
 const K = 0.0705556, OX = 57, OZ = 58;
