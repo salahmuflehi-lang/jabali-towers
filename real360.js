@@ -69,7 +69,7 @@ export const REAL = {
 REAL.deck = [
   { id: "pod-pool", name: "rPool", pos: [37.15, -0.82], yaw: -0.107, out: true },
   { id: "pod-bar", name: "rBar", pos: [28.31, -19.04], yaw: 2.4, out: true },
-  { id: "pod-garden", name: "rGarden", pos: [0.09, 3.05], yaw: 0.896, out: true },
+  { id: "pod-garden", name: "rGarden", pos: [0.09, 3.05], yaw: 0.896, out: true, link: "deck:club" },
   { id: "pod-west", name: "rWest", pos: [-22.61, -4.01], yaw: 2.08, out: true },
   { id: "pod-se", name: "rSE", pos: [-0.65, 36.91], yaw: 0.423, out: true },
   { id: "pod-nw", name: "rNW", pos: [-12.18, -45.91], yaw: 2.026, out: true },
@@ -83,7 +83,7 @@ REAL.deck = [
 REAL.plaza = [
   { id: "gf-court", name: "rCourt", pos: [20, 31.2], yaw: -1.292, out: true },
   { id: "gf-play", name: "rPlay", pos: [26.5, 11], yaw: -2.007, out: true },
-  { id: "gf-swing", name: "rSwing", pos: [12.2, 16.4], yaw: 0.821, out: true },
+  { id: "gf-swing", name: "rSwing", pos: [12.2, 16.4], yaw: 0.821, out: true, link: "plaza:lobby" },
   { id: "gf-benches", name: "rBench", pos: [30.5, 8.5], yaw: -1.961, out: true },
 ];
 

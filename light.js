@@ -4,6 +4,7 @@
 //    from how far away each point of the picture is.
 // Both are this site's own estimate of how the rooms would be lit. Neither is a lighting calculation by the designer.
 import * as THREE from "./vendor/three.module.min.js";
+import { RINGS, RING_GLSL } from "./optics.js?v=1";
 
 const inPoly = (poly, x, z) => {
   let k = false;
@@ -285,9 +286,9 @@ const WAVES = `
   }
   float wNet( vec2 p ) { vec2 q = p + 0.16 * sin( p.yx * 2.3 + wT * 0.7 ); return pow( wCell( q * 1.9 ), 2.0 ) * 0.75 + pow( wCell( q * 3.1 + 7.0 ), 2.0 ) * 0.4; }`;
 const wetPlace = (sh, time) => {
-  sh.uniforms.wT = time;
+  sh.uniforms.wT = time; Object.assign(sh.uniforms, RINGS);
   sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWet;").replace("#include <project_vertex>", "#include <project_vertex>\nvWet = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;");
-  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + WAVES);
+  sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + WAVES + RING_GLSL);
 };
 // flow: {map, box}: which way the water runs at each place, and how fast (red, green; 0.5 stands still), and how near the edge it
 // spills over (blue). wet: the mirror picture of what stands over the water (fx.js), if there is one.
@@ -301,6 +302,7 @@ export function waterTop(m, time, flow, wet) {
       vec4 wF = texture2D( wFlow, ( vWet.xz - wBox.xy ) * wBox.zw ); vec2 wV = ( wF.rg - 0.5 ) * 2.4;
       float wA = fract( wT * 0.4 ), wB = fract( wT * 0.4 + 0.5 );   // the ripples are carried along by the flow; two sets take turns, so none is ever seen to jump back
       vec2 wP = vWet.xz * 1.35, wS = mix( wSlope( wP - wV * wA * 1.6 ), wSlope( wP + 3.7 - wV * wB * 1.6 ), abs( wA * 2.0 - 1.0 ) ) * mix( 0.055, 0.014, smoothstep( 6.0, 90.0, wFar ) ) * ( 1.0 - 0.45 * wF.b );
+      vec3 wRing = rLean( vWet.xz ); wS += clamp( wRing.xy * 1.0, -0.6, 0.6 );   // the rings that run over it
       normal = normalize( ( viewMatrix * vec4( normalize( vec3( - wS.x, 1.0, - wS.y ) ), 0.0 ) ).xyz );
       float wGlance = pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), 4.0 );`)
       .replace("#include <opaque_fragment>", "diffuseColor.a = mix( diffuseColor.a, 0.86, wGlance );\n#include <opaque_fragment>")
@@ -326,7 +328,7 @@ export function waterBed(m, time, level) {
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float wY;")
       .replace("#include <map_fragment>", `
       float wDeep = max( 0.0, wY - vWet.y ), wIn = step( 0.001, wDeep );
-      vec2 wOff = wSlope( vWet.xz * 1.35 ) * 0.011 * min( 1.0, wDeep * 2.0 );
+      vec3 wRing = rLean( vWet.xz ); vec2 wOff = ( wSlope( vWet.xz * 1.35 ) * 0.011 - clamp( wRing.xy, -0.6, 0.6 ) * 0.11 ) * min( 1.0, wDeep * 2.0 );
       diffuseColor *= texture2D( map, vMapUv + wOff );
       diffuseColor.rgb *= exp( - vec3( 0.95, 0.16, 0.13 ) * wDeep );`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
@@ -334,7 +336,7 @@ export function waterBed(m, time, level) {
       float wLies = abs( normalize( cross( dFdx( vWet ), dFdy( vWet ) ) ).y );   // the pool's own lamps after dark: brighter on what lies flat and shallow
       totalEmissiveRadiance *= vColor.rgb * mix( 0.45, ( 0.5 + 0.55 * exp( - 1.3 * wDeep ) ) * mix( 0.62, 1.0, wLies ) * ( 0.88 + 0.5 * wLace ), wIn );`)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
-      reflectedLight.directDiffuse *= 1.0 + wIn * ( 1.15 * wLace - 0.12 ) * smoothstep( 0.0, 0.25, wDeep );`);
+      reflectedLight.directDiffuse *= 1.0 + wIn * ( 1.15 * wLace - 0.12 + clamp( wRing.z * 38.0, -0.5, 1.6 ) ) * smoothstep( 0.0, 0.25, wDeep );`);
   };
   m.customProgramCacheKey = () => "wetBed"; return m;
 }

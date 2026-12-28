@@ -202,6 +202,7 @@ html:is([lang=ar],[lang=hi],[lang=zh]) #floor{letter-spacing:0;font-size:14px}
 .dock .step{font-size:14.5px;color:var(--paper)}
 .dock .tabs{flex-wrap:nowrap}
 .dock .tabs button{padding:7px 13px;font-size:13.5px;white-space:nowrap;flex:none}
+body:has(#finder.bones.on) #floor{visibility:hidden}#finder.bones .lift,#finder.bones #fStep,#finder.shared #fStep{display:none}.heat{display:inline-flex;align-items:center;gap:8px;margin-inline-start:12px;font-size:12px;color:rgba(246,239,230,.75);white-space:nowrap}.heat i{font-style:normal}.heat b{width:96px;height:8px;border-radius:8px;background:linear-gradient(90deg,#5a89a3,#dcd4b5 33%,#e88c40 66%,#a91d1d)}html[dir=rtl] .heat b{transform:scaleX(-1)}#finder.shared #tabs{flex-wrap:wrap}#finder.shared #tabs button{display:inline-flex;align-items:center;gap:7px;padding:6px 12px 6px 9px}#finder.shared #tabs svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .dock .acts{display:flex;gap:10px;margin-inline-start:auto}
 .dock .btn{padding:11px 20px;font-size:14px;white-space:nowrap}
 #finder.opened .step,#finder:not(.opened) #closeHome{display:none}
@@ -324,6 +325,8 @@ html:is([lang=ar],[lang=hi],[lang=zh]) .pc-k span{letter-spacing:0;font-size:13p
   .dock .tabs{width:100%;overflow-x:auto;scrollbar-width:none}
   .dock #tabs{-webkit-mask-image:linear-gradient(to var(--end,right),#000 86%,transparent);mask-image:linear-gradient(to var(--end,right),#000 86%,transparent)}
   html[dir=rtl] .dock #tabs{--end:left}
+  #finder.shared #tabs{flex-wrap:nowrap}
+  #towerTabs{gap:5px;flex-wrap:wrap}#towerTabs button{padding:7px 8px;font-size:12px}#finder.bones #tabs{gap:6px 5px;flex-wrap:wrap;-webkit-mask:none;mask:none}#finder.bones #tabs button{padding:7px 10px;font-size:12.5px}.heat{margin-inline-start:2px;gap:5px;font-size:11px}.heat b{width:22px}
   .dock .tabs::-webkit-scrollbar{display:none}
   .dock .tabs button{padding:6px 12px;font-size:13px}
   .dock .acts{width:100%;flex-wrap:wrap;gap:8px}
@@ -715,6 +718,6 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 <div class="modal" id="player"><button class="x" aria-label="Close">✕</button><video controls playsinline></video></div>
 <div class="modal" id="planView"><button class="x" aria-label="Close">✕</button><img alt=""></div>
 
-<script type="module" src="app.js?v=106"></script>
+<script type="module" src="app.js?v=109"></script>
 </body>
 </html>

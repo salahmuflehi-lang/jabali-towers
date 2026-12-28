@@ -7,7 +7,7 @@ import { BUILDINGS, LAKES, TREES, ROADS } from "./area-data.js?v=1";
 
 export const AREA = { near: 300, mid: 1250 };   // half the width of the two ground pictures, in metres
 
-export function buildArea({ small, anisotropy, treeGeo, treeMat }) {
+export function buildArea({ small, anisotropy, Herd, growTree, treeMat }) {
   const group = new THREE.Group(), rnd = ((s) => () => ((s = (s * 16807) % 2147483647) / 2147483647))(11);
   const C = (h) => new THREE.Color(h), pick = (l) => l[Math.floor(rnd() * l.length)];
 
@@ -113,17 +113,19 @@ export function buildArea({ small, anisotropy, treeGeo, treeMat }) {
   for (const [o, k] of [[front, "front"], [long, "long"], [top, ""]]) { const m = new THREE.MeshStandardMaterial(k ? { map: face(k, false), emissive: "#ffffff", emissiveMap: face(k, true), emissiveIntensity: 0, roughness: 0.55, envMapIntensity: 0.9 } : { vertexColors: true, roughness: 0.9, envMapIntensity: 0.45 }); m.side = THREE.DoubleSide; mesh(o, m); office.push(m); }
 
   // ---- trees ----
-  const g = new THREE.IcosahedronGeometry(0.5, small ? 0 : 1), p = g.attributes.position, col = [], v = new THREE.Vector3(), nn = [];
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const q = v.clone().normalize(), b = 1 + 0.16 * Math.sin(q.x * 7 + 1) * Math.cos(q.z * 6) + 0.12 * Math.sin(q.y * 9 + q.x * 5); v.multiplyScalar(b); v.y = Math.max(v.y, -0.3) * 0.82 + 0.44; p.setXYZ(i, v.x, v.y, v.z); nn.push(q.x, q.y * 0.8 + 0.35, q.z); const k = 0.42 + 0.62 * Math.min(1, Math.max(0, v.y)) + 0.1 * Math.sin(q.x * 13 + q.z * 11); col.push(k, k, k * 0.95); }
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  const crown = (fine) => {
+    const g = new THREE.IcosahedronGeometry(0.5, fine), p = g.attributes.position, col = [], v = new THREE.Vector3(), nn = [];
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const q = v.clone().normalize(), b = 1 + 0.16 * Math.sin(q.x * 7 + 1) * Math.cos(q.z * 6) + 0.12 * Math.sin(q.y * 9 + q.x * 5); v.multiplyScalar(b); v.y = Math.max(v.y, -0.3) * 0.82 + 0.44; p.setXYZ(i, v.x, v.y, v.z); nn.push(q.x, q.y * 0.8 + 0.35, q.z); const k = 0.42 + 0.62 * Math.min(1, Math.max(0, v.y)) + 0.1 * Math.sin(q.x * 13 + q.z * 11); col.push(k, k, k * 0.95); }
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nn, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); return g;
+  };
   // near the plot stand the leafy trees of the podium, further out simple crowns
   const step = small ? 2 : 1, idx = [], close = [], reach = small ? 210 : 330; for (let i = 0; i < TREES.length / 3; i++) if (Math.hypot(TREES[i * 3] - 20, TREES[i * 3 + 1]) < reach) close.push(i); else if (i % step === 0 || Math.abs(TREES[i * 3]) + Math.abs(TREES[i * 3 + 1]) < 420) idx.push(i);
-  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.35 }), wood = new THREE.InstancedMesh(g, leaf, idx.length), o = new THREE.Object3D(), tint = ["#34451f", "#3c4a24", "#2c3d1b", "#4a5229", "#2a3a1d", "#565630"].map(C);
-  idx.forEach((i, k) => { const s = TREES[i * 3 + 2], w = s * (0.85 + rnd() * 0.45); o.position.set(TREES[i * 3], 0, TREES[i * 3 + 1]); o.rotation.y = rnd() * 6.28; o.scale.set(w, s * (0.85 + rnd() * 0.3), w * (0.85 + rnd() * 0.3)); o.updateMatrix(); wood.setMatrixAt(k, o.matrix); wood.setColorAt(k, tint[Math.floor(rnd() * 6)]); });
-  const near = new THREE.InstancedMesh(treeGeo(31), treeMat, close.length);   // 3.5 m tall before it is scaled
-  close.forEach((i, k) => { const s = TREES[i * 3 + 2] / 3.5; o.position.set(TREES[i * 3], 0, TREES[i * 3 + 1]); o.rotation.y = rnd() * 6.28; o.scale.set(s * (0.9 + rnd() * 0.3), s, s * (0.9 + rnd() * 0.3)); o.updateMatrix(); near.setMatrixAt(k, o.matrix); near.setColorAt(k, C("#ffffff").multiplyScalar(0.6 + rnd() * 0.25)); });
-  near.frustumCulled = false; near.userData.unseen = true; group.add(near);
-  wood.frustumCulled = false; wood.userData.unseen = true; group.add(wood);
+  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, envMapIntensity: 0.35 }), o = new THREE.Object3D(), tint = ["#34451f", "#3c4a24", "#2c3d1b", "#4a5229", "#2a3a1d", "#565630"].map(C);
+  const made = (list, set) => { const M = [], T = []; for (const i of list) { T.push(set(TREES[i * 3 + 2])); o.position.set(TREES[i * 3], 0, TREES[i * 3 + 1]); o.updateMatrix(); M.push(o.matrix.clone()); } return [M, T]; };
+  const [woodM, woodC] = made(idx, (s) => { const w = s * (0.85 + rnd() * 0.45); o.rotation.y = rnd() * 6.28; o.scale.set(w, s * (0.85 + rnd() * 0.3), w * (0.85 + rnd() * 0.3)); return tint[Math.floor(rnd() * 6)]; });
+  const [nearM, nearC] = made(close, (h) => { const s = h / 3.5; o.rotation.y = rnd() * 6.28; o.scale.set(s * (0.9 + rnd() * 0.3), s, s * (0.9 + rnd() * 0.3)); return C("#ffffff").multiplyScalar(0.6 + rnd() * 0.25); });
+  new Herd([1, 2].map((f) => growTree(31, f)), treeMat, nearM, { colours: nearC, group, shadow: false, from: [small ? 5 : 8], cell: 110 });
+  new Herd(small ? [crown(0)] : [crown(1), crown(0)], leaf, woodM, { colours: woodC, group, shadow: false, tall: 1, from: small ? [] : [17], cell: 420 });
 
   // ---- the street lamps, after dark ----
   const at = []; for (const r of ROADS) { let left = 0; for (let i = 2; i < r.length; i += 2) { const dx = r[i] - r[i - 2], dz = r[i + 1] - r[i - 1], L = Math.hypot(dx, dz); let s = left; while (s < L) { const x = r[i - 2] + dx * s / L, z = r[i - 1] + dz * s / L; if (Math.hypot(x, z) < 1250 && !(x > -50 && x < 100 && Math.abs(z) < 55)) at.push(x + 5 * -dz / L, 8, z + 5 * dx / L); s += 38; } left = s - L; } }

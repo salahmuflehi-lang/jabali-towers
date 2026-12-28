@@ -5,6 +5,7 @@
 // distances of the model all round the spot are drawn once into a small cube when the visitor arrives, and an actor is hidden
 // wherever something in that cube is nearer: a post in front of a seat stays in front of it.
 import * as THREE from "./vendor/three.module.min.js";
+import { flakes } from "./optics.js?v=1";
 import { canvasTex } from "./scene.js?v=2";
 import { WHO, SHEET, FIGURES } from "./people.js?v=7";
 
@@ -61,7 +62,7 @@ export function buildLife({ grow, plot, clipped, swing, small, still, floors }) 
   const soft = (paint) => canvasTex(128, 64, paint);
   const paints = ["#e9e6df", "#b9bec2", "#4b5157", "#f4f2ec", "#7d1f1b", "#20344f", "#8b8f8c", "#d8d2c4", "#2b2d2f", "#5d6b58"], n = still ? 6 : small ? 8 : 14;
   const parts = [
-    [body, clipped({ roughness: 0.32, metalness: 0.25, envMapIntensity: 0.8 })], [dark, clipped({ vertexColors: true, roughness: 0.3, envMapIntensity: 0.7 })],
+    [body, flakes(clipped({}))], [dark, clipped({ vertexColors: true, roughness: 0.3, envMapIntensity: 0.7 })],
     [lamps, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })],
     [blob, new THREE.MeshBasicMaterial({ map: soft((c) => { const f = c.createRadialGradient(64, 32, 4, 64, 32, 34); f.addColorStop(0, "rgba(0,0,0,.62)"); f.addColorStop(0.55, "rgba(0,0,0,.4)"); f.addColorStop(1, "rgba(0,0,0,0)"); c.setTransform(1.85, 0, 0, 0.94, -54, 2); c.fillStyle = f; c.fillRect(0, 0, 128, 64); }), transparent: true, depthWrite: false })],
     [beam, new THREE.MeshBasicMaterial({ map: soft((c) => { const f = c.createRadialGradient(6, 32, 2, 6, 32, 118); f.addColorStop(0, "rgba(255,226,170,.75)"); f.addColorStop(0.35, "rgba(255,214,150,.3)"); f.addColorStop(1, "rgba(255,210,140,0)"); c.fillStyle = f; c.beginPath(); c.moveTo(0, 24); c.lineTo(128, 0); c.lineTo(128, 64); c.lineTo(0, 40); c.fill(); }), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })],
@@ -73,7 +74,8 @@ export function buildLife({ grow, plot, clipped, swing, small, still, floors }) 
   const each = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);   // which way round, where it starts, how tall and how long
   for (let i = 0; i < n; i++) each.setXYZW(i, i % 2 ? -1 : 1, (Math.floor(i / 2) + 0.24 * Math.sin(i * 7.3)) / Math.ceil(n / 2), (i * 5) % 3 === 0 ? 1.16 : 1, 1 + 0.06 * ((i % 3) - 1));
   const steer = `uniform highp sampler2D carWay; uniform float carGone; attribute vec4 car;
-    vec4 carAt(){ float f = fract(car.y + car.x * carGone * (car.x > 0.0 ? 1.0 : 0.92)) * ${road.N}.0; int a = int(f) % ${road.N}; vec4 q = mix(texelFetch(carWay, ivec2(a, 0), 0), texelFetch(carWay, ivec2((a + 1) % ${road.N}, 0), 0), fract(f)); q.zw = normalize(q.zw) * car.x; return q; }
+    vec4 carAt(float gone){ float f = fract(car.y + car.x * gone * (car.x > 0.0 ? 1.0 : 0.92)) * ${road.N}.0; int a = int(f) % ${road.N}; vec4 q = mix(texelFetch(carWay, ivec2(a, 0), 0), texelFetch(carWay, ivec2((a + 1) % ${road.N}, 0), 0), fract(f)); q.zw = normalize(q.zw) * car.x; return q; }
+    vec3 carPut(vec4 q, vec3 p){ vec3 v = p * vec3(car.w, car.z, 1.0); return vec3(q.x + v.x * q.z - v.z * q.w + q.w * 1.75, v.y + 0.05, q.y + v.x * q.w + v.z * q.z - q.z * 1.75); }   // 1.75 m left of the middle
   `;
   const cars = new THREE.Group(); group.add(cars);
   const kinds = parts.map(([g, m], i) => {
@@ -82,8 +84,8 @@ export function buildLife({ grow, plot, clipped, swing, small, still, floors }) 
     m.onBeforeCompile = (sh, gl) => {
       was?.call(m, sh, gl); sh.uniforms.carWay = { value: way }; sh.uniforms.carGone = gone;
       sh.vertexShader = steer + sh.vertexShader
-        .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n { vec4 q = carAt(); objectNormal = vec3(objectNormal.x * q.z - objectNormal.z * q.w, objectNormal.y, objectNormal.x * q.w + objectNormal.z * q.z); }")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\n { vec4 q = carAt(); vec3 v = transformed * vec3(car.w, car.z, 1.0); transformed = vec3(q.x + v.x * q.z - v.z * q.w + q.w * 1.75, v.y + 0.05, q.y + v.x * q.w + v.z * q.z - q.z * 1.75); }");   // 1.75 m left of the middle
+        .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n { vec4 q = carAt(carGone); objectNormal = vec3(objectNormal.x * q.z - objectNormal.z * q.w, objectNormal.y, objectNormal.x * q.w + objectNormal.z * q.z); }")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\n transformed = carPut(carAt(carGone), transformed);");
     };
     m.customProgramCacheKey = () => "car" + i; cars.add(mesh); return mesh;
   });
@@ -225,7 +227,13 @@ export function buildLife({ grow, plot, clipped, swing, small, still, floors }) 
   }
 
   let t = 0;
-  return { group, actors, measure, resident, cast,
+  // what is drawn along its way while the shutter is open (optics.js)
+  const moving = { cars: { geo: body, n, steer, uniforms: { carWay: { value: way }, carGone: gone }, rate: still ? 0 : 7.5 / road.len, on: false }, list: [] };
+  const movers = (place, eye) => {
+    moving.cars.on = !still && group.visible && road.at.some((q) => Math.hypot(q.x - eye.x, q.z - eye.z) < 60);
+    moving.list.length = 0; if (still || !place) return moving; for (const m of seats) moving.list.push(m);
+    for (const p of folk) if (p.m.visible && p.place === place) { if (p.w.path || p.w.swing !== undefined) moving.list.push(p.m); if (p.ball) moving.list.push(p.ball); } return moving; };
+  return { group, actors, measure, resident, cast, movers,
     // nt: how far into the night; show: how much of the surroundings are up; over the picture of a spot: `spot` where its eye is
     tick(dt, nt, show, spot, eye, place) {
       night.value = nt; group.visible = show > 0.02; group.userData.road.opacity = show; kinds[4].material.opacity = nt * 0.9 * show; kinds[4].visible = nt > 0.05;

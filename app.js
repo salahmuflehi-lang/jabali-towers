@@ -1,9 +1,9 @@
 // Jabali Towers: page logic. Scroll position drives the film: the photoreal one in photo.js, or the 3D model in scene.js.
 import { createScene, TOWERS } from "./scene.js?v=2";
 import { createPhoto } from "./photo.js";
-import { createSection } from "./section.js?v=103";
-import { LANGS, FONTS, MORE } from "./lang.js?v=16";
-import { REAL } from "./real360.js?v=36";
+import { createSection } from "./section.js?v=106";
+import { LANGS, FONTS, MORE } from "./lang.js?v=18";
+import { REAL } from "./real360.js?v=37";
 import { sound } from "./sound.js?v=2";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -34,7 +34,7 @@ const RAIL = ["rPlot", "rBlue", "rStruct", "rFacade", "rHome", "rInside", "rWher
 
 const T = {
   en: {
-    rLiving: "Living room", rBedroom: "Bedroom", rBed2: "Bedroom 2", rBed3: "Bedroom 3", rBath: "Bathroom", rKitchen: "Kitchen", rBalcony: "Balcony", rPool: "Pool", rBar: "Bar terrace", rGarden: "Garden", rWest: "West corner", rSE: "South-east corner", rNW: "North-west corner", rSW: "South-west corner", rLounge: "Lounge terrace", rLoungers: "Pool loungers", rPergola: "Pergola", rCourt: "Basketball court", rPlay: "Playground", rSwing: "Swings", rBench: "Garden benches", spotsL: "Go to",
+    rLiving: "Living room", rBedroom: "Bedroom", rBed2: "Bedroom 2", rBed3: "Bedroom 3", rBath: "Bathroom", rKitchen: "Kitchen", rBalcony: "Balcony", rPool: "Pool", rBar: "Bar terrace", rGarden: "Garden", rWest: "West corner", rSE: "South-east corner", rNW: "North-west corner", rSW: "South-west corner", rLounge: "Lounge terrace", rLoungers: "Pool loungers", rPergola: "Pergola", rCourt: "Basketball court", rPlay: "Playground", rSwing: "Swings", rBench: "Garden benches", rGym: "Gym", rCowork: "Co-working", rMeeting: "Meeting area", rSauna: "Sauna", rGames: "Games room", rKids: "Children's playroom", rLobby: "Lobby", rCafe: "Lobby café", spotsL: "Go to",
     podium: "Podium", ground: "Ground floor", mWalkGf: "Walk the ground floor", gfStep: "Walk the plaza and the court, or open a home:", mWalkPod: "Walk the podium", podStep: "Walk the podium, or open a home:", sound: "Sound", dayTime: "Time of day", dusk: "Dusk", hintPod: "Arrow keys or the pad to walk · drag to look · press the ground to go there · press a ✦ ring or a sign to go straight there · layout from the project's drawings · planting and furniture indicative",
     loading: "Raising floor", navHomes: "Homes", navInside: "Step inside", navAmen: "Amenities", navTatu: "Tatu City", navInvest: "Ownership",
     book: "Book a call", choose: "Choose your home", hint: "Scroll to build", madeBy: "Made by", floorLbl: "Floor", of: "of",
@@ -51,7 +51,7 @@ const T = {
     premium: "Higher floors are priced at a premium.", price: "Ask for today's price",
     studio: "Studio", "1br": "One bedroom", "2br": "Two bedrooms", "3br": "Three bedrooms",
     noteRange: "This type ranges from {r} m².", notePark: " One parking space included.", notePark0: " Parking can be bought separately.",
-    tower31: "31-storey tower", tower20: "20-storey tower",
+    amenities: "Amenities", wCalm: "Calm", wBreeze: "Breeze", wStrong: "Strong wind", wLight: "Light load", wHeavy: "Heavy load", wNote2: "The columns and core from the engineer's drawing · movement drawn many times larger, colours indicative", tower31: "31-storey tower", tower20: "20-storey tower",
     h5eyebrow: "06 · Step inside", h5: "Through the window.", h5p: "Keep scrolling to fly into a lit home on the 18th floor.",
     inEyebrow: "Filmed in the show apartments", inTitle: "Walk the real thing.",
     inP: "These are the finished show apartments in Tatu City, filmed room by room. Four interior finishing styles are available.",
@@ -90,7 +90,7 @@ const T = {
     hintReal: "press a ✦ ring or a room's sign to go straight there", hintRealOther: "realistic renders of this type of home are in the {t}",
   },
   ar: {
-    rLiving: "غرفة المعيشة", rBedroom: "غرفة النوم", rBed2: "غرفة النوم 2", rBed3: "غرفة النوم 3", rBath: "الحمّام", rKitchen: "المطبخ", rBalcony: "الشرفة", rPool: "المسبح", rBar: "تراس البار", rGarden: "الحديقة", rWest: "الركن الغربي", rSE: "الركن الجنوبي الشرقي", rNW: "الركن الشمالي الغربي", rSW: "الركن الجنوبي الغربي", rLounge: "تراس الجلوس", rLoungers: "كراسي المسبح", rPergola: "البرجولا", rCourt: "ملعب السلة", rPlay: "ملعب الأطفال", rSwing: "الأراجيح", rBench: "مقاعد الحديقة", spotsL: "انتقل إلى",
+    rLiving: "غرفة المعيشة", rBedroom: "غرفة النوم", rBed2: "غرفة النوم 2", rBed3: "غرفة النوم 3", rBath: "الحمّام", rKitchen: "المطبخ", rBalcony: "الشرفة", rPool: "المسبح", rBar: "تراس البار", rGarden: "الحديقة", rWest: "الركن الغربي", rSE: "الركن الجنوبي الشرقي", rNW: "الركن الشمالي الغربي", rSW: "الركن الجنوبي الغربي", rLounge: "تراس الجلوس", rLoungers: "كراسي المسبح", rPergola: "البرجولا", rCourt: "ملعب السلة", rPlay: "ملعب الأطفال", rSwing: "الأراجيح", rBench: "مقاعد الحديقة", rGym: "النادي الرياضي", rCowork: "مساحة العمل المشتركة", rMeeting: "منطقة الاجتماعات", rSauna: "الساونا", rGames: "غرفة الألعاب", rKids: "غرفة لعب الأطفال", rLobby: "الردهة", rCafe: "مقهى الردهة", spotsL: "انتقل إلى",
     zoomIn: "تكبير", zoomOut: "تصغير",
     podium: "البوديوم", ground: "الطابق الأرضي", mWalkGf: "تجوّل في الطابق الأرضي", gfStep: "تجوّل في الساحة والملعب، أو افتح وحدة:", mWalkPod: "تجوّل في البوديوم", podStep: "تجوّل في البوديوم، أو افتح وحدة:", sound: "الصوت", dayTime: "وقت اليوم", dusk: "الغروب", hintPod: "الأسهم أو القرص للمشي · اسحب للنظر · اضغط على الأرض للذهاب إليها · اضغط على حلقة ✦ أو الرمز للانتقال مباشرة · التوزيع من مخططات المشروع · الزراعة والأثاث استرشاديان",
     loading: "نرفع الطابق", navHomes: "الوحدات", navInside: "من الداخل", navAmen: "المرافق", navTatu: "تاتو سيتي", navInvest: "التملّك",
@@ -108,7 +108,7 @@ const T = {
     premium: "الطوابق العليا أعلى سعرًا.", price: "اسأل عن السعر اليوم",
     studio: "استوديو", "1br": "غرفة نوم واحدة", "2br": "غرفتا نوم", "3br": "ثلاث غرف نوم",
     noteRange: "تتراوح مساحة هذا النوع بين {r} م².", notePark: " يشمل موقف سيارة واحدًا.", notePark0: " يمكن شراء موقف السيارة بشكل مستقل.",
-    tower31: "برج الـ31 طابقًا", tower20: "برج الـ20 طابقًا",
+    amenities: "المرافق", wCalm: "هدوء", wBreeze: "نسيم", wStrong: "رياح قوية", wLight: "حمل خفيف", wHeavy: "حمل ثقيل", wNote2: "الأعمدة والنواة من مخطط المهندس الإنشائي · الحركة مكبّرة مرات كثيرة والألوان إرشادية", tower31: "برج الـ31 طابقًا", tower20: "برج الـ20 طابقًا",
     h5eyebrow: "06 · من الداخل", h5: "عبر النافذة.", h5p: "واصل التمرير لتدخل شقة مضاءة في الطابق الثامن عشر.",
     inEyebrow: "مصوَّر في الشقق النموذجية", inTitle: "تجوّل في الشقة الحقيقية.",
     inP: "هذه هي الشقق النموذجية الجاهزة في تاتو سيتي، مصوّرة غرفةً غرفة. تتوفر أربعة أنماط للتشطيب الداخلي.",
@@ -178,7 +178,7 @@ let folded = false;     // on a phone, the bar along the bottom put away while w
 let lockY = null;       // while the visitor walks inside, the page is held here: the level changes only from the floor arrows
 let topView = false, walking = false, side = 0;   // the open floor seen from straight above; the visitor walking inside it; which face of the tower the balcony view looks from
 const MODES = [["3d", "m3d"], ["top", "mTop"], ["walk", "mWalk"], ["view", "mView"]];
-function setMode(m) { opened = true; topView = m === "top"; walking = m === "walk"; viewing = m === "view"; side = 0; lockY = walking ? scrollY : null; folded = innerWidth <= 820 && (walking || viewing); drawFinder(); }
+function setMode(m) { bones = false; opened = true; topView = m === "top"; walking = m === "walk"; viewing = m === "view"; side = 0; lockY = walking ? scrollY : null; folded = innerWidth <= 820 && (walking || viewing); drawFinder(); }
 // the walk's note on the realistic rooms: where to find them in this home, or which tower has them for this type
 function realHint() {
   if (REAL[tower + ":" + HOMES[home].id]) return " · " + t("hintReal");
@@ -200,7 +200,7 @@ function goInside(i) {
   if (sect && !REAL[tower + ":" + id] && REAL[1 - tower + ":" + id] && sect.has(1 - tower, id)) tower = 1 - tower;
   fitHome(false); setMode("walk"); sect?.first();
 }
-function closeHome() { opened = viewing = walking = topView = false; side = 0; lockY = null; folded = false; drawFinder(); }
+function closeHome() { amen = bones = false; opened = viewing = walking = topView = false; side = 0; lockY = null; folded = false; drawFinder(); }
 // the lift: the page is scrolled to where the given floor sits in this chapter
 function goFloor(f) {
   const top = TOWERS[tower].floors, k = (clamp(f, GROUND, top) - GROUND) / (top - GROUND);
@@ -210,6 +210,16 @@ function goFloor(f) {
 }
 function jumpTo(f) { if (!onPodium()) homeFloor = floor; goFloor(f); sy = scrollY; floor = f; }   // at once, without passing the levels between
 function goPodium(f = PODIUM) { jumpTo(f); setMode("walk"); sect?.first(); }
+// the shared places, on the podium garden and on the ground floor
+let bones = false, windAt = 0.55;   // the towers shown as their structure alone, and how hard the wind blows on it
+const WINDS = [[0, "wCalm"], [0.55, "wBreeze"], [1, "wStrong"]];
+let amen = false, placeAt = "";   // the row of shared places is open; the one the visitor stands at
+const SHARED = [["pod-pool", "rPool", PODIUM], ["club-gym", "rGym", PODIUM], ["club-sauna", "rSauna", PODIUM], ["club-play", "rKids", PODIUM], ["club-games", "rGames", PODIUM], ["club-work", "rCowork", PODIUM], ["club-meet", "rMeeting", PODIUM], ["pod-bar", "rBar", PODIUM], ["pod-garden", "rGarden", PODIUM], ["gf-court", "rCourt", GROUND], ["gf-play", "rPlay", GROUND], ["lobby-desk", "rLobby", GROUND], ["lobby-cafe", "rCafe", GROUND]];
+function goPlace(id) {
+  const f = SHARED.find((q) => q[0] === id)?.[2]; if (!f) return; amen = true;
+  if (walking && floor === f) { sect?.goSpot(id); if (folded || innerWidth <= 820) { folded = true; drawFinder(); } return; }
+  sect?.landAt(id); jumpTo(f); setMode("walk");
+}
 function toLevel(f) { if (f === FLOOR_MIN - 1) f = f < floor ? PODIUM : FLOOR_MIN; goFloor(f);   // level 1 is the lobby: the lift passes it
   if (walking) sect?.first(); }
 let shownPodium = 0, shownFloor = -1, shownHint = "";
@@ -217,8 +227,12 @@ function drawFinder() {
   const pod = onPodium();
   if (pod && viewing) viewing = false;   // the podium has no balcony to look out from
   shownPodium = pod ? floor : 0;
-  $("#tabs").innerHTML = HOMES.map((h, i) => `<button class="${opened && !pod && i === home ? "on" : ""}" data-i="${i}">${t(h.id)}</button>`).join("");
-  $("#towerTabs").innerHTML = ["tower31", "tower20"].map((k, i) => `<button class="${!pod && i === tower ? "on" : ""}" data-i="${i}">${t(k)}</button>`).join("") + [PODIUM, GROUND].map((f) => `<button class="${floor === f ? "on" : ""}" data-podium="${f}">${floorText(f)}</button>`).join("");
+  // the row below holds the sizes of home, or, once "Amenities" is pressed, every shared place: one press goes straight there
+  $("#finder").classList.toggle("shared", amen || pod); $("#finder").classList.toggle("bones", bones);
+  if (bones) $("#tabs").innerHTML = WINDS.map(([v, k]) => `<button data-wind="${v}" class="${v === windAt ? "on" : ""}">${t(k)}</button>`).join("") + `<span class="heat"><i>${t("wLight")}</i><b></b><i>${t("wHeavy")}</i></span>`;
+  else if (amen || pod) $("#tabs").innerHTML = SHARED.map(([id, name]) => `<button data-place="${id}"${id === placeAt ? ' class="on"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[iconOf[name] || "star"]}"/></svg>${t(name)}</button>`).join("");
+  else $("#tabs").innerHTML = HOMES.map((h, i) => `<button class="${opened && !pod && i === home ? "on" : ""}" data-i="${i}">${t(h.id)}</button>`).join("");
+  $("#towerTabs").innerHTML = ["tower31", "tower20"].map((k, i) => `<button class="${!pod && !amen && !bones && i === tower ? "on" : ""}" data-i="${i}">${t(k)}</button>`).join("") + `<button class="${amen || pod ? "on" : ""}" data-amen aria-expanded="${amen || pod}">${t("amenities")}</button><button class="${bones ? "on" : ""}" data-frame aria-pressed="${bones}">${t("rStruct")}</button>`;
   const h = HOMES[home];
   $("#fTotal").textContent = h.total; $("#fApt").textContent = h.apt; $("#fBal").textContent = h.bal;
   $("#planImg").src = h.plan; $("#planImg").alt = t(h.id);
@@ -227,7 +241,7 @@ function drawFinder() {
   const mode = walking ? "walk" : viewing ? "view" : topView ? "top" : "3d";
   $("#modes").innerHTML = MODES.filter(([id]) => !pod || id !== "view").map(([id, k]) => `<button class="${id === mode ? "on" : ""}" data-m="${id}">${t(pod && id === "walk" ? (floor === GROUND ? "mWalkGf" : "mWalkPod") : k)}</button>`).join("");
   // one line of guidance in the bar, for whatever is on show
-  $("#how").textContent = t(!opened ? "fHow" : walking ? (pod ? "hintPod" : "hintWalk") : viewing ? "hintView" : "cutHint") + (walking ? (pod ? "" : realHint()) : "") + (night() ? " · " + t("nightNote") : "");
+  $("#how").textContent = bones ? t("wNote2") : t(!opened ? "fHow" : walking ? (pod ? "hintPod" : "hintWalk") : viewing ? "hintView" : "cutHint") + (walking ? (pod ? "" : realHint()) : "") + (night() ? " · " + t("nightNote") : "");
   document.documentElement.classList.toggle("walklock", walking);
   $("#finder").classList.toggle("folded", folded && opened);
   $("#foldTxt").textContent = t("fTitle");
@@ -237,8 +251,8 @@ function drawFinder() {
   $("#finder").classList.toggle("walking", walking);
   shownFloor = -1; shownHint = "";
 }
-$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) goInside(+b.dataset.i); });   // choosing a home goes straight inside it
-$("#towerTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if ("podium" in b.dataset) return goPodium(+b.dataset.podium); tower = +b.dataset.i; fitHome(true); if (onPodium()) { jumpTo(homeFloor); if (walking) return goInside(home); } drawFinder(); });
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && "wind" in b.dataset) { windAt = +b.dataset.wind; return drawFinder(); } if (b) "place" in b.dataset ? goPlace(b.dataset.place) : goInside(+b.dataset.i); });   // choosing a home goes straight inside it
+$("#towerTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if ("frame" in b.dataset) { const on = !bones; if (onPodium()) jumpTo(homeFloor); closeHome(); bones = on; return drawFinder(); } bones = false; if ("amen" in b.dataset) { amen = !(amen || onPodium()) || onPodium(); return drawFinder(); } amen = false; tower = +b.dataset.i; fitHome(true); if (onPodium()) { jumpTo(homeFloor); if (walking) return goInside(home); } drawFinder(); });
 $("#modes").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (b) setMode(b.dataset.m);
@@ -310,11 +324,19 @@ const icon = {
   slide: "M5 20V5h4v3c0 7 4 10 11 10v2M5 9h4M5 13h4",
   swing: "M4 20 8 4h8l4 16M10 4v10M14 4v10M9 14h6",
   bench: "M4 9h16M4 12.5h16M3 15.5h18M6 15.5V20M18 15.5V20",
+  weight: "M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12M8.5 9v6M15.5 9v6",
+  desk: "M4 6h16v9H4zM9 19h6M12 15v4M7.5 9.5h5M7.5 12h3",
+  people: "M8 10.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM16 10.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3.5 18.5c0-3 2-5 4.5-5s4 1.6 4 4c0-2.4 1.5-4 4-4s4.5 2 4.5 5",
+  steam: "M5 19h14M7 15.5h10M8 4c-1.5 2 1.5 3.5 0 7M12 4c-1.5 2 1.5 3.5 0 7M16 4c-1.5 2 1.5 3.5 0 7",
+  pad: "M8 8h8a5 5 0 0 1 5 5c0 3-1 5-2.6 5-1.7 0-2-2.5-3.9-2.5h-5C7.600 15.5 7.300 18 5.600 18 4 18 3 16 3 13a5 5 0 0 1 5-5zM8 10.500v3M6.500 12h3M15.500 12h.01M17.500 11h.01",
+  bell: "M4 17.5h16M5.500 17.500a6.500 6.500 0 0 1 13 0M12 11V8.500M10.500 8.500h3",
+  cup: "M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2 2 0 0 1 0 4H16M8.500 6V4M12 6V4M4 20.500h13",
   star: "M12 3l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z",
 };
-const iconOf = { rLiving: "sofa", rBedroom: "bed", rBed2: "bed", rBed3: "bed", rBath: "bath", rKitchen: "kitchen", rBalcony: "balcony", rPool: "water", rBar: "glass", rGarden: "leaf", rLounge: "sofa", rLoungers: "lounger", rPergola: "roof", rCourt: "ball", rPlay: "slide", rSwing: "swing", rBench: "bench" };
+const iconOf = { rLiving: "sofa", rBedroom: "bed", rBed2: "bed", rBed3: "bed", rBath: "bath", rKitchen: "kitchen", rBalcony: "balcony", rPool: "water", rBar: "glass", rGarden: "leaf", rLounge: "sofa", rLoungers: "lounger", rPergola: "roof", rCourt: "ball", rPlay: "slide", rSwing: "swing", rBench: "bench", rGym: "weight", rCowork: "desk", rMeeting: "people", rSauna: "steam", rGames: "pad", rKids: "slide", rLobby: "bell", rCafe: "cup" };
 function tickSpots() {
   const s = sect && walking ? sect.spots() : { tags: [], to: "" }, put = [], outside = onPodium();
+  if (outside && (s.at || "") !== placeAt) { placeAt = s.at || ""; for (const b of $("#tabs").children) b.classList.toggle("on", b.dataset.place === placeAt); }
   const edge = { "-1": 0, 1: 0 }, clear = (q) => !put.some((o) => Math.hypot(o.x - q.x, o.y - q.y) < SIGN + 2);
   s.tags.sort((a, b) => a.far - b.far);   // the nearest first
   for (const q of s.tags) if (q.side && edge[q.side] < (outside ? 4 : 7)) { q.x = q.side < 0 ? SIGN / 2 + 8 : innerWidth - SIGN / 2 - 8; q.y = innerHeight * 0.4 + edge[q.side]++ * (SIGN + 6); put.push(q); }
@@ -543,7 +565,7 @@ function frame(now) {
     vis: cutOn, struct, dir, mx,
     // the model itself fades faster than the dark backdrop, so it never ghosts over the photograph
     model: u > 4 && u < 5 ? finder : Math.min(seg(u, 2.04, 2.1), 1 - seg(u, 2.86, 2.94)),
-    pick: choosing ? { tower, floor, podium: onPodium(), ground: floor === GROUND, type: HOMES[home].id, open: opened, top: topView, walk: walking, view: viewing, side, label: floorText(floor) } : null,
+    pick: choosing ? { tower: bones && !opened ? 0 : tower, floor: bones && !opened ? 17 : floor, podium: onPodium() && !(bones && !opened), ground: floor === GROUND, frame: bones && !opened, wind: windAt, type: HOMES[home].id, open: opened, top: topView, walk: walking, view: viewing, side, label: floorText(floor) } : null,
     night: choosing ? time : 0,
     shift: narrow ? 0 : (0.08 * (1 - finder) + 0.09 * cardK * finder) * dir,   // beside the words while the towers rise, centred in the home finder, clear of the plan once a home is open
     lift: narrow ? 0.07 + finder * (0.07 + 0.08 * cardK) : finder * 0.07,      // raised clear of the bar along the bottom
@@ -639,4 +661,4 @@ requestAnimationFrame(frame);
   }, 42);
 }
 addEventListener("load", measure);
-window.jabali = { goTo, state: () => ({ sy, tops, heights }), warp: (x, z, a) => sect && sect.warp(x, z, a), real: () => sect && sect.real(), deck: () => sect && sect.yard(), spots: () => sect && sect.spots(), goSpot: (id) => sect && sect.goSpot(id), time: (v) => setTime(v), light: () => sect && sect.corner, fx: () => sect && sect.fx };
+window.jabali = { goTo, state: () => ({ sy, tops, heights }), warp: (x, z, a) => sect && sect.warp(x, z, a), real: () => sect && sect.real(), deck: () => sect && sect.yard(), spots: () => sect && sect.spots(), goSpot: (id) => sect && sect.goSpot(id), place: goPlace, level: goPodium, time: (v) => setTime(v), light: () => sect && sect.corner, fx: () => sect && sect.fx };

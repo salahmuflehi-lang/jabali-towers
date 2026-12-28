@@ -1,7 +1,7 @@
 // What the towers' outside is made of: plaster, cladding, powder-coated metal and glass as real surfaces, in metres.
 // Nothing here moves or adds a wall: the shapes stay exactly as the drawings give them, only the way they take the light changes.
 import * as THREE from "./vendor/three.module.min.js";
-import { grit } from "./fx.js?v=2";
+import { grit } from "./fx.js?v=4";
 
 // the sky the tower glass mirrors, sharp, once the real one is there and it is day
 export const mirrored = { sky: { value: null }, on: { value: 0 } };
@@ -35,6 +35,7 @@ export function skin(m, { bump = 0.001, size = 0.9, deep = 0, rough = 0.08, tone
         sWide = texture2D( sGrain, q / 13.0 );
         ${small ? "sFine = vec4( 0.5 );" : `sFine = texture2D( sGrain, q * sA.y );
         sFine = texture2D( sGrain, ( q + e.xy / max( abs( e.z ), 0.25 ) * ( sFine.b * 0.6 + sFine.g * 0.4 - 0.5 ) * sA.z * sNear ) * sA.y );`}
+        ${small || cut ? "" : "if ( ! top ) diffuseColor.rgb *= 1.0 - 0.07 * smoothstep( 0.5, 0.8, texture2D( sGrain, q / vec2( 1.9, 31.0 ) ).g );   // where the rain runs down, year after year (indicative)"}
         float sheet = ${cut ? "sHash( floor( vAlphaMapUv.x ) + floor( sW.yy / 3.3 ) * vec2( 7.0, 13.0 ) ) - 0.5" : "0.0"};
         diffuseColor.rgb *= 1.0 + sB.y * ( ( sWide.g - 0.5 ) * 1.7 + ( sFine.g - 0.5 ) * 0.8 * sNear + sheet * 1.6 );
       }`)

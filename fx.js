@@ -55,24 +55,35 @@ export function heightOf(tex, lo, hi, size = 512) {
 // relief: the picture is shifted along the line of sight by how deep each point lies, so a joint is seen to have a bottom, and
 // its slopes catch the light. deep: metres, per: metres one repeat of the picture covers.
 export function relief(m, height, deep, per, bump) {
-  m.bumpMap = height; m.bumpScale = bump;
+  m.bumpMap = height; m.bumpScale = bump; const at = m.userData.deep = { value: deep / per };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.rDeep = { value: deep / per };
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float rDeep; vec2 rShift = vec2( 0.0 );")
+    sh.uniforms.rDeep = at;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float rDeep; vec2 rShift = vec2( 0.0 ); float rLit = 1.0;\n#define RSIZE " + (height.image.width || 1024).toFixed(1))
       .replace("#include <map_fragment>", `
       {
         vec3 rP = - vViewPosition, rX = dFdx( rP ), rY = dFdy( rP ), rN = normalize( cross( rX, rY ) ); vec2 rU = dFdx( vMapUv ), rV = dFdy( vMapUv );
         vec3 rA = cross( rY, rN ), rB = cross( rN, rX ), rT = rA * rU.x + rB * rV.x, rS = rA * rU.y + rB * rV.y; float rL = inversesqrt( max( dot( rT, rT ), dot( rS, rS ) ) );
-        vec3 rE = normalize( vViewPosition ); float rUp = max( dot( rE, rN ), 0.18 ), rFar = 1.0 - smoothstep( 5.0, 10.0, length( vViewPosition ) );
+        vec3 rE = normalize( vViewPosition ); float rUp = max( dot( rE, rN ), 0.16 ), rFar = 1.0 - smoothstep( 6.0, 12.0, length( vViewPosition ) );
         if ( rFar > 0.0 ) {
-          vec2 rW = - vec2( dot( rE, rT * rL ), dot( rE, rS * rL ) ) / rUp * rDeep * rFar / 8.0; float rH = 1.0;
-          for ( int i = 0; i < 8; i ++ ) { if ( texture2D( bumpMap, vMapUv + rShift ).x >= rH ) break; rShift += rW; rH -= 0.125; }
+          float rMip = max( 0.0, log2( max( length( rU ), length( rV ) ) * RSIZE ) ), rD = rDeep * rFar, rH = 1.0, rWas = 1.0, rNow = textureLod( bumpMap, vMapUv, rMip ).x, rGo = 1.0; vec2 rW = - vec2( dot( rE, rT * rL ), dot( rE, rS * rL ) ) / rUp * rD / 14.0;
+          for ( int i = 0; i < 14; i ++ ) { rGo *= step( rNow, rH - 0.0001 ); rWas = mix( rWas, rNow, rGo ); rShift += rW * rGo; rH -= rGo / 14.0; rNow = mix( rNow, textureLod( bumpMap, vMapUv + rShift, rMip ).x, rGo ); }
+          float rOver = rNow - rH, rUnder = rH + 1.0 / 14.0 - rWas; rShift -= rW * clamp( rOver / max( rOver + rUnder, 0.001 ), 0.0, 1.0 ) * step( rH, 0.9999 );   // where the line of sight meets the surface, between the last two looks
+          #if NUM_DIR_LIGHTS > 0
+          vec3 rG = directionalLights[ 0 ].direction; float rZ = dot( rG, rN ), rAt = textureLod( bumpMap, vMapUv + rShift, rMip ).x, rShut = 0.0;
+          if ( rZ > 0.05 ) { vec2 rQ = vec2( dot( rG, rT * rL ), dot( rG, rS * rL ) ) / rZ * rD; for ( int i = 1; i <= 6; i ++ ) { float f = ( 1.0 - rAt ) * float( i ) / 6.5; rShut = max( rShut, textureLod( bumpMap, vMapUv + rShift + rQ * f, rMip ).x - rAt - f ); } rLit = 1.0 - 0.75 * smoothstep( 0.02, 0.35, rShut ); }
+          #endif
         }
       }
       diffuseColor *= texture2D( map, vMapUv + rShift );`)
-      .replace("#include <normal_fragment_maps>", "normal = perturbNormalArb( - vViewPosition, normal, dHdxy_fwd() * ( 1.0 - smoothstep( 14.0, 40.0, length( vViewPosition ) ) ), faceDirection );");
+      .replace("#include <normal_fragment_maps>", `
+#ifdef USE_NORMALMAP_TANGENTSPACE
+{ vec3 rM = vec3( ( texture2D( normalMap, vNormalMapUv + rShift ).xy * 2.0 - 1.0 ) * normalScale, 0.0 ); rM.z = sqrt( max( 0.0, 1.0 - dot( rM.xy, rM.xy ) ) ); normal = normalize( tbn * rM ); }
+#else
+normal = perturbNormalArb( - vViewPosition, normal, dHdxy_fwd() * ( 1.0 - smoothstep( 14.0, 40.0, length( vViewPosition ) ) ), faceDirection );
+#endif`)
+      .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\nreflectedLight.directDiffuse *= rLit;");
   };
-  m.customProgramCacheKey = () => "relief"; return m;
+  m.customProgramCacheKey = () => "relief" + height.image.width; return m;
 }
 // cuts a flat piece into small triangles, so its surface can really rise and fall; neighbours split a shared edge at the same place
 export function finely(geo, most) {
@@ -163,7 +174,7 @@ export function buildWiden(renderer, size, reach) {
 // ---- What is worked out for every picture: the mirror of the pool, light in the air, dust in it, and the glow ----
 export function buildFx({ renderer, scene, sun, corner, small, still }) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), stage = new THREE.Scene(), sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); sheet.frustumCulled = false; stage.add(sheet);
-  const soft = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }, RT = () => new THREE.WebGLRenderTarget(4, 4, soft), on = { mirror: !small, beams: true, bloom: true, dust: true };
+  const soft = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }, RT = () => new THREE.WebGLRenderTarget(4, 4, soft), on = { mirror: !small, lens: !small, beams: true, bloom: true, dust: true };
   const draw = (m, to) => { sheet.material = m; renderer.setRenderTarget(to); renderer.render(stage, cam); }, over = (m) => { const c = renderer.autoClear; renderer.autoClear = false; draw(m, null); renderer.autoClear = c; };
   const KEEP = { blendEquation: THREE.AddEquation, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, transparent: true, blending: THREE.CustomBlending };
   const SCREEN = { ...KEEP, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor };   // adds light without ever passing white
@@ -244,10 +255,10 @@ export function buildFx({ renderer, scene, sun, corner, small, still }) {
   }
 
   // pictures that keep coming late although they are already drawn as coarse as they may be: the costliest part in use goes first, then the next, and stays off
-  let slow = 0; const busy = { mirror: false, beams: false, bloom: false }, order = ["mirror", "beams", "bloom"];
+  let slow = 0; const busy = { lens: false, mirror: false, beams: false, bloom: false }, order = ["lens", "mirror", "beams", "bloom"];
   function keepUp(dt, calm, coarse) { if (!calm || !coarse || document.visibilityState !== "visible" || dt > 0.25) return; slow = dt > 1 / 21 ? slow + dt : Math.max(0, slow - dt * 2); if (slow > 3.5) { const k = order.find((o) => on[o] && busy[o]); if (k) on[k] = false; slow = 0; } }
   const mix3 = (x, y, z, i, j) => shine.tone.value.setRGB(x[0], x[1], x[2]).lerp(new THREE.Color().setRGB(...y), i).lerp(new THREE.Color().setRGB(...z), j);
-  return { on, wet, mirror, keepUp, dust,
+  return { on, busy, wet, mirror, keepUp, dust,
     // before the picture: where the sun stands, and the dust
     air(camera, inside, nt, dusk, plan) {
       if (plan) { shine.hMap.value = plan.map; shine.hBox.value.copy(plan.box); }

@@ -4,12 +4,16 @@
 //                   corner block 0, 5.0, 8.5, 12.0 m; low shops about 6 m; pool decks 17.7 and 18.0 m
 // The look (pale stone, orange frame, ribbed wall, red lattice, terracotta shops) follows the project's own pictures.
 // Window spacing, planting, furniture and the pergolas are indicative.
+import { Herd, growTree, growShrub } from "./grow.js?v=1";
+import { buildLobby, FRONT_DOOR } from "./lobby.js?v=3";
 import * as THREE from "./vendor/three.module.min.js";
 import { canvasTex } from "./scene.js?v=2";
 import { OUT } from "./signs.js?v=1";
-import { waterTop, waterBed } from "./light.js?v=11";
-import { heightOf, relief, finely, hummocks, lawnBlades } from "./fx.js?v=2";
-import { skin } from "./facade.js?v=2";
+import { waterTop, waterBed } from "./light.js?v=12";
+import { heightOf, relief, finely, hummocks, lawnBlades } from "./fx.js?v=4";
+import { Decals } from "./decal.js?v=1";
+import { fine, boxed } from "./finish.js?v=1";
+import { skin } from "./facade.js?v=4";
 
 // Positions are read off the sheets and turned into metres: x east, z south, with the origin between the towers.
 const K = 0.0705556, OX = 57, OZ = 58;
@@ -29,6 +33,10 @@ const UPPER = all(L, [[404, 37], [878, 257], [815, 845], [800, 862], [702, 1048]
 const LATTICE = all(L, [[104, 712], [208, 762], [174, 835], [174, 956], [62, 956], [66, 840]]);
 const POOLB = all(L, [[878, 250], [1062, 336], [1300, 339], [1300, 840], [838, 840], [815, 845]]);
 const GROUND = all(H, [[1010, 292], [965, 392], [930, 470], [905, 560], [915, 650], [880, 740], [822, 888], [925, 955], [757, 1285], [757, 1758], [38, 1758], [38, 929], [452, 34]]);
+// at vertex 7 the sheet turns in under the link between the towers: the lobby's glass front stands back there (lobby.js), and the
+// ground before it, under the overhang, is open. OPENED is where that corner stood before; BASE0 is the base as it meets the ground
+const OPENED = GROUND[7]; GROUND.splice(7, 2, [4.3, 1.7], [-2.29, 1.4], [-2.29, 11.75], [2.96, 11.75]);
+const BASE0 = [BASE[0], BASE[1], [12.48, -3.22], GROUND[6], GROUND[7], GROUND[8], GROUND[9], GROUND[10], BASE[6], BASE[7], BASE[8], BASE[9]];
 const CAFE = all(G, [[572, 54], [757, 54], [757, 545], [846, 545], [858, 580], [846, 616], [482, 616], [474, 600], [560, 125]]);
 const SHOPS = all(G, [[163, 1497], [622, 1497], [622, 1638], [163, 1638]]);
 const STRIP = all(G, [[622, 952], [808, 952], [808, 1205], [792, 1205], [792, 1505], [762, 1505], [762, 1612], [622, 1612]]);
@@ -78,7 +86,7 @@ function band(pts, y0, y1, bay, only) {
   return g;
 }
 
-export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows, hatch, poche, small, holes, wet }) {
+export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, poche, small, holes, wet }) {
   const group = new THREE.Group(), q = small ? 0.5 : 1, r = rnd(5), dummy = new THREE.Object3D();
   const wrap = (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   // a front drawn twice: by day, and what shines after dark (draw gets night = true for that one)
@@ -209,19 +217,25 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   const plain = skin(clipped({ color: "#d8ccb9", roughness: 0.9 }), { bump: 0.0014, tone: 0.03, small }), soffit = skin(clipped({ color: "#b9ab97", roughness: 0.95, side: THREE.DoubleSide }), { bump: 0.001, tone: 0.025, small });
   skin(ribs, { bump: 0.0014, tone: 0.045, small });
   // the podium base: FD-515 curtain wall with FD-517 panels over it, and FD-511 stone over louvres with FD-516 panels
-  add(band(BASE, 0, G7, 2.74, [6, 7, 9]), curtain); add(band(BASE, G7, T2, 12.72, [6, 7, 9]), p2);
-  add(band(BASE, 0, G7, 4.3, [0, 8]), ash); add(band(BASE, G7, T2, 1.5, [0, 8]), p1);
+  // the street front, with the lobby's porch and its tall window let into it as on the ground floor sheet
+  const WEST = [...BASE.slice(0, 9), [-36.11, 4.05], BASE[9], [-34.47, -4.66], [-32.6, -8.68]];
+  add(band(WEST, 0, G7, 2.74, [6, 7, 12]), curtain); add(band(WEST, 3.6, G7, 2, [9, 10]), plain); add(band(WEST, 6.4, G7, 2, [11]), plain); add(band(BASE, G7, T2, 12.72, [6, 7, 9]), p2);
+  add(band(WEST, 0, G7, 4.3, [0, 8]), ash); add(band(BASE, G7, T2, 1.5, [0, 8]), p1);
   add(band(POOLB, G7, T2, 1.5, [0, 1, 2, 3]), p1);
   // FD-518: a canopy over the main doors of each curtain-wall side
   for (const e of edges(BASE)) if ([6, 7, 9].includes(e.i)) { const d = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len], [mx, mz] = along(e, 0.5); put("grey", mx + d[1] * 0.8, 2.85, mz - d[0] * 0.8, 5.5, 0.22, 1.6, e.rot); put("dark", mx + d[1] * 1.6, 2.8, mz - d[0] * 1.6, 5.5, 0.32, 0.05, e.rot); }
   // the ground floor's plaza fronts: real glass where a restaurant looks out (see below), the shop picture elsewhere and above
-  const CEIL = 3.6, CEILC = 4.2, GLZ = [0, 1, 3, 4];
-  add(band(GROUND, 0, G7, 8, [2, 5, 6]), shop); add(band(GROUND, CEIL, G7, 8, GLZ), shop); add(band(CAFE, CEILC, G7, 8), shop);
+  const EAVE = 4.4, columns = [], CEIL = 3.6, CEILC = 4.2, GLZ = [0, 1, 3, 4];
+  add(band(GROUND, 0, G7, 8, [2, 5]), shop); const under = dusk(skin(clipped({ color: "#d8ccb9", roughness: 0.9 }), { bump: 0.0014, tone: 0.03, small }), 0.2), below = dusk(skin(clipped({ color: "#b9ab97", roughness: 0.95, side: THREE.DoubleSide }), { bump: 0.001, tone: 0.025, small }), 0.16);   // lit after dark by the lamps in the overhang
+  add(band(GROUND, 0, EAVE, 3, [6, 7, 9, 10]), under); add(band([GROUND[6], OPENED, [0, 0]], EAVE, G7, 3, [0]), plain);
+  add(plate([GROUND[6], OPENED, ...BASE.slice(3, 7), [2.96, 19.6], GROUND[10], GROUND[9], GROUND[8], GROUND[7]]), below, EAVE);   // the underside of the link
+  // the columns under it: a round one, and square ones along its edge
+  for (const [x, z, w, d, rot] of [[2.11, 2.03, 0], [7.04, 9.1, 0.64, 0.64, 0.43], [5.21, 12.94, 0.75, 0.75, 0.43], [4.77, 13.87, 0.5, 0.8, 0.43]]) { if (!w) { const m = lit(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, EAVE, 28), under)); m.position.set(x, EAVE / 2, z); group.add(m); } else put("mazeras", x, 0, z, w, EAVE, d, rot); columns.push([x, z, 0.42]); } add(band(GROUND, CEIL, G7, 8, GLZ), shop); add(band(CAFE, CEILC, G7, 8), shop);
   add(plate(POOLB), soffit, G7 - 0.02);
   // the shops curve back under the podium here: level 1's floor (+16.50 on its sheet) runs on over the passage, so its ceiling does too
-  add(plate([...GROUND.slice(1, 8), POOLB[5], POOLB[0]]), soffit, G7 - 0.02);
+  add(plate([...GROUND.slice(1, 7), OPENED, POOLB[5], POOLB[0]]), soffit, G7 - 0.02);
   // the link between the towers: a ribbed wall towards the plaza, part of it green, over a glazed lobby
-  add(band(BASE, 4.4, 17.4, 3.2, link), ribs); add(band(BASE, 0, 4.4, 8, link), shop);
+  add(band(BASE, 4.4, 17.4, 3.2, link), ribs);
   { const g = band(grow(BASE, 0.12), 4.6, 17.2, 4, [4, 5]), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, u.getY(i) * 3); add(g, ivy); }
   const terrace = dusk(clipped({ map: paper((g) => pavers(g, 28, 18, 68, "#c2b199", 0.9)), roughness: 0.95 }), 0.16);
   add(plate(BASE, inPlot), terrace, T2);
@@ -300,6 +314,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   Object.assign(grass, { displacementMap: RISE.map, displacementScale: RISE.scale, bumpMap: heightOf(grassTex, 0.2, 0.62), bumpScale: 1.2 });
   const lawn = (p, y) => { lawnsUp.push(p); return add(finely(plate(p, by(3)), small ? 1.6 : 0.8), grass, y); };
   if (!small) relief(roof, heightOf(stoneTex, 0.6, 0.7, 1024), 0.009, 7.2, 1.6);
+  fine(roof, "paving", { per: 7.2, height: !small }); fine(grass, "lawn", { per: 3 });
   add(plate(UPPER, by(7.2)), roof, FLAT); add(plate(POOLB, by(7.2)), roof, FLAT);
   for (const p of [[[408, 46], [870, 260], [862, 282], [420, 80]], [[404, 46], [106, 700], [130, 712], [424, 70]], [[225, 780], [330, 800], [430, 826], [560, 842], [660, 890], [640, 990], [520, 985], [380, 955], [230, 930]], [[690, 780], [812, 846], [720, 1010], [690, 960]], [[56, 968], [84, 968], [84, 1528], [56, 1528]], [[84, 1500], [664, 1500], [664, 1530], [84, 1530]], [[634, 1160], [666, 1160], [666, 1500], [634, 1500]], [[842, 808], [1110, 808], [1110, 834], [842, 834]]]) lawn(all(L, p), FLAT + 0.04);
   const upLawns = lawnsUp.splice(0);
@@ -318,6 +333,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     }
   })) });
   if (!small) relief(wood, heightOf(wood.map, 0.1, 0.2, 1024), 0.012, 2.4, 1.4);
+  fine(wood, "deck", { per: 2.4, height: !small });
   dusk(wood, 0.16, "#ffd9b0"); dusk(ribs, 0.14); dusk(ivy, 0.2); glows.push([red, 0, 0.12]);
   const planks = by(2.4);
   add(plate(BARDECK, planks), wood, 18); add(band(BARDECK, DECK - 0.1, 18, 24, [6, 7, 8, 9, 10, 11, 12, 13, 14, 15]), plain);
@@ -327,7 +343,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   const mosaic = dusk(clipped({ roughness: 0.35, vertexColors: true, side: THREE.DoubleSide, map: wrap(canvasTex(1024, 1024, (g) => {   // 2 m
     const rr = rnd(12); g.fillStyle = "#8fd6d4"; g.fillRect(0, 0, 1024, 1024);
     for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) { g.fillStyle = `hsl(${180 + rr() * 8},${50 + rr() * 16}%,${45 + rr() * 13}%)`; g.fillRect(i * 25.6 + 1, j * 25.6 + 1, 23.6, 23.6); }
-  })) }), 0.8, "#9ff5ee"), wetTime = { value: 0 }; waterBed(mosaic, wetTime, WATER);
+  })) }), 0.8, "#9ff5ee"), wetTime = { value: 0 }; waterBed(mosaic, wetTime, WATER); fine(mosaic, "poolmosaic", { per: 2 });
   let top;   // the water's surface, one kind for both pools
   // Which way the water runs: round and round in the small pool, from its inlets; in the infinity pool towards the edge it spills over, faster the nearer it is
   const flow = (() => {
@@ -530,7 +546,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     for (const e of [-1, 1]) { const X = e < 0 ? 0.15 : W - 0.15, a = e < 0 ? 0 : W - W * 0.2; g.strokeRect(e < 0 ? 0.15 : a, D / 2 - D * 0.16, W * 0.2 - 0.15, D * 0.32); g.beginPath(); g.arc(e < 0 ? W * 0.2 : W * 0.8, D / 2, D * 0.16, e < 0 ? -Math.PI / 2 : Math.PI / 2, e < 0 ? Math.PI / 2 : Math.PI * 1.5); g.stroke(); g.beginPath(); g.arc(X - e * 1.1, D / 2, D * 0.42, e > 0 ? Math.PI / 2 : -Math.PI / 2, e > 0 ? Math.PI * 1.5 : Math.PI / 2); g.stroke(); }
     for (let i = 0; i < 9000; i++) { g.fillStyle = rr() < 0.5 ? "rgba(10,30,44,.10)" : "rgba(255,255,255,.07)"; g.fillRect(rr() * W, rr() * D, 0.02 + rr() * 0.03, 0.02 + rr() * 0.02); }
   }); courtTex.anisotropy = 8;
-  add(plate([[COURT[0][0], COURT[0][1]], [COURT[1][0], COURT[0][1]], [COURT[1][0], COURT[1][1]], [COURT[0][0], COURT[1][1]]], (x, z) => [(x - COURT[0][0]) / cw, 1 - (z - COURT[0][1]) / cd]), dusk(clipped({ map: courtTex, roughness: 0.7 }), 0.2), Y0 + 0.02).castShadow = false;
+  add(plate([[COURT[0][0], COURT[0][1]], [COURT[1][0], COURT[0][1]], [COURT[1][0], COURT[1][1]], [COURT[0][0], COURT[1][1]]], (x, z) => [(x - COURT[0][0]) / cw, 1 - (z - COURT[0][1]) / cd]), boxed(dusk(clipped({ map: courtTex, roughness: 0.7 }), 0.2), "court"), Y0 + 0.02).castShadow = false;
   for (const k of [1, -1]) {   // a hoop at each end: post behind the line, arm, board, ring and net
     const x = cx - (k * cw) / 2;
     put("grey", x - k * 0.7, 0, cz, 0.16, 3.3, 0.16); put("grey", x - k * 0.1, 3.16, cz, 1.3, 0.12, 0.12); put("grey", x - k * 0.7, 0.06, cz, 0.7, 0.12, 0.7); gPosts.push([x - k * 0.7, cz, 0.35]);
@@ -543,7 +559,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   for (const [y, e] of [[1326, 1345], [1395, 1408]]) { const a = G(486, y), b = G(612, e), w = b[0] - a[0], d = b[1] - a[1], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; put("pale", x, 0, z, w, 0.4, d); put("timber", x, 0.4, z, w + 0.04, 0.06, d + 0.06); gBlock(x, z, w, d); }
   // the playground: a soft floor with rings, a tower with a slide, one with a net to climb, and swings
   const PLAY = all(G, [[288, 858], [428, 858], [478, 940], [400, 1114], [292, 1114], [236, 984]]), soft = wrap(canvasTex(512, 512, (g) => { const rr = rnd(9); g.fillStyle = "#b0603c"; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 5200; i++) { g.fillStyle = ["rgba(70,28,14,.35)", "rgba(236,164,116,.35)", "rgba(210,120,80,.5)"][i % 3]; g.fillRect(rr() * 512, rr() * 512, 2 + rr() * 3, 2 + rr() * 3); } }));
-  const rubber = dusk(clipped({ map: soft, roughness: 0.95 }), 0.16); add(plate(PLAY, by(1.6)), rubber, Y0 + 0.02).castShadow = false;
+  const rubber = fine(dusk(clipped({ map: soft, roughness: 0.95 }), 0.16), "soft", { per: 1.6 }); add(plate(PLAY, by(1.6)), rubber, Y0 + 0.02).castShadow = false;
   for (const [x, y, a, c] of [[330, 960, 2.4, "blue"], [380, 1010, 1.5, "orange"], [330, 1070, 1.1, "blue"]]) for (let i = 0, n = 44, [X, Z] = G(x, y); i < n; i++) { const t = (i / n) * 2 * Math.PI; put(c, X + Math.cos(t) * a, Y0 + 0.018, Z + Math.sin(t) * a, (2 * Math.PI * a) / n + 0.02, 0.008, 0.16, -t - Math.PI / 2); }
   { // tower with a slide
     const [x, z] = G(326, 935); for (const i of [-0.7, 0.7]) for (const j of [-0.7, 0.7]) put("timber", x + i, 0, z + j, 0.12, 2.9, 0.12);
@@ -785,7 +801,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     for (const [c, d] of runs(0, 1, [[a, b]])) quad(picQ.get(shop), ring, e, c, d, 0, top, 8, 0, 0.5);
   }
   // the north street's front as the rooms behind it see it: glazed on the ground floor sheet (outside, FD-511 draws louvres)
-  { const inset = grow(GROUND, -0.22); glaze(inset, edges(inset)[12], 0, 1, CEIL); }
+  { const inset = grow(GROUND, -0.22); glaze(inset, edges(inset)[14], 0, 1, CEIL); }
   // the shops' fronts: glass where a unit is behind, stone piers on the low building's 6 m bays, the picture above; the picture alone elsewhere
   for (const [ring, F] of FRONT) {
     if (!picQ.has(F.mat)) picQ.set(F.mat, []);
@@ -1008,11 +1024,8 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   hedge(BASE, street, 0.5, T2, 1.5, 0.42); hedge(UPPER, [0, 6, 7, 8, 13], 0.9, DECK - 0.1, 1.3, 0.75); hedge(POOLB, [0, 1, 2, 3], 0.6, DECK - 0.1, 1.5, 0.65); hedge(OFFICE, [0, 1, 2, 3], 1.2, ORF, 1.5, 0.75); hedge(SHOPS, [2, 3, 0], 1, 5.95, 2.2, 0.8); hedge(STRIP, [0, 1, 3, 5, 6, 7], 0.9, 6.3, 1.8, 0.65);
   for (let i = 0; i < 15; i++) bush(L(1158 + i * 9, 621.2 + (i % 2 ? 2 : -2)), 17.95, 0.34 + r() * 0.12);
   for (let i = 0; i < 26; i++) bush(L(1552 + r() * 32 + (i % 2) * 130, 1320 + r() * 188), 13.1, 0.7);
-  const leafy = new THREE.IcosahedronGeometry(1, 1), lp = leafy.attributes.position, seen = new Map();
-  for (let i = 0; i < lp.count; i++) { const key = [lp.getX(i), lp.getY(i), lp.getZ(i)].map((v) => v.toFixed(3)).join(); if (!seen.has(key)) seen.set(key, 0.78 + r() * 0.4); const k = seen.get(key); lp.setXYZ(i, lp.getX(i) * k, lp.getY(i) * k * 0.85 + 0.6, lp.getZ(i) * k); }
-  leafy.computeVertexNormals(); leafKind(leafy); for (let i = 0; i < lp.count; i++) { const k = 0.62 + lp.getY(i) * 0.3; leafy.attributes.color.setXYZ(i, k, k, k * 0.95); }
-  const sh = each(leafy, clipped({ color: "#ffffff", roughness: 1, ...LEAF, map: speckle("#6c9150", "#86a862", "#4d6f3a", 1) }), shrubs, ([x, y, z, s], i) => { dummy.position.set(x, y, z); dummy.scale.set(s * 0.9, s * 0.85, s * 0.9); dummy.rotation.set(0, i * 1.9, 0); });
-  sh.userData.far = "leaf"; sh.userData.unseen = true;
+  const herd = (geos, list, set, o) => new Herd(geos, treeMat, list.map((v, i) => { dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); set(v, i); dummy.updateMatrix(); return dummy.matrix.clone(); }), { group, ...o }), kinds = (make, seed) => (small ? [1, 2] : [0, 1, 2]).map((f) => make(seed, f));
+  for (const k of [0, 1]) herd(kinds(growShrub, 3 + k * 8), shrubs.filter((_, i) => i % 2 === k), ([x, y, z, s], i) => { dummy.position.set(x, y, z); dummy.scale.set(s * 0.92, s * 0.85, s * 0.92); dummy.rotation.set(0, i * 1.9, 0); }, { tall: 1.5, from: small ? [14] : [4, 15] });
 
   // trees: where the sheet draws them on the ground, and round the towers on level 1 as in the project's pictures
   const trees = [], tree = ([x, z], y, s) => trees.push([x, y, z, s]);
@@ -1021,9 +1034,20 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   for (const [x, y] of [[470, 95], [560, 135], [650, 178], [745, 222], [838, 262], [165, 590], [200, 515], [262, 380], [318, 258], [370, 140], [250, 800], [300, 905], [420, 950], [540, 965], [640, 905], [748, 835], [716, 905], [880, 818], [960, 822], [1040, 820], [70, 1010], [70, 1390], [640, 1480], [648, 1250]]) tree(L(x, y), DECK - 0.1, 0.85 + r() * 0.35);
   for (const [x, y] of [[1460, 1130], [1470, 1300], [1462, 1450], [1500, 1535], [1640, 1540], [1780, 1538], [1930, 1538], [2020, 1500], [2020, 1300], [2022, 1150], [1880, 1130], [1960, 1260]]) tree(L(x, y), 12, 0.7 + r() * 0.3);
   for (const [x, y] of [[230, 1540], [340, 1545], [450, 1540], [560, 1545], [650, 1200], [770, 1240], [650, 1480], [770, 1420], [650, 1590]]) tree(G(x, y), 5.9, 0.8);
+  { // what lies on the ground outdoors: splashes and wet feet by the pools, "no diving", drains and joints in the paving, fallen leaves, the marks of balls and shoes
+    const s = new Decals(), up = DECK - 0.076, [ax, az] = POOL[0], [bx, bz] = POOL[2], mx = (ax + bx) / 2, mz = (az + bz) / 2, on = (n, [x, z], y, o) => s.add(n, x, y, z, o);
+    s.add("splashA", ax - 0.85, 17.704, mz + 1.4, { rot: 1.4, k: 0.9 }).add("splashB", bx + 0.8, 17.704, az + 2.2, { rot: 0.5, k: 0.8 }).add("splashB", mx - 0.8, 17.704, bz + 0.75, { k: 0.75 }).add("feet", ax - 1.5, 17.705, mz - 0.6, { rot: 1.35 }).add("feet", bx + 1.05, 17.705, az + 3.9, { rot: -2.9 });
+    for (const [x, z, r] of [[ax - 0.42, mz, -Math.PI / 2], [bx + 0.42, mz, Math.PI / 2], [mx, bz + 0.42, 0]]) s.add("nodive", x, 17.7045, z, { rot: r });
+    on("splashA", L(905, 440), 18.004, { rot: 0.4 }); on("splashB", L(1100, 462), 18.004, { rot: 2.2 }); on("splashA", L(1215, 502), 18.004, { rot: 1.1, k: 0.85 }); on("feet", L(1075, 480), 18.005, { rot: 2.9 }); on("nodive", L(930, 441), 18.0045, { rot: 0.42 + Math.PI }); on("nodive", L(1100, 451), 18.0045, { rot: Math.PI }); on("nodive", L(1262, 491), 18.0045, { rot: Math.PI }); on("norun", L(1000, 470), 18.0045, { rot: Math.PI });
+    const open = (x, z) => inside(UPPER, x, z) && ![...holes, ...upLawns, POOLDECK, BARDECK, SHELL].some((p) => inside(p, x, z));   // not under the towers, where rooms are, nor on the grass
+    const xs = UPPER.map((p) => p[0]), zs = UPPER.map((p) => p[1]); for (let z = Math.ceil(Math.min(...zs) / 7.2) * 7.2; z < Math.max(...zs); z += 7.2) for (let x = Math.min(...xs); x < Math.max(...xs); x += 1.6) if (open(x - 0.8, z) && open(x + 0.8, z)) { s.add("joint", x, up, z, {}); if (Math.round((x - Math.min(...xs)) / 1.6) % 5 === 2) s.add("gully", x, up + 0.001, z + 0.45, {}); }
+    trees.forEach(([x, y, z], i) => { const a = i * 2.4, X = x + Math.sin(a) * 1.5, Z = z + Math.cos(a) * 1.5; if (Math.abs(y - DECK) < 0.5 ? open(X, Z) : y < 0.5 && !greens.some((p) => inside(p, X, Z))) s.add("leaves", X, y < 0.5 ? Y0 + 0.006 : up + 0.002, Z, { rot: a, k: 1 + (i % 3) * 0.2 }); });
+    for (let i = 0; i < 9; i++) { const X = cx + (((i * 0.618) % 1) - 0.5) * cw * 0.84, Z = cz + (((i * 0.382 + 0.2) % 1) - 0.5) * cd * 0.8; s.add(["balls", "scuffsL", "balls", "scuffs"][i % 4], X, Y0 + 0.024, Z, { rot: i * 1.9, a: i % 4 === 3 ? 0.4 : 0.75 }); }
+    on("hopscotch", G(430, 930), Y0 + 0.026, { rot: -0.45 });
+    on("scuffs", G(835, 1100), Y0 + 0.025, { a: 0.4 }); on("scuffs", G(960, 975), Y0 + 0.025, { rot: 1.2, a: 0.4 }); on("hairline", G(300, 780), Y0 + 0.006, { rot: 2, a: 0.7 });
+    s.build((o) => dusk(clipped(o), 0.12), group, { wet: 1 }); }
   for (const [x, y, z] of trees) if (Math.abs(y - DECK) < 0.5) posts.push([x, z, 0.22]); else if (y < 0.5) gPosts.push([x, z, 0.24]);
-  const grove = each(treeGeo(7), treeMat, trees, ([x, y, z, s], i) => { dummy.position.set(x, y, z); dummy.scale.set(s * (0.9 + (i % 3) * 0.1), s, s * (1.05 - (i % 4) * 0.05)); dummy.rotation.set(0, i * 2.3, 0); });
-  grove.userData.far = "leaf"; grove.userData.unseen = true;   // leaves are outlines on flat sprays: left out when the shade in corners is worked out
+  for (const k of [0, 1]) herd(kinds(growTree, 7 + k * 12), trees.filter((_, i) => i % 2 === k), ([x, y, z, s], i) => { dummy.position.set(x, y, z); dummy.scale.set(s * (0.9 + (i % 3) * 0.1), s, s * (1.05 - (i % 4) * 0.05)); dummy.rotation.set(0, i * 2.3, 0); }, { from: small ? [9] : [3, 11] });
 
   // ---- what a cut through these buildings shows: hatched floors with a dark edge, while the towers rise ----
   const capHatch = new THREE.MeshBasicMaterial({ map: hatch, toneMapped: false }), capEdge = new THREE.MeshBasicMaterial({ color: poche, toneMapped: false });
@@ -1045,10 +1069,16 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   }
   // whether a visitor may stand at a point, having come from floor height `from`; `tower` tells how far off the towers are
   const BODY = 0.26;
-  const walker = ({ heightAt, posts, boxes, rims, open }) => {   // `open`: where a tower overhead does not stop a visitor (rooms under it)
+  // `open`: where a tower overhead does not stop a visitor (rooms under it). `rooms`: floors built elsewhere (club.js, lobby.js), each
+  // with a plan of its own: into() turns a point of the site into one of it, blocks are what stands there
+  const rooms = [], walker = ({ heightAt, posts, boxes, rims, open, yard }) => {
   function free(x, z, from, tower) {
     const y = heightAt(x, z);
     if (y === null || (from !== null && Math.abs(y - from) > 0.34) || (tower(x, z) < 0.4 && !(open && open(x, z)))) return false;
+    for (const R of rooms) if (R.yard === yard && R.has(x, z)) {
+      const [X, Z] = R.into(x, z); for (const [a, b, w, d, s, c] of R.blocks) { const p = X - a, q = Z - b; if (Math.abs(p) + Math.abs(q) > w + d + 1) continue; if (Math.hypot(Math.max(0, Math.abs(p * c - q * s) - w), Math.max(0, Math.abs(p * s + q * c) - d)) < BODY - 0.02) return false; }
+      if (R.indoors(x, z)) return true;
+    }
     for (const [a, b, r] of posts) if (Math.hypot(x - a, z - b) < r + BODY) return false;
     for (const [a, b, w, d, s, c] of boxes) { const X = x - a, Z = z - b; if (Math.hypot(Math.max(0, Math.abs(X * c - Z * s) - w), Math.max(0, Math.abs(X * s + Z * c) - d)) < BODY) return false; }
     for (const [a, b, c, d, keep] of rims) { const ux = c - a, uz = d - b, k = Math.max(0, Math.min(1, ((x - a) * ux + (z - b) * uz) / (ux * ux + uz * uz))); if (Math.hypot(x - a - ux * k, z - b - uz * k) < keep) return false; }
@@ -1068,7 +1098,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   };
   const face = ([x, z], [X, Z]) => ({ x, z, a: Math.atan2(X - x, Z - z) });
   const deck = {
-    ...walker({ heightAt, posts, boxes, rims }), at: { x: 4, z: -4, rot: 0 }, y: DECK, rails: glassRun.concat(cncRun),
+    ...walker({ heightAt, posts, boxes, rims, yard: "deck", open: (x, z) => rooms.some((r) => r.yard === "deck" && r.has(x, z)) }), at: { x: 4, z: -4, rot: 0 }, y: DECK, rails: glassRun.concat(cncRun),
     levels: [18, 17.7, FLAT],
     rim: all(L, [[404, 37], [878, 250], [1062, 336], [1300, 339], [1300, 840], [838, 840], [815, 845], [800, 862], [702, 1048], [690, 1080], [669, 1150], [669, 1534], [52, 1534], [52, 958], [66, 840], [104, 712], [100, 706]]),
     start: face(L(1270, 643), L(560, 760)),                                                      // by the pool, with both towers in view
@@ -1076,7 +1106,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
   };
   // the ground floor, open air and the passage under the pool: everywhere on the plot but inside a building
   // (a building's edge is left open for a metre either side of each restaurant door; inside, the dining rooms are floor too)
-  const walls = [BASE, GROUND, CAFE, SHOPS, STRIP, OFFICE0];
+  const walls = [BASE0, GROUND, CAFE, SHOPS, STRIP, OFFICE0];
   const gap = ([ax, az, bx, bz, k]) => {
     const ux = bx - ax, uz = bz - az, l = Math.hypot(ux, uz), out = [];
     let s = 0;
@@ -1087,9 +1117,11 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     if (s < l) out.push([ax + (ux * s) / l, az + (uz * s) / l, bx, bz, k]);
     return out;
   };
+  doorPts.push(FRONT_DOOR);
+  const lobby = buildLobby({ planes: ribs.clippingPlanes, glows, small, leaf: treeMat.map, floor: Y0, wet }); rooms.push(lobby.room); group.add(lobby.group, lobby.far);
   const gRims = [...edges(PLOT).map((e) => [...e.a, ...e.b, 0.7]), ...walls.flatMap((p) => edges(p).flatMap((e) => gap([...e.a, ...e.b, 0.5]))), ...roomRims];
   const plaza = {
-    ...walker({ heightAt: (x, z) => (inside(PLOT, x, z) && (walkIn.some((p) => inside(p, x, z)) || !walls.some((p) => inside(p, x, z))) ? Y0 : null), posts: gPosts, boxes: gBoxes, rims: gRims, open: (x, z) => walkIn.some((p) => inside(p, x, z)) }),
+    ...walker({ heightAt: (x, z) => (rooms.some((r) => r.yard === "plaza" && r.has(x, z)) || inside(PLOT, x, z) && (walkIn.some((p) => inside(p, x, z)) || !walls.some((p) => inside(p, x, z))) ? Y0 : null), posts: [...gPosts, ...columns], boxes: gBoxes, rims: gRims, yard: "plaza", open: (x, z) => walkIn.some((p) => inside(p, x, z)) || rooms.some((r) => r.yard === "plaza" && r.has(x, z)) }),
     at: { x: 24, z: 14, rot: 0 }, y: 0, levels: [Y0], rim: PLOT, start: face(G(520, 1290), G(300, 1405)), swing: G(318, 1066),
   };
   plaza.doors = [plaza.start, plaza.start];                                                       // the lifts' own lobbies are inside, so a visitor comes out by the court
@@ -1100,8 +1132,8 @@ export function buildPodium({ plate, grow, clipped, lit, treeGeo, treeMat, glows
     wc: [-0.065, 0.065].map((k) => { const c = Math.cos(SITE[1].rot), s = Math.sin(SITE[1].rot); return { x: SITE[1].x + 15.46 * c + (k - 2.12) * s, y: DECK + 1.5, z: SITE[1].z - 15.46 * s + (k - 2.12) * c, n: [c, -s] }; }),
   };
   const blades = lawnBlades({ clipped, small, plot: PLOT, time: wetTime, rise: RISE, lawns: [{ polys: upLawns, y: FLAT + 0.04 }, { polys: greens, y: Y0 + 0.05 }] }); group.add(blades.mesh);
-  return { wetTime, dropNight, pools: { small: WATER, big: WATER2, at: [(px + qx) / 2, (pz + qz) / 2], bigAt: [0, 1].map((k) => TANK.reduce((s, p) => s + p[k], 0) / TANK.length) }, blades: (at, camera) => blades.tick(at, camera, grass.emissiveIntensity),
-    group, caps, deck, plaza, signs,
+  return { wetTime, dropNight, water: { box: flow.box, basins: [POOL, [TANK[0], ...lip(3.26), ...TANK.slice(4)], [...lip(3.26), ...lip(11.76).slice().reverse()]] }, pools: { small: WATER, big: WATER2, at: [(px + qx) / 2, (pz + qz) / 2], bigAt: [0, 1].map((k) => TANK.reduce((s, p) => s + p[k], 0) / TANK.length) }, blades: (at, camera) => blades.tick(at, camera, grass.emissiveIntensity),
+    group, caps, deck, plaza, signs, rooms, lobby,
     cutAt(h) { for (const c of caps.children) c.visible = h > c.userData.a + 0.02 && h < c.userData.b; caps.position.y = h - 0.03; },
   };
 }

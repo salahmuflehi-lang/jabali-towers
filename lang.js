@@ -15,7 +15,7 @@ export const FONTS = {
 
 export const MORE = {
   fr: {
-    rLiving: "Séjour", rBedroom: "Chambre", rBed2: "Chambre 2", rBed3: "Chambre 3", rBath: "Salle de bain", rKitchen: "Cuisine", rBalcony: "Balcon", rPool: "Piscine", rBar: "Terrasse du bar", rGarden: "Jardin", rWest: "Angle ouest", rSE: "Angle sud-est", rNW: "Angle nord-ouest", rSW: "Angle sud-ouest", rLounge: "Terrasse salon", rLoungers: "Transats", rPergola: "Pergola", rCourt: "Terrain de basket", rPlay: "Aire de jeux", rSwing: "Balançoires", rBench: "Bancs du jardin", spotsL: "Aller à",
+    rLiving: "Séjour", rBedroom: "Chambre", rBed2: "Chambre 2", rBed3: "Chambre 3", rBath: "Salle de bain", rKitchen: "Cuisine", rBalcony: "Balcon", rPool: "Piscine", rBar: "Terrasse du bar", rGarden: "Jardin", rWest: "Angle ouest", rSE: "Angle sud-est", rNW: "Angle nord-ouest", rSW: "Angle sud-ouest", rLounge: "Terrasse salon", rLoungers: "Transats", rPergola: "Pergola", rCourt: "Terrain de basket", rPlay: "Aire de jeux", rSwing: "Balançoires", rBench: "Bancs du jardin", rGym: "Salle de sport", rCowork: "Coworking", rMeeting: "Espace réunion", rSauna: "Sauna", rGames: "Salle de jeux", rKids: "Salle des enfants", rLobby: "Hall", rCafe: "Café du hall", spotsL: "Aller à",
     zoomIn: "Zoom avant", zoomOut: "Zoom arrière",
     podium: "Podium", ground: "Rez-de-chaussée", mWalkGf: "Visiter le rez-de-chaussée", gfStep: "Visitez la place et le terrain, ou ouvrez un logement :", mWalkPod: "Visiter le podium", podStep: "Visitez le podium ou ouvrez un logement :", sound: "Son", dayTime: "Heure du jour", dusk: "Crépuscule", hintPod: "Flèches ou pavé pour marcher · glissez pour regarder · touchez le sol pour y aller · touchez un anneau ✦ ou un symbole pour y aller directement · plan selon les dessins du projet · plantations et mobilier indicatifs",
     loading: "Montée de l'étage", navHomes: "Logements", navInside: "Visite intérieure", navAmen: "Services", navTatu: "Tatu City", navInvest: "Acquisition",
@@ -34,7 +34,7 @@ export const MORE = {
     premium: "Les étages élevés sont plus chers.", price: "Demander le prix du jour",
     studio: "Studio", "1br": "Une chambre", "2br": "Deux chambres", "3br": "Trois chambres",
     noteRange: "Ce type va de {r} m².", rangeJoin: " à ", notePark: " Une place de stationnement incluse.", notePark0: " Le stationnement s'achète séparément.",
-    tower31: "Tour de 31 étages", tower20: "Tour de 20 étages",
+    amenities: "Espaces communs", wCalm: "Calme", wBreeze: "Brise", wStrong: "Vent fort", wLight: "Charge légère", wHeavy: "Charge forte", wNote2: "Poteaux et noyau d'après le plan de l'ingénieur · mouvement très agrandi, couleurs indicatives", tower31: "Tour de 31 étages", tower20: "Tour de 20 étages",
     h5eyebrow: "06 · Visite intérieure", h5: "Par la fenêtre.", h5p: "Continuez à défiler pour entrer dans un logement éclairé au 18ᵉ étage.",
     inEyebrow: "Filmé dans les appartements témoins", inTitle: "Visitez le vrai.",
     inP: "Voici les appartements témoins achevés à Tatu City, filmés pièce par pièce. Quatre styles de finitions intérieures sont proposés.",
@@ -74,7 +74,7 @@ export const MORE = {
   },
 
   zh: {
-    rLiving: "客厅", rBedroom: "卧室", rBed2: "卧室 2", rBed3: "卧室 3", rBath: "浴室", rKitchen: "厨房", rBalcony: "阳台", rPool: "泳池", rBar: "酒吧露台", rGarden: "花园", rWest: "西角", rSE: "东南角", rNW: "西北角", rSW: "西南角", rLounge: "休闲露台", rLoungers: "池畔躺椅", rPergola: "凉棚", rCourt: "篮球场", rPlay: "儿童乐园", rSwing: "秋千", rBench: "花园长椅", spotsL: "前往",
+    rLiving: "客厅", rBedroom: "卧室", rBed2: "卧室 2", rBed3: "卧室 3", rBath: "浴室", rKitchen: "厨房", rBalcony: "阳台", rPool: "泳池", rBar: "酒吧露台", rGarden: "花园", rWest: "西角", rSE: "东南角", rNW: "西北角", rSW: "西南角", rLounge: "休闲露台", rLoungers: "池畔躺椅", rPergola: "凉棚", rCourt: "篮球场", rPlay: "儿童乐园", rSwing: "秋千", rBench: "花园长椅", rGym: "健身房", rCowork: "共享办公区", rMeeting: "会议区", rSauna: "桑拿房", rGames: "游戏室", rKids: "儿童游戏室", rLobby: "大堂", rCafe: "大堂咖啡厅", spotsL: "前往",
     zoomIn: "放大", zoomOut: "缩小",
     podium: "裙楼平台", ground: "首层", mWalkGf: "漫步首层", gfStep: "漫步广场与球场，或打开户型：", mWalkPod: "漫步平台", podStep: "漫步平台，或打开户型：", sound: "声音", dayTime: "时间", dusk: "黄昏", hintPod: "方向键或摇杆行走 · 拖动环顾 · 点击地面前往 · 点击 ✦ 圆环或图标直接前往 · 布局依项目图纸 · 绿化与家具仅供参考",
     loading: "正在建造楼层", navHomes: "户型", navInside: "走进室内", navAmen: "配套设施", navTatu: "塔图城", navInvest: "购置产权",
@@ -93,7 +93,7 @@ export const MORE = {
     premium: "楼层越高，价格越高。", price: "咨询今日价格",
     studio: "开间", "1br": "一居室", "2br": "两居室", "3br": "三居室",
     noteRange: "该户型面积为 {r} m²。", rangeJoin: " 至 ", notePark: "含一个车位。", notePark0: "车位可另行购买。",
-    tower31: "31 层塔楼", tower20: "20 层塔楼",
+    amenities: "公共设施", wCalm: "无风", wBreeze: "微风", wStrong: "强风", wLight: "荷载小", wHeavy: "荷载大", wNote2: "柱与核心筒取自结构工程师图纸 · 摆动经大幅放大，颜色仅供参考", tower31: "31 层塔楼", tower20: "20 层塔楼",
     h5eyebrow: "06 · 走进室内", h5: "穿窗而入。", h5p: "继续滚动，飞入 18 层一户亮着灯的家。",
     inEyebrow: "在样板间实拍", inTitle: "走进真实的家。",
     inP: "这些是塔图城已建成的样板间，逐间实拍。室内精装提供四种风格可选。",
@@ -133,7 +133,7 @@ export const MORE = {
   },
 
   ru: {
-    rLiving: "Гостиная", rBedroom: "Спальня", rBed2: "Спальня 2", rBed3: "Спальня 3", rBath: "Ванная", rKitchen: "Кухня", rBalcony: "Балкон", rPool: "Бассейн", rBar: "Терраса бара", rGarden: "Сад", rWest: "Западный угол", rSE: "Юго-восточный угол", rNW: "Северо-западный угол", rSW: "Юго-западный угол", rLounge: "Лаунж-терраса", rLoungers: "Шезлонги", rPergola: "Пергола", rCourt: "Баскетбольная площадка", rPlay: "Детская площадка", rSwing: "Качели", rBench: "Скамейки в саду", spotsL: "Перейти",
+    rLiving: "Гостиная", rBedroom: "Спальня", rBed2: "Спальня 2", rBed3: "Спальня 3", rBath: "Ванная", rKitchen: "Кухня", rBalcony: "Балкон", rPool: "Бассейн", rBar: "Терраса бара", rGarden: "Сад", rWest: "Западный угол", rSE: "Юго-восточный угол", rNW: "Северо-западный угол", rSW: "Юго-западный угол", rLounge: "Лаунж-терраса", rLoungers: "Шезлонги", rPergola: "Пергола", rCourt: "Баскетбольная площадка", rPlay: "Детская площадка", rSwing: "Качели", rBench: "Скамейки в саду", rGym: "Тренажёрный зал", rCowork: "Коворкинг", rMeeting: "Зона переговоров", rSauna: "Сауна", rGames: "Игровая комната", rKids: "Детская игровая", rLobby: "Лобби", rCafe: "Кафе в лобби", spotsL: "Перейти",
     zoomIn: "Приблизить", zoomOut: "Отдалить",
     podium: "Подиум", ground: "Первый этаж", mWalkGf: "Пройтись по первому этажу", gfStep: "Пройдитесь по площади и площадке или откройте квартиру:", mWalkPod: "Пройтись по подиуму", podStep: "Пройдитесь по подиуму или откройте квартиру:", sound: "Звук", dayTime: "Время суток", dusk: "Сумерки", hintPod: "Стрелки или джойстик — идти · тяните, чтобы осмотреться · нажмите на землю, чтобы подойти · нажмите кольцо ✦ или значок, чтобы сразу перейти · планировка по чертежам проекта · озеленение и мебель условные",
     loading: "Строим этаж", navHomes: "Квартиры", navInside: "Внутри", navAmen: "Инфраструктура", navTatu: "Тату-Сити", navInvest: "Владение",
@@ -152,7 +152,7 @@ export const MORE = {
     premium: "Верхние этажи стоят дороже.", price: "Узнать цену на сегодня",
     studio: "Студия", "1br": "Одна спальня", "2br": "Две спальни", "3br": "Три спальни",
     noteRange: "Площадь этого типа: от {r} м².", rangeJoin: " до ", notePark: " Одно парковочное место включено.", notePark0: " Парковочное место можно купить отдельно.",
-    tower31: "Башня, 31 этаж", tower20: "Башня, 20 этажей",
+    amenities: "Удобства", wCalm: "Штиль", wBreeze: "Бриз", wStrong: "Сильный ветер", wLight: "Малая нагрузка", wHeavy: "Большая нагрузка", wNote2: "Колонны и ядро по чертежу инженера · движение сильно увеличено, цвета ориентировочные", tower31: "Башня, 31 этаж", tower20: "Башня, 20 этажей",
     h5eyebrow: "06 · Внутри", h5: "Через окно.", h5p: "Листайте дальше, чтобы влететь в освещённую квартиру на 18-м этаже.",
     inEyebrow: "Снято в шоу-квартирах", inTitle: "Пройдитесь по настоящей квартире.",
     inP: "Это готовые шоу-квартиры в Тату-Сити, снятые комната за комнатой. Доступны четыре стиля внутренней отделки.",
@@ -192,7 +192,7 @@ export const MORE = {
   },
 
   hi: {
-    rLiving: "बैठक", rBedroom: "शयनकक्ष", rBed2: "शयनकक्ष 2", rBed3: "शयनकक्ष 3", rBath: "स्नानघर", rKitchen: "रसोई", rBalcony: "बालकनी", rPool: "पूल", rBar: "बार टैरेस", rGarden: "बगीचा", rWest: "पश्चिमी कोना", rSE: "दक्षिण-पूर्वी कोना", rNW: "उत्तर-पश्चिमी कोना", rSW: "दक्षिण-पश्चिमी कोना", rLounge: "लाउंज टैरेस", rLoungers: "पूल की आरामकुर्सियाँ", rPergola: "पर्गोला", rCourt: "बास्केटबॉल कोर्ट", rPlay: "खेल का मैदान", rSwing: "झूले", rBench: "बगीचे की बेंचें", spotsL: "यहाँ जाएँ",
+    rLiving: "बैठक", rBedroom: "शयनकक्ष", rBed2: "शयनकक्ष 2", rBed3: "शयनकक्ष 3", rBath: "स्नानघर", rKitchen: "रसोई", rBalcony: "बालकनी", rPool: "पूल", rBar: "बार टैरेस", rGarden: "बगीचा", rWest: "पश्चिमी कोना", rSE: "दक्षिण-पूर्वी कोना", rNW: "उत्तर-पश्चिमी कोना", rSW: "दक्षिण-पश्चिमी कोना", rLounge: "लाउंज टैरेस", rLoungers: "पूल की आरामकुर्सियाँ", rPergola: "पर्गोला", rCourt: "बास्केटबॉल कोर्ट", rPlay: "खेल का मैदान", rSwing: "झूले", rBench: "बगीचे की बेंचें", rGym: "जिम", rCowork: "को-वर्किंग", rMeeting: "बैठक क्षेत्र", rSauna: "सौना", rGames: "खेल कक्ष", rKids: "बच्चों का खेल कक्ष", rLobby: "लॉबी", rCafe: "लॉबी कैफ़े", spotsL: "यहाँ जाएँ",
     zoomIn: "ज़ूम इन", zoomOut: "ज़ूम आउट",
     podium: "पोडियम", ground: "भूतल", mWalkGf: "भूतल पर घूमें", gfStep: "प्रांगण और कोर्ट में घूमें, या घर खोलें:", mWalkPod: "पोडियम पर घूमें", podStep: "पोडियम पर घूमें, या घर खोलें:", sound: "ध्वनि", dayTime: "दिन का समय", dusk: "शाम", hintPod: "चलने के लिए तीर कुंजियाँ या पैड · देखने के लिए खींचें · वहाँ जाने के लिए ज़मीन दबाएँ · सीधे जाने के लिए ✦ घेरा या चिह्न दबाएँ · लेआउट परियोजना के नक्शों से · पौधे और फ़र्नीचर सांकेतिक",
     loading: "निर्माणाधीन मंज़िल", navHomes: "घर", navInside: "अंदर चलें", navAmen: "सुविधाएँ", navTatu: "टाटू सिटी", navInvest: "स्वामित्व",
@@ -211,7 +211,7 @@ export const MORE = {
     premium: "ऊँची मंज़िलों की कीमत अधिक है।", price: "आज की कीमत पूछें",
     studio: "स्टूडियो", "1br": "एक बेडरूम", "2br": "दो बेडरूम", "3br": "तीन बेडरूम",
     noteRange: "इस प्रकार का क्षेत्रफल {r} m² तक है।", rangeJoin: " से ", notePark: " एक पार्किंग स्थान शामिल है।", notePark0: " पार्किंग अलग से ख़रीदी जा सकती है।",
-    tower31: "31 मंज़िला टावर", tower20: "20 मंज़िला टावर",
+    amenities: "सुविधाएँ", wCalm: "शांत", wBreeze: "हल्की हवा", wStrong: "तेज़ हवा", wLight: "कम भार", wHeavy: "अधिक भार", wNote2: "कॉलम और कोर इंजीनियर के नक्शे से · हलचल कई गुना बड़ी दिखाई गई, रंग सांकेतिक", tower31: "31 मंज़िला टावर", tower20: "20 मंज़िला टावर",
     h5eyebrow: "06 · अंदर चलें", h5: "खिड़की के रास्ते।", h5p: "स्क्रॉल करते रहें और 18वीं मंज़िल के एक रोशन घर में उड़कर पहुँचें।",
     inEyebrow: "शो अपार्टमेंट में फ़िल्माया गया", inTitle: "असली घर में घूमें।",
     inP: "ये टाटू सिटी के तैयार शो अपार्टमेंट हैं, कमरा-दर-कमरा फ़िल्माए गए। भीतरी फ़िनिशिंग की चार शैलियाँ उपलब्ध हैं।",
@@ -251,7 +251,7 @@ export const MORE = {
   },
 
   sw: {
-    rLiving: "Sebule", rBedroom: "Chumba cha kulala", rBed2: "Chumba cha kulala 2", rBed3: "Chumba cha kulala 3", rBath: "Bafu", rKitchen: "Jikoni", rBalcony: "Roshani", rPool: "Bwawa", rBar: "Mtaro wa baa", rGarden: "Bustani", rWest: "Kona ya magharibi", rSE: "Kona ya kusini-mashariki", rNW: "Kona ya kaskazini-magharibi", rSW: "Kona ya kusini-magharibi", rLounge: "Mtaro wa mapumziko", rLoungers: "Viti vya bwawa", rPergola: "Pergola", rCourt: "Uwanja wa kikapu", rPlay: "Uwanja wa watoto", rSwing: "Bembea", rBench: "Mabenchi ya bustani", spotsL: "Nenda",
+    rLiving: "Sebule", rBedroom: "Chumba cha kulala", rBed2: "Chumba cha kulala 2", rBed3: "Chumba cha kulala 3", rBath: "Bafu", rKitchen: "Jikoni", rBalcony: "Roshani", rPool: "Bwawa", rBar: "Mtaro wa baa", rGarden: "Bustani", rWest: "Kona ya magharibi", rSE: "Kona ya kusini-mashariki", rNW: "Kona ya kaskazini-magharibi", rSW: "Kona ya kusini-magharibi", rLounge: "Mtaro wa mapumziko", rLoungers: "Viti vya bwawa", rPergola: "Pergola", rCourt: "Uwanja wa kikapu", rPlay: "Uwanja wa watoto", rSwing: "Bembea", rBench: "Mabenchi ya bustani", rGym: "Gym", rCowork: "Eneo la kazi", rMeeting: "Eneo la mikutano", rSauna: "Sauna", rGames: "Chumba cha michezo", rKids: "Chumba cha watoto", rLobby: "Ukumbi wa mapokezi", rCafe: "Mkahawa wa mapokezi", spotsL: "Nenda",
     zoomIn: "Karibia", zoomOut: "Sogea mbali",
     podium: "Podiamu", ground: "Ghorofa ya chini", mWalkGf: "Tembea ghorofa ya chini", gfStep: "Tembea kwenye uwanja na korti, au fungua nyumba:", mWalkPod: "Tembea kwenye podiamu", podStep: "Tembea kwenye podiamu, au fungua nyumba:", sound: "Sauti", dayTime: "Wakati wa siku", dusk: "Machweo", hintPod: "Vitufe vya mishale au kitufe cha duara ili kutembea · buruta ili kutazama · bonyeza ardhi kwenda hapo · bonyeza pete ya ✦ au alama kwenda moja kwa moja · mpangilio kutoka michoro ya mradi · mimea na fanicha ni vya kielelezo",
     loading: "Tunajenga ghorofa ya", navHomes: "Nyumba", navInside: "Ingia ndani", navAmen: "Huduma", navTatu: "Tatu City", navInvest: "Umiliki",
@@ -270,7 +270,7 @@ export const MORE = {
     premium: "Ghorofa za juu zina bei ya juu zaidi.", price: "Uliza bei ya leo",
     studio: "Studio", "1br": "Chumba 1 cha kulala", "2br": "Vyumba 2 vya kulala", "3br": "Vyumba 3 vya kulala",
     noteRange: "Aina hii ina ukubwa wa m² {r}.", rangeJoin: " hadi ", notePark: " Nafasi moja ya maegesho imejumuishwa.", notePark0: " Maegesho yanaweza kununuliwa kando.",
-    tower31: "Mnara wa ghorofa 31", tower20: "Mnara wa ghorofa 20",
+    amenities: "Huduma za pamoja", wCalm: "Shwari", wBreeze: "Upepo mwanana", wStrong: "Upepo mkali", wLight: "Mzigo mwepesi", wHeavy: "Mzigo mzito", wNote2: "Nguzo na kiini kutoka mchoro wa mhandisi · mwendo umekuzwa mara nyingi, rangi ni za makadirio", tower31: "Mnara wa ghorofa 31", tower20: "Mnara wa ghorofa 20",
     h5eyebrow: "06 · Ingia ndani", h5: "Kupitia dirishani.", h5p: "Endelea kusogeza ili kuingia kwenye nyumba yenye taa kwenye ghorofa ya 18.",
     inEyebrow: "Imerekodiwa kwenye nyumba za maonyesho", inTitle: "Tembelea nyumba halisi.",
     inP: "Hizi ni nyumba za maonyesho zilizokamilika Tatu City, zimerekodiwa chumba kwa chumba. Kuna mitindo minne ya umaliziaji wa ndani.",

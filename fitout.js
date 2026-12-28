@@ -20,6 +20,8 @@
 // wardrobes are the timber ones, the curtains and ceiling lights, the lifts and lobbies, and the things added to make
 // the rooms feel lived in (pictures on the walls, plants, the printed cloth, and what lies on the tables).
 import * as THREE from "./vendor/three.module.min.js";
+import { fine, boxed } from "./finish.js?v=1";
+import { Decals } from "./decal.js?v=1";
 import { showHome, showMaterials, showTextures, pleats, wovenShade } from "./showhome.js?v=2";
 
 const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 18), lamp = new THREE.CylinderGeometry(1, 1, 1, 10), ball = new THREE.SphereGeometry(1, 16, 10);
@@ -384,6 +386,16 @@ export function wetRooms(L) {
 
 const _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 
+// Which finish each material wears close to (finish.js), at true size: [finish, options]
+const FINE = (() => {
+  const t = {}, put = (names, ...v) => names.split(" ").forEach((n) => (t[n] = v)), true_ = { own: true };
+  put("oakv larch wal xilo walnutd wpanel bedpanel walnut ashblk greywood walnuts dark oakd frame ebony dove bedframe", "veneer"); put("stone", "slab", true_); put("quartz midnight", "slab", { relief: 0.4 }); put("nero", "nero", true_);
+  put("mattone", "ct01", true_); put("showerm", "ct03", true_); put("showeri", "ribbed"); put("sarti", "sarti", true_); put("caramel", "caramel", true_);
+  put("plaster plasteri plastero rosew niche bath paintw ipaint rosa skirt", "plaster", { relief: 0.7 }); t.paintw[1] = t.ipaint[1] = t.rosa[1] = t.skirt[1] = { relief: 0.18 }; put("concrete", "concrete");
+  put("linen sand cream weave taupe copper grey umber ivory velvet blanket sage ochre linenwp mole flax drape cap", "fabric"); t.drape[1] = { relief: 0.6 }; delete t.drape; put("rug rug2", "wool", { relief: 1.3 }); put("boucle oat knit towel", "boucle"); put("leather cognac blackl oxblood", "leather");
+  put("steel liftd bronze", "brushed", { relief: 0.5 }); return t;
+})();
+
 // L is one typical floor (see plans.js). clipped(o) makes a material that the tower's cutting plane cuts.
 export function fitOut({ L, clipped, WH, CUT_AT }) {
   const T = textures();
@@ -473,6 +485,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
 
   // ---- collecting geometry: everything of one material becomes one mesh ----
   const bins = {}, base = new THREE.Matrix4();
+  const stuck = new Decals(), stick = (name, x, y, z, o = {}) => { const e = base.elements, th = Math.atan2(e[8], e[0]); _v.set(x, y, z).applyMatrix4(base); stuck.add(name, _v.x, _v.y, _v.z, { ...o, ...(o.way === undefined ? { rot: (o.rot || 0) + th } : { way: o.way + th }) }); };
   const at = (x, z, th = 0) => base.makeRotationY(th).setPosition(x, 0, z);
   const put = (key, geo, x, y, z, sx, sy, sz, ry = 0, rx = 0) => {
     key = look[key] || key;
@@ -829,6 +842,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
         const hw = Math.min(W - 0.06, 0.6), hd = Math.min(D - 0.12, 0.5);
         b("black", 0, 0.9, 0.01, hw, 0.008, hd);
         for (const kx of [-1, 1]) for (const kz of [-1, 1]) c("slate", kx * hw * 0.24, 0.908, 0.01 + kz * hd * 0.23, Math.min(hw, hd) * 0.16, 0.002);
+        stick("hob", 0, 0.9095, 0.01, { size: [hw * 0.96, hd * 0.96], a: 0.8 });
         // the oven under it: a black glass door with a steel bar to pull it by, and two knobs
         const ow = Math.min(W - 0.04, 0.56), zf = D / 2 - 0.001;
         b("black", 0, 0.14, zf, ow, 0.64, 0.01); b("slate", 0, 0.22, zf + 0.0045, ow - 0.16, 0.3, 0.002);
@@ -1253,6 +1267,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
         // if it is the only open side, the screen starts at one end and stops short of the other
         const mid = open.length > 1 ? 0 : (look === ORG && head[2] === 2 ? 1 : -1) * (len - part) / 2, px = sx - ox * 0.02 + (oz ? mid : 0), pz = sz - oz * 0.02 + (ox ? mid : 0);
         put("screen", box, px, GH / 2, pz, ox ? 0.01 : part, GH, ox ? part : 0.01);
+        at(0, 0); { const m = Math.floor(part / 0.9) + 1; for (let i = 0; i < m; i++) for (const y of [0.54, 1.56]) { const t = ((i + 0.5) / m - 0.5) * part; stick("drops", px + (oz ? t : 0) - ox * 0.008, y, pz + (ox ? t : 0) - oz * 0.008, { way: Math.atan2(-ox, -oz), size: [part / m, 1.02], a: 0.42 }); } }
         put("mblack", box, px, GH + 0.008, pz, ox ? 0.02 : part, 0.016, ox ? part : 0.02); put("mblack", box, px, 0.008, pz, ox ? 0.02 : part, 0.016, ox ? part : 0.02);
         for (const e of [-1, 1]) put("mblack", box, px + (oz ? (e * part) / 2 : 0), GH / 2, pz + (ox ? (e * part) / 2 : 0), 0.016, GH, 0.016);
         solids.push(ox ? [px - 0.02, pz - part / 2, px + 0.02, pz + part / 2] : [px - part / 2, pz - 0.02, px + part / 2, pz + 0.02]);
@@ -1265,7 +1280,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
         c("mblack", 0, 0.98, 0.05, 0.011, 1.18); b("mblack", 0, 2.14, 0.2, 0.02, 0.02, 0.32); b("mblack", 0, 2.1, 0.31, 0.29, 0.014, 0.18);
         rod("mblack", 0, 1.0, 0.06, 0.021, 0.3); b("mblack", 0, 1.0, 0.025, 0.03, 0.03, 0.05); b("mblack", 0, 1.9, 0.025, 0.02, 0.02, 0.05);
         b("mblack", 0.1, 1.28, 0.06, 0.035, 0.2, 0.024); c("mblack", 0.1, 1.05, 0.06, 0.006, 0.24);
-        b("steel", 0, 0.001, 0.1, Math.min(0.8, len - 0.1), 0.004, 0.05);
+        b("steel", 0, 0.028, 0.1, Math.min(0.8, len - 0.1), 0.004, 0.05); stick("drain", 0, 0.0332, 0.1, { size: [Math.min(0.8, len - 0.1), 0.05] });
+        at(cx, cz); stick("splashA", 0, 0.0325, 0, { rot: sx * 3, size: [Math.min(lx, 1) * 0.8, Math.min(lz, 1) * 0.8], a: 0.7 });
         at(0, 0);
       }
     }
@@ -1338,7 +1354,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   });
 
   // ---- lifts: a car standing at this floor behind doors that part when a visitor comes near ----
-  const lifts = [], steel = clipped(M.steel), liftd = clipped(M.liftd);
+  const close = (key, m) => (key === "patt" ? boxed(m, "fabric", { relief: 1, tint: 0.5, near: 3.2, far: 26 }) : FINE[key] ? fine(m, FINE[key][0], { near: 3.2, far: 26, ...FINE[key][1] }) : m), lifts = [], steel = close("steel", clipped(M.steel)), liftd = close("liftd", clipped(M.liftd));
   for (const [x0, z0, x1, z1, side, a0, a1, service] of L.lifts) {
     const th = TURN[(side + 2) % 4], along = side % 2 === 0, ow = a1 - a0, mid = (a0 + a1) / 2;
     const ox = along ? mid : side === 1 ? x1 : x0, oz = along ? (side === 2 ? z1 : z0) : mid;       // the middle of the opening, on the face of the shaft
@@ -1386,6 +1402,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   skirt.receiveShadow = true;
   group.add(skirt);
 
+  stuck.build(clipped, group);
   let tris = 0;
   for (const key in bins) {
     const bin = bins[key], geo = new THREE.BufferGeometry();
@@ -1394,7 +1411,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     geo.setAttribute("uv", new THREE.Float32BufferAttribute(bin.uv, 2));
     geo.setIndex(bin.idx);
     const { own, ...look } = M[key];
-    const mesh = new THREE.Mesh(geo, key === "steel" ? steel : clipped(look));
+    const mesh = new THREE.Mesh(geo, key === "steel" ? steel : own ? clipped(look) : close(key, clipped(look)));
     mesh.castShadow = !/^(glow|light|cap|rug|rug2|ivory|art\d|shade|sheer|screen)$/.test(key); mesh.receiveShadow = true; if (key === "sheer") mesh.userData.cloth = true;
     group.add(mesh);
     tris += bin.idx.length / 3;
