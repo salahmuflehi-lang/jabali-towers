@@ -15,7 +15,8 @@ const inPoly = (poly, x, z) => {
 // How much daylight reaches each spot of a floor: 1 in the open air, falling to `least` in a room with no window.
 // From every spot it looks round in a circle for glass it can see past the walls, and counts near glass for more than
 // far glass; then light is let spread a little way round corners and through doorways, as it does off pale walls.
-export function daylightField(L, w, d, pad, least = 0.5) {
+export const daylightField = (...a) => { const g = daylightSteps(...a); let r; while (!(r = g.next()).done); return r.value; };
+export function* daylightSteps(L, w, d, pad, least = 0.5) {   // the same, in small steps
   const C = 0.1, K = 2;   // walls are drawn 10 cm fine, the light is worked out every 20 cm
   const x0 = -w / 2 - pad, z0 = -d / 2 - pad, nx = Math.ceil((w + 2 * pad) / C / K) * K, nz = Math.ceil((d + 2 * pad) / C / K) * K;
   const wall = new Uint8Array(nx * nz), room = new Uint8Array(nx * nz);
@@ -23,11 +24,12 @@ export function daylightField(L, w, d, pad, least = 0.5) {
     const i0 = Math.max(0, Math.floor((a - x0) / C)), i1 = Math.min(nx - 1, Math.ceil((c - x0) / C) - 1), j0 = Math.max(0, Math.floor((b - z0) / C)), j1 = Math.min(nz - 1, Math.ceil((e - z0) / C) - 1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) wall[j * nx + i] = 1;
   }
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) room[j * nx + i] = inPoly(L.glass, x0 + (i + 0.5) * C, z0 + (j + 0.5) * C) ? 1 : 0;
+  for (let j = 0; j < nz; j++) { if (j % 60 === 59) yield; for (let i = 0; i < nx; i++) room[j * nx + i] = inPoly(L.glass, x0 + (i + 0.5) * C, z0 + (j + 0.5) * C) ? 1 : 0; }
 
   const mx = nx / K, mz = nz / K, n = mx * mz, kind = new Uint8Array(n), F = new Float32Array(n);   // kind: 0 open air, 1 room, 2 wall
   const N = 32, dirs = [...Array(N)].map((_, k) => [Math.cos(((k + 0.5) / N) * 2 * Math.PI), Math.sin(((k + 0.5) / N) * 2 * Math.PI)]);
   for (let j = 0; j < mz; j++) for (let i = 0; i < mx; i++) {
+    if (!i && j % 8 === 7) yield;
     const c = j * mx + i;
     let walls = 0, rooms = 0, ox = -1, oz = -1;
     for (let b = 0; b < K; b++) for (let a = 0; a < K; a++) {
@@ -61,6 +63,7 @@ export function daylightField(L, w, d, pad, least = 0.5) {
     for (const o of [c - 1, c + 1, c - mx, c + mx]) if (kind[o] !== 2) { s += B[o]; m++; }
     if (m) B[c] = Math.max(F[c], (s / m) * 0.955);
   }
+  yield;
   // a wall takes the light of the room beside it, so its faces are not darkened by the wall's own thickness
   for (let pass = 0; pass < 3; pass++) {
     const prev = Float32Array.from(B), done = Uint8Array.from(kind);

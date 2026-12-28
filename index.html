@@ -58,6 +58,7 @@ html[dir=rtl] .btn:hover .arr{transform:scaleX(-1) translateX(4px)}
 :focus-visible{outline:2px solid var(--brass);outline-offset:3px}
 
 /* fixed layers */
+#gl,#cut{object-fit:cover}
 #gl,#photo{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 #photo{display:none;overflow:hidden;background:var(--ink)}
 /* the 3D section model and the shade that dims the photograph behind it */
@@ -131,6 +132,9 @@ html:is([lang=ar],[lang=hi],[lang=zh]) .hint{letter-spacing:0;font-size:14px}
 #top:not(.solid) .made{text-shadow:0 1px 10px rgba(20,11,8,.75)}
 #top.solid .made b{color:var(--copper)}
 html:is([lang=ar],[lang=hi],[lang=zh]) .made{letter-spacing:0;font-size:12.5px}
+/* with the bar folded away only the lens stays: - 35 mm + */
+#finder.folded:is(.walking,.viewing) #sky>:not(#zoomOut):not(#zoomIn):not(#lens){display:none}
+#finder.folded:not(.walking):not(.viewing) #sky{display:none}
 /* everything else in the bar is folded into one menu button, so each page is seen whole */
 #burger{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid currentColor;display:grid;place-content:center;gap:5px;opacity:.9;transition:opacity .2s,background .2s}
 #burger:hover{opacity:1}
@@ -191,7 +195,7 @@ html:is([lang=ar],[lang=hi],[lang=zh]) #floor{letter-spacing:0;font-size:14px}
    floor to floor; choosing a home opens that floor, its plan, and the view from its balcony */
 #finder{position:absolute;inset-inline:var(--pad);bottom:20px;margin-inline:auto;max-width:1180px;opacity:0;visibility:hidden}
 #finder.on{visibility:visible}
-#finder.on .dock,#finder.on.opened:not(.viewing):not(.walking) #planCard,#finder.on.opened #modes,#finder.on.viewing #sides,#finder.on.walking #pad,#finder.on #foldUp{pointer-events:auto}
+#finder.on .dock,#finder.on.opened:not(.viewing):not(.walking) #planCard,#finder.on.opened #modes,#finder.on.viewing #sides,#finder.on.walking #pad,#finder.on #foldUp,#finder.on #foldX{pointer-events:auto}
 #foldUp,#foldDown{display:none}
 .dock{background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:22px;padding:14px 20px 16px;display:grid;gap:12px}
 .dock{grid-template-columns:minmax(0,1fr)}
@@ -228,6 +232,8 @@ body:has(#finder.bones.on) #floor{visibility:hidden}#finder.bones .lift,#finder.
 #soundBtn[aria-pressed=true] .wave{display:inline}
 #sky button:hover{background:rgba(246,239,230,.12)}
 #sky #zoomIn,#sky #zoomOut{font-size:21px;color:var(--paper)}
+#sky #lens{min-width:30px;text-align:center;font-size:12.5px;line-height:1.05;color:var(--paper);font-variant-numeric:tabular-nums;user-select:none}
+#sky #lens::after{content:"mm";display:block;font-size:8.5px;letter-spacing:.08em;opacity:.65}
 #sky .sep{width:1px;height:22px;background:var(--line);margin-inline:2px;flex:none}
 #time{--way:90deg;appearance:none;-webkit-appearance:none;width:190px;height:34px;margin:0;background:none;cursor:pointer;touch-action:none}
 html[dir=rtl] #time{--way:-90deg}
@@ -291,7 +297,6 @@ html:is([lang=ar],[lang=hi],[lang=zh]) .pc-k span{letter-spacing:0;font-size:13p
 .dfacts i{font-style:normal}
 #planCard .note{font-size:12px;line-height:1.5}
 /* middling windows: the help text gets a line of its own instead of a narrow column */
-@media(min-width:821px) and (max-width:1220px){.dock .how{order:9;flex:1 0 100%;margin:0;justify-content:flex-start;font-size:12px}.dock .how::before{display:none}.dock .lift{margin-inline-start:auto}}
 @media(max-width:820px){
   #finder{inset-inline:10px;bottom:10px}
   .dock{padding:12px 14px 13px;gap:9px;border-radius:18px}
@@ -340,6 +345,62 @@ html:is([lang=ar],[lang=hi],[lang=zh]) .pc-k span{letter-spacing:0;font-size:13p
   .dfacts b{font-size:17px}
   .dfacts span{font-size:10.5px}
 }
+/* as little on the screen as can be: one slim bar, its guidance behind "?", the tools above it in one line; inside a room or a view it all folds away to one button */
+#tools{display:contents}
+#foldX{display:none}
+#tipBtn{order:4;flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);font-size:14px;line-height:1;color:var(--brass)}
+#tipBtn[aria-pressed=true]{background:var(--paper);color:var(--brown)}
+#finder:not(.tips) .dock .how{display:none}#finder.bones #tipBtn{display:none}
+#finder.tips .dock .how{order:9;flex:1 0 100%;margin:0;justify-content:flex-start;font-size:12.5px}
+@media(min-width:821px){
+  .dock{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px 10px;padding:8px 12px;width:max-content;max-width:100%;margin-inline:auto;border-radius:26px}
+  .dock .row{display:contents}
+  .dock .ttl,.dock .step,.dock .how::before,#finder:not(.opened) .lift{display:none}
+  .dock .tabs{gap:clamp(3px,.42vw,6px)}.dock .tabs button{padding:6px clamp(7px,.8vw,12px);font-size:clamp(12px,.94vw,13px)}
+  #towerTabs{order:1}.dock #tabs{order:2}.dock .lift{order:3;margin:0}.dock .acts{order:4;margin:0}#tipBtn{order:5}
+  #finder.opened #foldDown{display:block;order:6;flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);font-size:14px;line-height:1}
+  .dock .acts .solid{padding:8px 16px;font-size:13.5px}
+  #finder.opened #closeHome{order:7;width:32px;height:32px;padding:0;font-size:0;border-radius:50%;display:grid;place-items:center;flex:none}
+  #closeHome::before{content:"✕";font-size:13px;line-height:1}#finder.opened #closeHome{line-height:1;letter-spacing:0;gap:0}
+  #tools{position:absolute;inset-inline-end:0;bottom:calc(100% + 10px);display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;align-items:center;gap:8px;max-width:calc(100% - 116px);width:max-content}
+  #finder #tools>*{position:static}
+  #finder.opened:not(.viewing):not(.walking):not(.podium) #tools{max-width:calc(100% - 316px)}
+  #finder:not(.opened) #modes{display:none}
+  #modes{padding:4px}#modes button{padding:7px 13px}#time{width:120px}
+  #finder.folded{display:flex;justify-content:flex-end;gap:8px}
+  #finder.folded .dock,#finder.folded #tools #modes,#finder.folded #planCard{display:none}
+  #finder.folded #tools{display:contents}
+  #finder.folded #foldUp,#finder.folded #foldX{display:flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-size:13px;color:var(--paper)}
+  #finder.folded #foldX{padding:0;width:38px;height:38px;justify-content:center;pointer-events:auto}
+  #foldUp span{color:var(--brass);font-size:12px}#foldUp b{font-weight:400}
+  #foldUp:hover,#foldX:hover{background:var(--paper)!important;color:var(--brown)!important}
+  #finder.folded #sides,#finder.folded #pad{bottom:0}
+}
+@media(max-width:820px){
+  .dock{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px}
+  .dock .row{display:contents}
+  .dock .step,#finder:not(.opened) .lift{display:none}
+  #towerTabs{order:1;flex:1 0 100%}
+  .dock #tabs{order:2;flex:1 1 0;width:auto;min-width:0}
+  #finder.opened .dock #tabs,#finder.bones .dock #tabs{flex:1 0 100%}
+  .dock .lift{order:3;margin-inline-end:auto}#tipBtn{order:4;width:34px;height:34px}#finder.opened #foldDown{order:5}
+  .dock .acts{display:contents}
+  .dock .acts #closeHome{order:6;flex:none;width:34px;height:34px;padding:0;font-size:0;line-height:1;letter-spacing:0;gap:0;border-radius:50%;place-items:center}
+  #finder.opened .dock .acts #closeHome{display:grid}
+  #closeHome::before{content:"✕";font-size:13px;line-height:1}
+  .dock .acts .solid{order:7}
+  #finder.walking:not(.folded) #pad{display:none}   /* its place is the tools' while the bar is up */
+}
+/* the shared places as signs alone: the name stands on the chosen one and over the one pointed at */
+@media(min-width:821px) and (hover:hover){
+  #finder.shared .dock #tabs{gap:4px;flex-wrap:nowrap}
+  #finder.shared .dock #tabs button{position:relative;padding:7px 6px}
+  #finder.shared .dock #tabs button.on{padding-inline-end:12px}
+  #tabs [data-place]:not(.on) span{position:absolute;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%);padding:5px 11px;border-radius:999px;background:var(--paper);color:var(--brown);font-size:12.5px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s;z-index:3}
+  #tabs [data-place]:hover span,#tabs [data-place]:focus-visible span{opacity:1;visibility:visible}
+}
+/* a wide touch screen has nothing to point with: the names stay, in one row to slide */
+@media(min-width:821px) and (hover:none){#finder.shared .dock #tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:1 1 100%;order:0}}
 #labels{position:absolute;inset:0}
 #labels div{position:absolute;transform:translate(-50%,-140%);font-size:13px;text-align:center;white-space:nowrap;opacity:0;transition:opacity .4s;text-shadow:0 1px 10px #000}
 #labels div b{display:block;font-weight:400;font-size:11px;letter-spacing:.16em;color:var(--brass)}
@@ -494,7 +555,7 @@ footer button{text-decoration:underline;text-underline-offset:3px}
   <div id="flash"></div>
   <div id="labels"></div>
   <div id="cutHint">Drag to rotate · architect's typical floor plan</div>
-  <div id="cutKey" aria-hidden="true"><span><i style="background:#cfe2dc"></i><b data-t="studio">Studio</b></span><span><i style="background:#f6dfc2"></i><b data-t="1br">One bedroom</b></span><span><i style="background:#ebe0a9"></i><b data-t="2br">Two bedrooms</b></span><span><i style="background:#eec6b1"></i><b data-t="3br">Three bedrooms</b></span></div>
+  <div id="cutKey" aria-hidden="true"><span><i style="background:#cfe2dc"></i><b data-t="studio">Studio</b></span><span><i style="background:#f6dfc2"></i><b data-t="1br">One bedroom</b></span><span><i style="background:#ebe0a9"></i><b data-t="2br">Two bedrooms</b></span><span><i style="background:#eec6b1"></i><b data-t="3br">Three bedrooms</b></span><span><i style="background:#d9d3ea"></i><b data-t="duplex">Duplex</b></span><span><i style="background:#f3d9a4"></i><b data-t="penthouse">Penthouse</b></span><span><i style="background:#d5dde3"></i><b data-t="rOffice">Office</b></span></div>
   <div id="floor"><span data-t="floorLbl">Floor</span><b id="floorN">00</b><span id="floorOf">of 31</span><i id="floorTicks"><i></i></i></div>
 
   <div class="copy" data-ch="0">
@@ -535,15 +596,17 @@ footer button{text-decoration:underline;text-underline-offset:3px}
     </aside>
     <div id="pad" aria-hidden="true"><i></i></div>
     <div id="sides"><button id="sidePrev" aria-label="Previous side">‹</button><span data-t="sides">Other sides</span><button id="sideNext" aria-label="Next side">›</button></div>
-    <div class="tabs" id="modes"></div>
-    <div id="sky"><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button><i class="sep" aria-hidden="true"></i><button id="sunBtn" data-time="0" aria-label="Day">☀</button><input id="time" type="range" min="0" max="100" value="0" aria-label="Time of day"><button id="moonBtn" data-time="1" aria-label="Night">☾</button><button id="soundBtn" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div>
+    <div id="tools"><div class="tabs" id="modes"></div>
+    <div id="sky"><button id="zoomOut" aria-label="Zoom out">−</button><span id="lens" dir="ltr" aria-live="polite">35</span><button id="zoomIn" aria-label="Zoom in">+</button><i class="sep" aria-hidden="true"></i><button id="sunBtn" data-time="0" aria-label="Day">☀</button><input id="time" type="range" min="0" max="100" value="0" aria-label="Time of day"><button id="moonBtn" data-time="1" aria-label="Night">☾</button><button id="soundBtn" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="mute" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button></div></div>
     <button id="foldUp" aria-expanded="false"><span aria-hidden="true">▴</span> <b id="foldTxt">Choose your home</b></button>
+    <button id="foldX" aria-label="Back to the tower">✕</button>
     <div class="dock">
       <div class="row">
         <span class="ttl" data-t="fTitle">Choose your home</span>
         <div class="tabs" id="towerTabs"></div>
         <span class="how" id="how">Scroll to move up and down · double-press a level to step inside</span>
         <div class="lift"><button id="flDown" aria-label="Down one floor">▼</button><b id="flNow">18</b><button id="flUp" aria-label="Up one floor">▲</button></div>
+        <button id="tipBtn" aria-label="Help" aria-pressed="false">?</button>
         <button id="foldDown" aria-expanded="true" aria-label="Hide">▾</button>
       </div>
       <div class="row">
@@ -718,6 +781,6 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 <div class="modal" id="player"><button class="x" aria-label="Close">✕</button><video controls playsinline></video></div>
 <div class="modal" id="planView"><button class="x" aria-label="Close">✕</button><img alt=""></div>
 
-<script type="module" src="app.js?v=109"></script>
+<script type="module" src="app.js?v=117"></script>
 </body>
 </html>

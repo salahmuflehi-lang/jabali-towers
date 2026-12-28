@@ -20,8 +20,8 @@
 // wardrobes are the timber ones, the curtains and ceiling lights, the lifts and lobbies, and the things added to make
 // the rooms feel lived in (pictures on the walls, plants, the printed cloth, and what lies on the tables).
 import * as THREE from "./vendor/three.module.min.js";
-import { fine, boxed } from "./finish.js?v=1";
-import { Decals } from "./decal.js?v=1";
+import { fine, boxed } from "./finish.js?v=3";
+import { Decals } from "./decal.js?v=3";
 import { showHome, showMaterials, showTextures, pleats, wovenShade } from "./showhome.js?v=2";
 
 const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 18), lamp = new THREE.CylinderGeometry(1, 1, 1, 10), ball = new THREE.SphereGeometry(1, 16, 10);
@@ -397,7 +397,9 @@ const FINE = (() => {
 })();
 
 // L is one typical floor (see plans.js). clipped(o) makes a material that the tower's cutting plane cuts.
-export function fitOut({ L, clipped, WH, CUT_AT }) {
+// built in small steps (a generator), so a level's furniture can be made ready while the page keeps moving; fitOut does it in one go
+export const fitOut = (o) => { const g = fitOutSteps(o); let r; while (!(r = g.next()).done); return r.value; };
+export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
   const T = textures();
   const wood = (color, more) => ({ color, roughness: 0.55, map: T.grain, envMapIntensity: 0.35, ...more }), cloth = (color) => ({ color, roughness: 1, map: T.fabric }), two = { side: THREE.DoubleSide }, relief = (bumpMap, bumpScale) => ({ bumpMap, bumpScale });
   const M = {
@@ -457,6 +459,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     mirror: { color: "#dde6e9", roughness: 0.02, metalness: 1, envMapIntensity: 1.25 }, bowl: { color: "#cfccc6", roughness: 0.15, envMapIntensity: 0.6 },
     brass: { color: "#a9703f", roughness: 0.34, metalness: 0.75, envMapIntensity: 0.8 }, glow: { color: "#fff1d6", emissive: "#ffd9a0", emissiveIntensity: 1.5, roughness: 1 },
     frame: { color: "#3b2c22", roughness: 0.5, metalness: 0.3 }, bronze: { color: "#6e5140", roughness: 0.38, metalness: 0.7, envMapIntensity: 0.8, side: THREE.DoubleSide },
+    cloth8: { color: "#3f6b52", roughness: 1, map: T.fabric }, spa: { color: "#7db4bb", roughness: 0.06, envMapIntensity: 1 },   // the cloth of the billiard table; the water of the spa pool
     light: { color: "#ffffff", emissive: "#fff4e0", emissiveIntensity: 1.8, roughness: 1 }, cap: { color: "#4a2a16", roughness: 1 },
     ...showMaterials({ wood, cloth, two, relief, T }),
   };
@@ -478,7 +481,9 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     bedbase: "oakv", bedleg: "oakv", bedhead: "sage", throw: "ochre", cush: "ochre", seat: "sand", arm: "sage", rbase: "walnutd", chair: "oakv", cleg: "oakv", ltable: "wal", ctable: "wal", night: "wal", lampb: "sand", pend: "blush", bench: "sage",
   };
   const SCHEME = { min: MIN, ind: IND, org: ORG };
-  const lookAt = (x, z) => { for (const u of L.units) if (inside(u.poly, x, z)) return u.type === "studio" ? IND : u.type === "1br" ? ORG : MIN; return MIN; };
+  const boxOf = new Map(L.units.map((u) => [u, u.poly.reduce((b, [x, z]) => [Math.min(b[0], x), Math.min(b[1], z), Math.max(b[2], x), Math.max(b[3], z)], [1e9, 1e9, -1e9, -1e9])]));
+  const lookAt = (x, z) => { for (const u of L.units) { const q = boxOf.get(u); if (x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3] && inside(u.poly, x, z)) return u.type === "studio" ? IND : /^(1br|duplex|penthouse)$/.test(u.type) ? ORG : MIN; } return MIN; };   // as each sheet names the finishes of its homes
+  const typeAt = (x, z) => L.units.find((u) => inside(u.poly, x, z))?.type;
   let look = MIN;
   T.arts.forEach((map, i) => (M["art" + i] = { color: "#ffffff", roughness: 0.85, map, own: true }));
   const group = new THREE.Group();
@@ -524,7 +529,9 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   }))));
   const rod = (key, x, y, z, r, len) => put(key, r < 0.02 ? lamp : cyl, x, y, z, r, len, r, Math.PI / 2, Math.PI / 2);
 
-  const inWall = (x, z) => L.walls.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+  // the walls by the half-metre square they stand in: asked tens of thousands of times
+  const byCell = new Map(); for (const q of L.walls) for (let i = Math.floor(q[0] * 2); i <= Math.floor(q[2] * 2); i++) for (let j = Math.floor(q[1] * 2); j <= Math.floor(q[3] * 2); j++) { const k = i * 1000 + j; byCell.has(k) ? byCell.get(k).push(q) : byCell.set(k, [q]); }
+  const inWall = (x, z) => { const at = byCell.get(Math.floor(x * 2) * 1000 + Math.floor(z * 2)); if (at) for (const q of at) if (x > q[0] && x < q[2] && z > q[1] && z < q[3]) return true; return false; };
   const solids = [], showers = [], lights = [], plants = [];   // what a visitor cannot walk through; where the showers were stood
 
   // ---- what is added to make a room feel lived in. None of it is on the plans. ----
@@ -964,6 +971,54 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     },
   };
 
+  // ---- what only some levels have: the stairs of the duplexes, bath tubs, glass partitions, a billiard table and a spa pool ----
+  Object.assign(make, {
+    bath(W, D) {   // a free-standing tub with a black tap on the floor beside it
+      const w = Math.min(W, 1.75), d = Math.min(D, 0.82);
+      put("ceramic", bowl(), 0, 0.02, 0, w, 0.56, d); c("mblack", 0, 0.12, 0, 0.026, 0.004);
+      c("mblack", w * 0.32, 0, -d / 2 + 0.03, 0.017, 0.86); b("mblack", w * 0.32, 0.85, -d / 2 + 0.12, 0.022, 0.018, 0.2);
+      s("towel", -w / 2 + 0.2, 0.56, 0, 0.24, 0.03, d * 0.7, 0.012);
+    },
+    glasswall(W, D) {
+      const n = Math.max(1, Math.round(W / 1.2)), H = 2.5;
+      b("screen", 0, 0, 0, W, H, 0.012); b("mblack", 0, 0, 0, W, 0.05, 0.05); b("mblack", 0, H, 0, W, 0.05, 0.05); b("wallp", 0, H + 0.05, 0, W, WH - H - 0.05, 0.1);
+      for (let i = 0; i <= n; i++) b("mblack", (i / n - 0.5) * (W - 0.04), 0, 0, 0.04, H, 0.05);
+    },
+    billiard(W, D) {
+      for (const x of [-1, 1]) for (const z of [-1, 0, 1]) b("walnutd", x * (W / 2 - 0.16), 0, z * (D / 2 - 0.2), 0.13, 0.6, 0.13);
+      b("walnutd", 0, 0.58, 0, W, 0.2, D); b("cloth8", 0, 0.78, 0, W - 0.24, 0.012, D - 0.24);
+      for (const k of [-1, 1]) { b("walnutd", k * (W / 2 - 0.06), 0.78, 0, 0.12, 0.05, D); b("walnutd", 0, 0.78, k * (D / 2 - 0.06), W - 0.24, 0.05, 0.12); }
+      for (const x of [-1, 1]) for (const z of [-1, 0, 1]) c("mblack", x * (W / 2 - 0.12), 0.829, z * (D / 2 - 0.12), 0.055, 0.003);
+      ["copper", "brass", "amber", "ceramic", "slate", "fruit", "pot"].forEach((m, i) => put(m, ball, ((i * 37) % 10 - 5) * 0.08, 0.818, ((i * 53) % 10 - 5) * 0.14, 0.028, 0.028, 0.028));
+      const y = WH - 0.95; b("mblack", 0, y, 0, 0.3, 0.09, D * 0.62); b("light", 0, y - 0.008, 0, 0.24, 0.01, D * 0.6); for (const k of [-1, 1]) c("mblack", 0, y + 0.09, k * D * 0.24, 0.006, WH - y - 0.09);
+    },
+    jacuzzi(W, D) {
+      s("joinery", 0, 0, 0, W, 0.78, D, 0.09); s("ceramic", 0, 0.74, 0, W, 0.09, D, 0.04); b("spa", 0, 0.8, 0, W - 0.5, 0.034, D - 0.5);
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) c("ceramic", x * (W / 2 - 0.33), 0.79, z * (D / 2 - 0.33), 0.17, 0.045);
+      for (let i = 0; i < 2; i++) b("joinery", -W * 0.2, 0, D / 2 + 0.16 + (1 - i) * 0.26, 0.8, 0.2 * (i + 1), 0.26);
+    },
+    // two flights with a landing between, one storey high. The piece's back is the side it is entered from; extra tells on which
+    // half the first flight goes up: "b" the half with the larger coordinate
+    stair(W, D, extra) {
+      const o = world(0, 0), q = world(1, 0), sg = (q[0] - o[0] + q[1] - o[1] > 0 ? 1 : -1) * (extra === "b" ? 1 : -1), n = 18, rise = (L.rise || 3.49) / n, w = W / 2 - 0.05, land = 1.05, go = Math.min(0.3, (D - land) / 9), zl = D / 2 - land;
+      const flight = (x, up) => {
+        const y0 = up ? 0 : rise * 9, len = go * 8, pitch = Math.atan2(rise * 8, len);
+        for (let i = 0; i < 9; i++) { const y = y0 + rise * (i + 1), z = up ? zl - go * (8 - i) + go / 2 - go : zl - go * i - go / 2; if (i === 8) continue; b("oakv", x, y - 0.04, z, w, 0.04, go + 0.03); b("wallp", x, y - rise, z + (up ? -go / 2 : go / 2), w - 0.02, rise - 0.03, 0.02); }
+        for (const k of [-1, 1]) put("mblack", box, x + k * (w / 2 + 0.012), y0 + rise * 4.4, zl - go * 4.5, 0.024, 0.26, Math.hypot(len, rise * 8) + 0.2, 0, up ? -pitch : pitch);
+        // on the side of the well, a glass balustrade with a slim black rail
+        const xi = x - Math.sign(x) * (w / 2 + 0.012); put("screen", box, xi, y0 + rise * 4.5 + 0.55, zl - go * 4.5, 0.012, 0.78, Math.hypot(len, rise * 8) * 0.97, 0, up ? -pitch : pitch); put("mblack", box, xi, y0 + rise * 4.5 + 0.97, zl - go * 4.5, 0.036, 0.036, Math.hypot(len, rise * 8), 0, up ? -pitch : pitch);
+      };
+      flight(sg * (W / 4), true); flight(-sg * (W / 4), false);
+      b("oakv", 0, rise * 9 - 0.05, D / 2 - land / 2, W - 0.02, 0.05, land); b("wallp", 0, rise * 9 - 0.2, D / 2 - land / 2, W - 0.04, 0.15, land - 0.02);
+    },
+    stairdn(W, D, extra) {   // the opening it comes up through: a balustrade on every side without a wall, but for the way in
+      const o = world(0, 0), q = world(1, 0), sg = (q[0] - o[0] + q[1] - o[1] > 0 ? 1 : -1) * (extra === "a" ? -1 : 1);
+      const rail = (x, z, len, along) => { const at = along ? [x, z] : [x, z], [wx, wz] = world(...at); if ([0, 0.12, -0.12, 0.2, -0.2].some((e) => { const [a, c2] = world(at[0] + (along ? e : 0), at[1] + (along ? 0 : e)); return inWall(a, c2); })) return; b("screen", x, 0, z, along ? 0.012 : len, 1.05, along ? len : 0.012); b("mblack", x, 1.05, z, along ? 0.045 : len, 0.035, along ? len : 0.045); };
+      for (const k of [-1, 1]) rail(k * (W / 2 + 0.03), 0, D, true);
+      rail(0, D / 2 + 0.03, W, false); rail(-sg * (W / 4), -D / 2 - 0.03, W / 2, false);
+    },
+  });
+
   // the one-bedroom homes, as the show home stands (showhome.js)
   const org = showHome({ put, b, s, c, disc, rod, rrect, cone, ball, box, round32, soft, pillow, cover, vase, books, blade, WH, CUT_AT });
   for (const k of ["lounge", "chaise", "turnlamp", "trays", "console", "desk", "swivel", "entry", "kitchen", "fridge", "perch", "penin", "redside", "tub"]) make[k] = org[k];
@@ -975,8 +1030,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     org.bed(W, D, wall);
   }
 
-  const BACKED = { dresser: 1, bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, tv: 1, vanity: 1, toilet: 1, washer: 1 }, FRONT = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-  const BLOCKS = { dresser: 1, lounge: 1, chaise: 1, turnlamp: 1, trays: 1, console: 1, desk: 1, swivel: 1, kitchen: 1, fridge: 1, perch: 1, penin: 1, redside: 1, tub: 1, bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, table: 1, tv: 1, vanity: 1, toilet: 1, washer: 1 };
+  const BACKED = { dresser: 1, bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, tv: 1, vanity: 1, toilet: 1, washer: 1, bath: 1 }, FRONT = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+  const BLOCKS = { dresser: 1, lounge: 1, chaise: 1, turnlamp: 1, trays: 1, console: 1, desk: 1, swivel: 1, kitchen: 1, fridge: 1, perch: 1, penin: 1, redside: 1, tub: 1, bed: 1, sofa: 1, armchair: 1, counter: 1, wardrobe: 1, unit: 1, table: 1, tv: 1, vanity: 1, toilet: 1, washer: 1, bath: 1, glasswall: 1, billiard: 1, jacuzzi: 1, stair: 1, stairdn: 1 };
   // what a TV looks at: the nearest bed or sofa on the side it faces
   const seat = (x, z, fx, fz) => {
     let near = null, far = 4.5;
@@ -995,7 +1050,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     }
     return best;
   };
-  L.pieces.forEach(([kind, x, z, w, d, back0, extra0], index) => {
+  const one = ([kind, x, z, w, d, back0, extra0], index) => {
     if (!make[kind]) return;
     if (kind === "side" || kind === "low") {
       // A small table the plan reading left standing in a wall is moved clear of it, or left out if it is deep in one;
@@ -1048,7 +1103,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     const turned = back % 2 === 1, W = turned ? d : w;
     let D = turned ? w : d, px = x, pz = z, rear = 0;
     const D0 = D;
-    if (BACKED[kind]) {   // a piece drawn a little into the wall behind it is brought forward to stand against the wall's face
+    if (BACKED[kind] && back % 1 === 0) {   // (one that stands at an angle stands free) a piece drawn a little into the wall behind it is brought forward to stand against the wall's face
       const [fx, fz] = FRONT[back];
       let into = 0, first = -1;   // the plan's outline of a piece can reach into, or through, a wall behind it
       const deep = kind === "tv" || kind === "vanity" ? 0.7 : 0.37, keep = extra === "flat" ? 0.06 : kind === "tv" ? 0.18 : 0.3;
@@ -1087,13 +1142,17 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       make.tv(W, rear, seat(x, z, -fx, -fz) === "bed" ? "niche" : undefined);
     }
     if (BLOCKS[kind]) solids.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
-  });
+  };
+  yield;
+  for (let i = 0; i < L.pieces.length; i++) { one(L.pieces[i], i); if (i % 6 === 5) yield; }
   at(0, 0); look = MIN;
 
   // ---- doors: a frame in each opening, the wall above it, and a leaf that stands shut until a visitor comes near, ----
   // ---- then swings the way its arc is drawn ----
   const doors = [], doorSets = new Map();
+  let step = 0;
   for (const [x0, z0, x1, z1, hx, hz, dx, dz] of L.doors) {
+    if (++step % 4 === 0) yield;
     const alongX = dz !== 0, len = alongX ? x1 - x0 : z1 - z0, t = (alongX ? z1 - z0 : x1 - x0) + 0.03, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, ry = alongX ? 0 : Math.PI / 2;
     look = [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].map(([ox, oz]) => lookAt(cx + ox, cz + oz)).find((k) => k !== MIN) || MIN;
     b("wallp", cx, DOOR_H, cz, x1 - x0, WH - DOOR_H, z1 - z0);
@@ -1125,6 +1184,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   const lobby = (x, z) => indoors(x, z) && !L.units.some((u) => inside(u.poly, x, z)) && !L.lifts.some(([a, b, c, d]) => x > a - 0.05 && x < c + 0.05 && z > b - 0.05 && z < d + 0.05)
     && L.lifts.some(([a, b, c, d]) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - z, 0, z - d)) < 2.6);
   for (const [x0, z0, x1, z1] of L.walls) {
+    if (++step % 6 === 0) yield;
     for (const [face, out, alongX] of [[z0, -1, true], [z1, 1, true], [x0, -1, false], [x1, 1, false]]) {
       const a0 = alongX ? x0 : z0, a1 = alongX ? x1 : z1;
       let from = 0, kind = "";
@@ -1177,12 +1237,12 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   // the toilet and the door. How large each is, and its screen, are this site's own and indicative; the wall tile, the glass screen and the black shower fittings are the ones scheduled. ----
   {
     const { grid, nx, x0: gx, z0: gz, C } = wet;
-    const fixt = L.pieces.filter(([k]) => k === "vanity" || k === "toilet").map(([, x, z, w, d, back]) => {
+    const fixt = L.pieces.filter(([k]) => k === "vanity" || k === "toilet" || k === "bath").map(([, x, z, w, d, back]) => {
       const [fx, fz] = FRONT[back], reach = 0.55;   // the fixture, and room to stand in front of it
       return [x - w / 2 + Math.min(0, fx * reach) - 0.05, z - d / 2 + Math.min(0, fz * reach) - 0.05, x + w / 2 + Math.max(0, fx * reach) + 0.05, z + d / 2 + Math.max(0, fz * reach) + 0.05];
     });
     // a shower round the head the sheet draws: out from its wall about a metre, and along the wall to whatever stops it
-    const body = L.pieces.filter(([k]) => k === "vanity" || k === "toilet").map(([, x, z, w, d]) => [x - w / 2 - 0.06, z - d / 2 - 0.06, x + w / 2 + 0.06, z + d / 2 + 0.06]);
+    const body = L.pieces.filter(([k]) => k === "vanity" || k === "toilet" || k === "bath").map(([, x, z, w, d]) => [x - w / 2 - 0.06, z - d / 2 - 0.06, x + w / 2 + 0.06, z + d / 2 + 0.06]);
     const round = (hx, hz, k) => {
       const go = (x, z, dx, dz, far) => {   // how far it is free that way, and what is there: 1 a wall or the glass, 0 nothing
         for (let t = 0, last = 0; t <= far + 0.001; t += 0.01) {
@@ -1204,7 +1264,8 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
     const wallAt = (x, z) => L.walls.find(([a, b2, c2, d]) => x > a && x < c2 && z > b2 && z < d);
     for (const room of wet.rooms) {
       const has = (x, z) => room.cells.includes(cellOf(x, z)), head = (L.showers || []).map(([x, z, k]) => [x + FRONT[k][0] * 0.35, z + FRONT[k][1] * 0.35, k]).find(([x, z]) => has(x, z));
-      if (!head && room.cells.length * C * C < 2.6) continue;   // a cloakroom has no shower
+      yield;
+      if (!head && (room.cells.length * C * C < 2.6 || L.pieces.some(([k, x, z]) => k === "bath" && has(x, z)))) continue;   // a cloakroom has no shower, nor has a bathroom with a tub unless its sheet draws one
       let i0 = nx, i1 = 0, j0 = 1e9, j1 = 0;
       for (const k of room.cells) { const i = k % nx, j = (k - i) / nx; if (i < i0) i0 = i; if (i > i1) i1 = i; if (j < j0) j0 = j; if (j > j1) j1 = j; }
       const w = i1 - i0 + 1, h = j1 - j0 + 1, S = new Int32Array((w + 1) * (h + 1)), mine = new Uint8Array(w * h);
@@ -1265,7 +1326,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
       if (open.length) {
         const k = open[0], [sx, sz, ox, oz, len] = SIDE[k], part = open.length > 1 ? len : Math.max(0.3, Math.min(len * 0.55, len - 0.62)), GH = 2.1;
         // if it is the only open side, the screen starts at one end and stops short of the other
-        const mid = open.length > 1 ? 0 : (look === ORG && head[2] === 2 ? 1 : -1) * (len - part) / 2, px = sx - ox * 0.02 + (oz ? mid : 0), pz = sz - oz * 0.02 + (ox ? mid : 0);
+        const mid = open.length > 1 ? 0 : (look === ORG && head?.[2] === 2 ? 1 : -1) * (len - part) / 2, px = sx - ox * 0.02 + (oz ? mid : 0), pz = sz - oz * 0.02 + (ox ? mid : 0);
         put("screen", box, px, GH / 2, pz, ox ? 0.01 : part, GH, ox ? part : 0.01);
         at(0, 0); { const m = Math.floor(part / 0.9) + 1; for (let i = 0; i < m; i++) for (const y of [0.54, 1.56]) { const t = ((i + 0.5) / m - 0.5) * part; stick("drops", px + (oz ? t : 0) - ox * 0.008, y, pz + (ox ? t : 0) - oz * 0.008, { way: Math.atan2(-ox, -oz), size: [part / m, 1.02], a: 0.42 }); } }
         put("mblack", box, px, GH + 0.008, pz, ox ? 0.02 : part, 0.016, ox ? part : 0.02); put("mblack", box, px, 0.008, pz, ox ? 0.02 : part, 0.016, ox ? part : 0.02);
@@ -1323,7 +1384,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
         if (!okay && from >= 0) {
           const to = t - 0.1, run = to - from;
           if (run >= 1.5) {
-            const dw = Math.min(0.42, run * 0.15), organic = lookAt(p[0] + ux * (from + to) / 2 + ix * 0.6, p[1] + uz * (from + to) / 2 + iz * 0.6) === ORG, sw = organic ? run / 2 - dw - 0.02 : Math.min(0.34, run * 0.12);   // in the one-bedroom homes the sheers are drawn right across, as in the show home
+            const dw = Math.min(0.42, run * 0.15), organic = typeAt(p[0] + ux * (from + to) / 2 + ix * 0.6, p[1] + uz * (from + to) / 2 + iz * 0.6) === "1br", sw = organic ? run / 2 - dw - 0.02 : Math.min(0.34, run * 0.12);   // in the one-bedroom homes the sheers are drawn right across, as in the show home
             for (const e of [0, 1]) { hang("drape", e ? to - dw / 2 : from + dw / 2, 0.15, dw, 0.06); hang("sheer", e ? to - dw - sw / 2 - 0.02 : from + dw + sw / 2 + 0.02, 0.11, sw, 0.03); }
             put("frame", box, p[0] + ux * (from + to) / 2 + ix * 0.13, WH - 0.015, p[1] + uz * (from + to) / 2 + iz * 0.13, run, 0.02, 0.09, ry);   // the track they hang from
           }
@@ -1337,7 +1398,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   for (const u of L.units) {
     const xs = u.poly.map((p) => p[0]), zs = u.poly.map((p) => p[1]), studio = u.type === "studio";
     for (let x = Math.min(...xs) + 0.95; x < Math.max(...xs) - 0.5; x += 1.9) for (let z = Math.min(...zs) + 0.95; z < Math.max(...zs) - 0.5; z += 1.9) {
-      if (!inside(u.poly, x, z) || !indoors(x, z) || [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([ox, oz]) => inWall(x + ox, z + oz))) continue;
+      if (!inside(u.poly, x, z) || !indoors(x, z) || (L.over && within(L.over, x, z)) || [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([ox, oz]) => inWall(x + ox, z + oz))) continue;
       lights.push([x, z]);
       if (studio) { put("black", lamp, x, WH - 0.055, z, 0.035, 0.11, 0.035); put("glow", lamp, x, WH - 0.113, z, 0.026, 0.004, 0.026); }
       else { put("white", lamp, x, WH - 0.004, z, 0.062, 0.008, 0.062); put("glow", lamp, x, WH - 0.01, z, 0.046, 0.004, 0.046); }
@@ -1355,6 +1416,7 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
 
   // ---- lifts: a car standing at this floor behind doors that part when a visitor comes near ----
   const close = (key, m) => (key === "patt" ? boxed(m, "fabric", { relief: 1, tint: 0.5, near: 3.2, far: 26 }) : FINE[key] ? fine(m, FINE[key][0], { near: 3.2, far: 26, ...FINE[key][1] }) : m), lifts = [], steel = close("steel", clipped(M.steel)), liftd = close("liftd", clipped(M.liftd));
+  yield;
   for (const [x0, z0, x1, z1, side, a0, a1, service] of L.lifts) {
     const th = TURN[(side + 2) % 4], along = side % 2 === 0, ow = a1 - a0, mid = (a0 + a1) / 2;
     const ox = along ? mid : side === 1 ? x1 : x0, oz = along ? (side === 2 ? z1 : z0) : mid;       // the middle of the opening, on the face of the shaft
@@ -1402,9 +1464,10 @@ export function fitOut({ L, clipped, WH, CUT_AT }) {
   skirt.receiveShadow = true;
   group.add(skirt);
 
-  stuck.build(clipped, group);
+  yield; stuck.build(clipped, group);
   let tris = 0;
   for (const key in bins) {
+    yield;
     const bin = bins[key], geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(bin.pos, 3));
     geo.setAttribute("normal", new THREE.Float32BufferAttribute(bin.nor, 3));

@@ -1,9 +1,10 @@
 // Jabali Towers: page logic. Scroll position drives the film: the photoreal one in photo.js, or the 3D model in scene.js.
 import { createScene, TOWERS } from "./scene.js?v=2";
-import { createPhoto } from "./photo.js";
-import { createSection } from "./section.js?v=106";
-import { LANGS, FONTS, MORE } from "./lang.js?v=18";
-import { REAL } from "./real360.js?v=37";
+import { createPhoto } from "./photo.js?v=2";
+import { createSection } from "./section.js?v=112";
+import { LANGS, FONTS, MORE } from "./lang.js?v=22";
+import { REAL } from "./real360.js?v=39";
+import { PLAN_INDEX } from "./plan-index.js?v=1";
 import { sound } from "./sound.js?v=2";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -21,6 +22,8 @@ const HOMES = [
   { id: "1br", total: 83.7, apt: 64.7, bal: 19, plan: "media/plan-1br.png", range: "66 to 84" },
   { id: "2br", total: 126.5, apt: 104.5, bal: 22, plan: "media/plan-2br.png", range: "107 to 147" },
   { id: "3br", total: 168.3, apt: 132.3, bal: 36, plan: "media/plan-3br.png", range: "163 to 207", parking: true },
+  // on the top levels only. Their figures and drawings are the home's own, off the architect's floor sheet (plan-index.js)
+  { id: "duplex", sheet: true }, { id: "penthouse", sheet: true },
 ];
 // bearing: rough compass direction from Tatu City; dist: length of the arc on screen, not kilometres.
 const PLACES = [
@@ -34,8 +37,8 @@ const RAIL = ["rPlot", "rBlue", "rStruct", "rFacade", "rHome", "rInside", "rWher
 
 const T = {
   en: {
-    rLiving: "Living room", rBedroom: "Bedroom", rBed2: "Bedroom 2", rBed3: "Bedroom 3", rBath: "Bathroom", rKitchen: "Kitchen", rBalcony: "Balcony", rPool: "Pool", rBar: "Bar terrace", rGarden: "Garden", rWest: "West corner", rSE: "South-east corner", rNW: "North-west corner", rSW: "South-west corner", rLounge: "Lounge terrace", rLoungers: "Pool loungers", rPergola: "Pergola", rCourt: "Basketball court", rPlay: "Playground", rSwing: "Swings", rBench: "Garden benches", rGym: "Gym", rCowork: "Co-working", rMeeting: "Meeting area", rSauna: "Sauna", rGames: "Games room", rKids: "Children's playroom", rLobby: "Lobby", rCafe: "Lobby café", spotsL: "Go to",
-    podium: "Podium", ground: "Ground floor", mWalkGf: "Walk the ground floor", gfStep: "Walk the plaza and the court, or open a home:", mWalkPod: "Walk the podium", podStep: "Walk the podium, or open a home:", sound: "Sound", dayTime: "Time of day", dusk: "Dusk", hintPod: "Arrow keys or the pad to walk · drag to look · press the ground to go there · press a ✦ ring or a sign to go straight there · layout from the project's drawings · planting and furniture indicative",
+    rLiving: "Living room", rBedroom: "Bedroom", rBed2: "Bedroom 2", rBed3: "Bedroom 3", rBath: "Bathroom", rKitchen: "Kitchen", rBalcony: "Balcony", rPool: "Pool", rBar: "Bar terrace", rGarden: "Garden", rWest: "West corner", rSE: "South-east corner", rNW: "North-west corner", rSW: "South-west corner", rLounge: "Lounge terrace", rLoungers: "Pool loungers", rPergola: "Pergola", rCourt: "Basketball court", rPlay: "Playground", rSwing: "Swings", rBench: "Garden benches", rGym: "Gym", rCowork: "Co-working", rMeeting: "Meeting area", rSauna: "Sauna", rGames: "Games room", rKids: "Children's playroom", rLobby: "Lobby", rCafe: "Lobby café", rLift: "Lifts", spotsL: "Go to",
+    podium: "Podium", ground: "Ground floor", mWalkGf: "Walk the ground floor", gfStep: "Walk the plaza and the court, or open a home:", mWalkPod: "Walk the podium", podStep: "Walk the podium, or open a home:", sound: "Sound", dayTime: "Time of day", dusk: "Dusk", hintPod: "Arrow keys or the pad to walk · drag to look · press the ground to go there · press a sign to go straight there · layout from the project's drawings · planting and furniture indicative",
     loading: "Raising floor", navHomes: "Homes", navInside: "Step inside", navAmen: "Amenities", navTatu: "Tatu City", navInvest: "Ownership",
     book: "Book a call", choose: "Choose your home", hint: "Scroll to build", madeBy: "Made by", floorLbl: "Floor", of: "of",
     h0eyebrow: "Tatu City · Kenya", h0: "Live above <em>the ordinary.</em>",
@@ -46,10 +49,10 @@ const T = {
     h2p: "Work is under way on site in Tatu Central. Estimated completion: December 2028.",
     h3eyebrow: "04 · Facade", h3: "Warm terracotta, lit at dusk.",
     h3p: "A lattice crown marks both towers on the Tatu City skyline, above shops, restaurants and gardens at street level.",
-    liftPick: "Choose a level", fTitle: "Choose your home", fHow: "Scroll to move up and down · double-press a level to step inside", fOpen: "Open a home on floor {n}:", fLook: "Look out from here", fLookBack: "Back to the plan", fBack: "Back to the tower", hintTower: "Drag to rotate · towers placed on a real drone photo of the site", hintView: "Drag to look around · real 360° drone photo from the plot at 81 m, adjusted to this floor", fSub: "Four home types, from studios to three bedrooms.",
+    liftPick: "Choose a level", fTitle: "Choose your home", fHow: "Scroll to move up and down · double-press a level to step inside", fOpen: "Open a home on floor {n}:", fLook: "Look out from here", fLookBack: "Back to the plan", fBack: "Back to the tower", hintTower: "Drag to rotate · towers placed on a real drone photo of the site", hintView: "Drag to look around · real 360° drone photo from the plot at 81 m, adjusted to this floor", fSub: "Six home types, from studios to duplexes and penthouses.",
     fTotalL: "Total area, m²", fAptL: "Apartment, m²", fBalL: "Balcony, m²", enlarge: "Tap to enlarge",
     premium: "Higher floors are priced at a premium.", price: "Ask for today's price",
-    studio: "Studio", "1br": "One bedroom", "2br": "Two bedrooms", "3br": "Three bedrooms",
+    studio: "Studio", "1br": "One bedroom", "2br": "Two bedrooms", "3br": "Three bedrooms", duplex: "Duplex", penthouse: "Penthouse", rOffice: "Office", rStudio: "Studio", rLiving2: "Living room 2", rBilliard: "Billiard room", rSpa: "Spa pool", rUp: "Upstairs", rDown: "Downstairs", noteSheet: "Areas from the architect's floor plan of this level.",
     noteRange: "This type ranges from {r} m².", notePark: " One parking space included.", notePark0: " Parking can be bought separately.",
     amenities: "Amenities", wCalm: "Calm", wBreeze: "Breeze", wStrong: "Strong wind", wLight: "Light load", wHeavy: "Heavy load", wNote2: "The columns and core from the engineer's drawing · movement drawn many times larger, colours indicative", tower31: "31-storey tower", tower20: "20-storey tower",
     h5eyebrow: "06 · Step inside", h5: "Through the window.", h5p: "Keep scrolling to fly into a lit home on the 18th floor.",
@@ -86,13 +89,13 @@ const T = {
     r5s: "Investment partner", r5p: "Part of Mabani Aljazeera Group, which has taken an equity stake in Jabali Towers.",
     kEyebrow: "Talk to us", kTitle: "Find the floor that is <em>yours.</em>", kP: "Swan Properties will walk you through availability, prices and payment plans.",
     footMap: "The neighbourhood in the model shows the area as it was photographed; heights, trees and part of the township are indicative. Map data",
-    foot1: "Pictures of the finished towers are artist's impressions placed on real drone photographs of the site. Areas shown are for the plan types pictured. The floor layout in the section model is one typical floor of each tower from the architect's detail design plans (levels 13 to 19 of the taller tower, levels 8 to 16 of the other); other levels differ. The view from each floor is built from a real 360° drone photograph taken at the plot, 81 m above the ground, and is indicative. Interior finishes in the homes follow the interior designer's detailed design schedule and are subject to sample approval and approved equivalents. The shape and styling of furniture, decor, the lobbies, the outside of the towers and night lighting in the walk-through are indicative.", cutHint: "Drag to rotate · architect's typical floor plan", to3d: "Show the 3D model", toPhoto: "Show the photoreal film", rangeJoin: " to ", m3d: "3D", mTop: "From above", mWalk: "Walk inside", mView: "View out", day: "Day", night: "Night", nightNote: "night lighting is an imitation", zoomIn: "Zoom in", zoomOut: "Zoom out", sides: "Other sides", sidePrev: "Previous side", sideNext: "Next side", flUp: "Up one floor", flDown: "Down one floor", hintWalk: "Arrow keys or the pad to walk · drag to look · ▼ ▲ to change floor · finishes per the interior design · furniture and decor indicative",
-    hintReal: "press a ✦ ring or a room's sign to go straight there", hintRealOther: "realistic renders of this type of home are in the {t}",
+    foot1: "Pictures of the finished towers are artist's impressions placed on real drone photographs of the site. Areas shown are for the plan types pictured. The floor layouts in the section model follow the architect's detail design plan of each level. The view from each floor is built from a real 360° drone photograph taken at the plot, 81 m above the ground, and is indicative. Interior finishes in the homes follow the interior designer's detailed design schedule and are subject to sample approval and approved equivalents. The shape and styling of furniture, decor, the lobbies, the outside of the towers and night lighting in the walk-through are indicative.", cutHint: "Drag to rotate · architect's floor plan", cutHintP: "Drag to rotate · ground floor and podium from the architect's plans", to3d: "Show the 3D model", toPhoto: "Show the photoreal film", rangeJoin: " to ", m3d: "3D", mTop: "From above", mWalk: "Walk inside", mView: "View out", day: "Day", night: "Night", nightNote: "night lighting is an imitation", zoomIn: "Zoom in", zoomOut: "Zoom out", sides: "Other sides", sidePrev: "Previous side", sideNext: "Next side", flUp: "Up one floor", flDown: "Down one floor", hintWalk: "Arrow keys or the pad to walk · drag to look · ▼ ▲ to change floor · finishes per the interior design · furniture and decor indicative",
+    hintReal: "press a room's sign to go straight there",
   },
   ar: {
-    rLiving: "غرفة المعيشة", rBedroom: "غرفة النوم", rBed2: "غرفة النوم 2", rBed3: "غرفة النوم 3", rBath: "الحمّام", rKitchen: "المطبخ", rBalcony: "الشرفة", rPool: "المسبح", rBar: "تراس البار", rGarden: "الحديقة", rWest: "الركن الغربي", rSE: "الركن الجنوبي الشرقي", rNW: "الركن الشمالي الغربي", rSW: "الركن الجنوبي الغربي", rLounge: "تراس الجلوس", rLoungers: "كراسي المسبح", rPergola: "البرجولا", rCourt: "ملعب السلة", rPlay: "ملعب الأطفال", rSwing: "الأراجيح", rBench: "مقاعد الحديقة", rGym: "النادي الرياضي", rCowork: "مساحة العمل المشتركة", rMeeting: "منطقة الاجتماعات", rSauna: "الساونا", rGames: "غرفة الألعاب", rKids: "غرفة لعب الأطفال", rLobby: "الردهة", rCafe: "مقهى الردهة", spotsL: "انتقل إلى",
+    rLiving: "غرفة المعيشة", rBedroom: "غرفة النوم", rBed2: "غرفة النوم 2", rBed3: "غرفة النوم 3", rBath: "الحمّام", rKitchen: "المطبخ", rBalcony: "الشرفة", rPool: "المسبح", rBar: "تراس البار", rGarden: "الحديقة", rWest: "الركن الغربي", rSE: "الركن الجنوبي الشرقي", rNW: "الركن الشمالي الغربي", rSW: "الركن الجنوبي الغربي", rLounge: "تراس الجلوس", rLoungers: "كراسي المسبح", rPergola: "البرجولا", rCourt: "ملعب السلة", rPlay: "ملعب الأطفال", rSwing: "الأراجيح", rBench: "مقاعد الحديقة", rGym: "النادي الرياضي", rCowork: "مساحة العمل المشتركة", rMeeting: "منطقة الاجتماعات", rSauna: "الساونا", rGames: "غرفة الألعاب", rKids: "غرفة لعب الأطفال", rLobby: "الردهة", rCafe: "مقهى الردهة", rLift: "المصاعد", spotsL: "انتقل إلى",
     zoomIn: "تكبير", zoomOut: "تصغير",
-    podium: "البوديوم", ground: "الطابق الأرضي", mWalkGf: "تجوّل في الطابق الأرضي", gfStep: "تجوّل في الساحة والملعب، أو افتح وحدة:", mWalkPod: "تجوّل في البوديوم", podStep: "تجوّل في البوديوم، أو افتح وحدة:", sound: "الصوت", dayTime: "وقت اليوم", dusk: "الغروب", hintPod: "الأسهم أو القرص للمشي · اسحب للنظر · اضغط على الأرض للذهاب إليها · اضغط على حلقة ✦ أو الرمز للانتقال مباشرة · التوزيع من مخططات المشروع · الزراعة والأثاث استرشاديان",
+    podium: "البوديوم", ground: "الطابق الأرضي", mWalkGf: "تجوّل في الطابق الأرضي", gfStep: "تجوّل في الساحة والملعب، أو افتح وحدة:", mWalkPod: "تجوّل في البوديوم", podStep: "تجوّل في البوديوم، أو افتح وحدة:", sound: "الصوت", dayTime: "وقت اليوم", dusk: "الغروب", hintPod: "الأسهم أو القرص للمشي · اسحب للنظر · اضغط على الأرض للذهاب إليها · اضغط على الرمز للانتقال مباشرة · التوزيع من مخططات المشروع · الزراعة والأثاث استرشاديان",
     loading: "نرفع الطابق", navHomes: "الوحدات", navInside: "من الداخل", navAmen: "المرافق", navTatu: "تاتو سيتي", navInvest: "التملّك",
     book: "احجز مكالمة", choose: "اختر وحدتك", hint: "مرّر للأسفل لتبني البرج", madeBy: "من إعداد", floorLbl: "الطابق", of: "من",
     h0eyebrow: "تاتو سيتي · كينيا", h0: "سكنٌ راقٍ <em>في أحضان الطبيعة.</em>",
@@ -103,10 +106,10 @@ const T = {
     h2p: "العمل جارٍ في الموقع في تاتو سنترال. الإنجاز المتوقع: ديسمبر 2028.",
     h3eyebrow: "04 · الواجهة", h3: "دفء التيراكوتا في ضوء الغروب.",
     h3p: "تاجٌ معدني مشبّك يميّز البرجين في أفق تاتو سيتي، وتحتهما متاجر ومطاعم وحدائق على مستوى الشارع.",
-    liftPick: "اختر الطابق", fTitle: "اختر وحدتك", fHow: "مرّر للصعود والنزول · اضغط مرتين على طابق للدخول إليه", fOpen: "افتح وحدة في الطابق {n}:", fLook: "شاهد الإطلالة من هنا", fLookBack: "العودة إلى المخطط", fBack: "العودة إلى البرج", hintTower: "اسحب للتدوير · الأبراج موضوعة على صورة جوية حقيقية للموقع", hintView: "اسحب لتنظر حولك · صورة جوية حقيقية 360° من الموقع على ارتفاع 81 م، معدّلة لهذا الطابق", fSub: "أربعة أنواع من الوحدات، من الاستوديو إلى ثلاث غرف نوم.",
+    liftPick: "اختر الطابق", fTitle: "اختر وحدتك", fHow: "مرّر للصعود والنزول · اضغط مرتين على طابق للدخول إليه", fOpen: "افتح وحدة في الطابق {n}:", fLook: "شاهد الإطلالة من هنا", fLookBack: "العودة إلى المخطط", fBack: "العودة إلى البرج", hintTower: "اسحب للتدوير · الأبراج موضوعة على صورة جوية حقيقية للموقع", hintView: "اسحب لتنظر حولك · صورة جوية حقيقية 360° من الموقع على ارتفاع 81 م، معدّلة لهذا الطابق", fSub: "ستة أنواع من الوحدات، من الاستوديو إلى الدوبلكس والبنتهاوس.",
     fTotalL: "المساحة الإجمالية م²", fAptL: "مساحة الشقة م²", fBalL: "مساحة البلكونة م²", enlarge: "اضغط للتكبير",
     premium: "الطوابق العليا أعلى سعرًا.", price: "اسأل عن السعر اليوم",
-    studio: "استوديو", "1br": "غرفة نوم واحدة", "2br": "غرفتا نوم", "3br": "ثلاث غرف نوم",
+    studio: "استوديو", "1br": "غرفة نوم واحدة", "2br": "غرفتا نوم", "3br": "ثلاث غرف نوم", duplex: "دوبلكس", penthouse: "بنتهاوس", rOffice: "مكتب", rStudio: "استوديو", rLiving2: "غرفة المعيشة 2", rBilliard: "غرفة البلياردو", rSpa: "حوض جاكوزي", rUp: "الطابق العلوي", rDown: "الطابق السفلي", noteSheet: "المساحات من مخطط المعماري لهذا الطابق.",
     noteRange: "تتراوح مساحة هذا النوع بين {r} م².", notePark: " يشمل موقف سيارة واحدًا.", notePark0: " يمكن شراء موقف السيارة بشكل مستقل.",
     amenities: "المرافق", wCalm: "هدوء", wBreeze: "نسيم", wStrong: "رياح قوية", wLight: "حمل خفيف", wHeavy: "حمل ثقيل", wNote2: "الأعمدة والنواة من مخطط المهندس الإنشائي · الحركة مكبّرة مرات كثيرة والألوان إرشادية", tower31: "برج الـ31 طابقًا", tower20: "برج الـ20 طابقًا",
     h5eyebrow: "06 · من الداخل", h5: "عبر النافذة.", h5p: "واصل التمرير لتدخل شقة مضاءة في الطابق الثامن عشر.",
@@ -143,8 +146,8 @@ const T = {
     r5s: "الشريك المستثمر", r5p: "إحدى شركات مجموعة مباني الجزيرة التي استثمرت في أبراج جبالي.",
     kEyebrow: "تواصل معنا", kTitle: "اختر الطابق الذي <em>يناسبك.</em>", kP: "فريق «سوان العقارية» يشرح لك المتاح والأسعار وخطط الدفع.",
     footMap: "الحي المحيط في المجسّم يعرض المنطقة كما صُوّرت؛ الارتفاعات والأشجار وجزء من البلدة المجاورة إرشادية. بيانات الخريطة",
-    foot1: "صور الأبراج المكتملة تصوّرات فنية مركّبة على صور جوية حقيقية للموقع. المساحات المذكورة تخص نماذج المخططات المعروضة. مخطط الطابق في المجسّم المقطعي هو طابق نموذجي واحد لكل برج من مخططات التصميم التفصيلي للمعماري (المستويات 13 إلى 19 في البرج الأعلى، و8 إلى 16 في الآخر)، وتختلف بقية الطوابق. الإطلالة من كل طابق مبنية على صورة جوية حقيقية 360° التُقطت من الموقع على ارتفاع 81 م فوق الأرض، وهي استرشادية. التشطيبات الداخلية للوحدات تتبع جدول التصميم التفصيلي لمصمم الديكور الداخلي، وهي خاضعة لاعتماد العينات والبدائل المعتمدة. شكل الأثاث وتنسيقه والديكور والردهات وواجهات الأبراج وإضاءة الليل في الجولة الداخلية استرشادية.", cutHint: "اسحب للتدوير · مخطط الطابق النموذجي للمعماري", to3d: "عرض المجسّم الثلاثي الأبعاد", toPhoto: "عرض الفيلم الواقعي", rangeJoin: " و", m3d: "ثلاثي الأبعاد", mTop: "من الأعلى", mWalk: "تجوّل في الداخل", mView: "الإطلالة", day: "نهار", night: "ليل", nightNote: "إضاءة الليل محاكاة", sides: "جهات أخرى", sidePrev: "الجهة السابقة", sideNext: "الجهة التالية", flUp: "طابق للأعلى", flDown: "طابق للأسفل", hintWalk: "الأسهم أو القرص للمشي · اسحب للنظر · ▼ ▲ لتغيير الطابق · التشطيبات حسب التصميم الداخلي · الأثاث والديكور استرشاديان",
-    hintReal: "اضغط على حلقة ✦ أو رمز الغرفة للانتقال إليها مباشرة", hintRealOther: "الصور الواقعية لهذا النوع من الوحدات موجودة في {t}",
+    foot1: "صور الأبراج المكتملة تصوّرات فنية مركّبة على صور جوية حقيقية للموقع. المساحات المذكورة تخص نماذج المخططات المعروضة. مخططات الطوابق في المجسّم المقطعي تتبع مخطط التصميم التفصيلي للمعماري لكل طابق. الإطلالة من كل طابق مبنية على صورة جوية حقيقية 360° التُقطت من الموقع على ارتفاع 81 م فوق الأرض، وهي استرشادية. التشطيبات الداخلية للوحدات تتبع جدول التصميم التفصيلي لمصمم الديكور الداخلي، وهي خاضعة لاعتماد العينات والبدائل المعتمدة. شكل الأثاث وتنسيقه والديكور والردهات وواجهات الأبراج وإضاءة الليل في الجولة الداخلية استرشادية.", cutHint: "اسحب للتدوير · مخطط الطابق للمعماري", cutHintP: "اسحب للتدوير · الدور الأرضي والمنصة من مخططات المهندس المعماري", to3d: "عرض المجسّم الثلاثي الأبعاد", toPhoto: "عرض الفيلم الواقعي", rangeJoin: " و", m3d: "ثلاثي الأبعاد", mTop: "من الأعلى", mWalk: "تجوّل في الداخل", mView: "الإطلالة", day: "نهار", night: "ليل", nightNote: "إضاءة الليل محاكاة", sides: "جهات أخرى", sidePrev: "الجهة السابقة", sideNext: "الجهة التالية", flUp: "طابق للأعلى", flDown: "طابق للأسفل", hintWalk: "الأسهم أو القرص للمشي · اسحب للنظر · ▼ ▲ لتغيير الطابق · التشطيبات حسب التصميم الداخلي · الأثاث والديكور استرشاديان",
+    hintReal: "اضغط على رمز الغرفة للانتقال إليها مباشرة",
   },
 };
 
@@ -165,39 +168,49 @@ const pad2 = (n) => String(n).padStart(2, "0");
 // ---------------------------------------------------------------------------
 // Home finder
 // ---------------------------------------------------------------------------
-const FLOOR_MIN = 7;   // the first floor of homes: level 2 on the architect's sheets (level 1, on the podium garden, is the lobby)
+const floorMin = (i = tower) => (i ? 7 : 6);   // the first floor of homes: level 1 on the architect's sheets in the 31-storey tower; in the other level 1 is the residents' club, and homes begin on level 2
 const PODIUM = 5;   // the podium itself
 const LV = (n) => n - 5;   // floors are counted from the ground inside the site; people are shown the architect's level number
 const GROUND = PODIUM - 1;      // and the ground floor below it, with its court: the lowest level on offer
-let home = 1, tower = 0, floor = 18;
+let home = 1, wish = 1, tower = 0, floor = 18;   // wish: the type of home last asked for; home: the one on show, the nearest to it that the level has
 let opened = false, viewing = false;   // a home has been chosen: its floor and plan are open; and the visitor is looking out from its balcony
 let time = 0;           // the time of day on the slider: 0 by day, 1 after dark
 const night = () => time > 0.5, onPodium = () => floor <= PODIUM;   // on either of the two levels in the open
 let homeFloor = 18;     // the level of homes last looked at, to go back to from the podium
-let folded = false;     // on a phone, the bar along the bottom put away while walking or looking out
+let folded = false;     // the bar along the bottom put away while walking or looking out
+let tips = false, tipTimer = 0; const told = new Set();   // the line of guidance: on show by itself once for each way of looking, afterwards behind "?"
 let lockY = null;       // while the visitor walks inside, the page is held here: the level changes only from the floor arrows
 let topView = false, walking = false, side = 0;   // the open floor seen from straight above; the visitor walking inside it; which face of the tower the balcony view looks from
 const MODES = [["3d", "m3d"], ["top", "mTop"], ["walk", "mWalk"], ["view", "mView"]];
-function setMode(m) { bones = false; opened = true; topView = m === "top"; walking = m === "walk"; viewing = m === "view"; side = 0; lockY = walking ? scrollY : null; folded = innerWidth <= 820 && (walking || viewing); drawFinder(); }
-// the walk's note on the realistic rooms: where to find them in this home, or which tower has them for this type
+function setMode(m) { bones = false; opened = true; topView = m === "top"; walking = m === "walk"; viewing = m === "view"; side = 0; lockY = walking ? scrollY : null; folded = (walking || viewing) && (innerWidth <= 820 || told.has(way())); tell(); drawFinder(); }
+const way = () => (bones ? "bones" : walking ? "walk" : viewing ? "view" : topView ? "top" : opened ? "3d" : "all") + (onPodium() ? "P" : "");
+function tell() {   // says once how to move here; the first time in a room the bar stays up for as long, then folds away
+  clearTimeout(tipTimer); tips = false; if (told.has(way())) return; told.add(way()); tips = true;
+  const end = () => { if ($(".dock").matches(":hover")) return void (tipTimer = setTimeout(end, 2500)); tips = false; if (walking || viewing) folded = true; drawFinder(); }; tipTimer = setTimeout(end, 8000);
+}
+// the walk's note on the rooms' signs
 function realHint() {
   if (REAL[tower + ":" + HOMES[home].id]) return " · " + t("hintReal");
-  const other = 1 - tower;
-  return REAL[other + ":" + HOMES[home].id] ? " · " + t("hintRealOther").replace("{t}", t(other ? "tower20" : "tower31")) : "";
+  return "";
 }
-// The typical floor of each tower holds only some types of home, so the tower and the type are kept in step:
-// choosing a type goes to a tower that has it; choosing a tower keeps the type if that tower has it.
+// Every level has its own homes, so the level and the type are kept in step: choosing a type goes to the nearest level that has
+// it; going to another level keeps the type if that level has it, and shows the nearest size if not.
 function fitHome(byTower) {
-  if (!sect || sect.has(tower, HOMES[home].id)) return;
-  if (byTower) home = HOMES.map((h, i) => i).filter((i) => sect.has(tower, HOMES[i].id)).sort((a, b) => Math.abs(a - home) - Math.abs(b - home))[0] ?? home;   // the nearest size that tower has
-  else tower = [0, 1].find((i) => sect.has(i, HOMES[home].id)) ?? tower;
+  if (!sect || onPodium()) return;
+  if (!byTower && !sect.has(tower, HOMES[wish].id)) tower = [0, 1].find((i) => sect.has(i, HOMES[wish].id)) ?? tower;
+  const on = (i) => sect.has(tower, HOMES[i].id, floor);
+  home = on(wish) ? wish : HOMES.map((h, i) => i).filter(on).sort((a, b) => Math.abs(a - wish) - Math.abs(b - wish))[0] ?? home;   // the nearest size that level has
 }
 // inside the home of type i, on its first realistic spot: in this tower if its rooms are rendered there, else in the one where they are
 function goInside(i) {
-  home = i;
+  wish = home = i;
   const id = HOMES[i].id;
   if (onPodium()) jumpTo(homeFloor);
-  if (sect && !REAL[tower + ":" + id] && REAL[1 - tower + ":" + id] && sect.has(1 - tower, id)) tower = 1 - tower;
+  if (sect && !sect.has(tower, id, floor)) {   // not on this level: to the furnished show home's tower if it is there, else to the nearest level with one
+    if (!REAL[tower + ":" + id] && REAL[1 - tower + ":" + id]) tower = 1 - tower;
+    if (!sect.has(tower, id)) tower = 1 - tower;
+    const f = sect.near(tower, id, Math.min(floor, TOWERS[tower].floors)); if (f && f !== floor) jumpTo(f);
+  }
   fitHome(false); setMode("walk"); sect?.first();
 }
 function closeHome() { amen = bones = false; opened = viewing = walking = topView = false; side = 0; lockY = null; folded = false; drawFinder(); }
@@ -211,40 +224,48 @@ function goFloor(f) {
 function jumpTo(f) { if (!onPodium()) homeFloor = floor; goFloor(f); sy = scrollY; floor = f; }   // at once, without passing the levels between
 function goPodium(f = PODIUM) { jumpTo(f); setMode("walk"); sect?.first(); }
 // the shared places, on the podium garden and on the ground floor
+const STRUCT = false;   // the "Structure" button: left out of this phase, true brings it back
 let bones = false, windAt = 0.55;   // the towers shown as their structure alone, and how hard the wind blows on it
 const WINDS = [[0, "wCalm"], [0.55, "wBreeze"], [1, "wStrong"]];
 let amen = false, placeAt = "";   // the row of shared places is open; the one the visitor stands at
-const SHARED = [["pod-pool", "rPool", PODIUM], ["club-gym", "rGym", PODIUM], ["club-sauna", "rSauna", PODIUM], ["club-play", "rKids", PODIUM], ["club-games", "rGames", PODIUM], ["club-work", "rCowork", PODIUM], ["club-meet", "rMeeting", PODIUM], ["pod-bar", "rBar", PODIUM], ["pod-garden", "rGarden", PODIUM], ["gf-court", "rCourt", GROUND], ["gf-play", "rPlay", GROUND], ["lobby-desk", "rLobby", GROUND], ["lobby-cafe", "rCafe", GROUND]];
+const SHARED = [["pod-pool", "rPool", PODIUM], ["club-gym", "rGym", PODIUM], ["club-sauna", "rSauna", PODIUM], ["club-play", "rKids", PODIUM], ["club-games", "rGames", PODIUM], ["club-work", "rCowork", PODIUM], ["club-meet", "rMeeting", PODIUM], ["pod-bar", "rBar", PODIUM], ["pod-garden", "rGarden", PODIUM], ["gf-court", "rCourt", GROUND], ["gf-play", "rPlay", GROUND], ["lobby-desk", "rLobby", GROUND], ["lobby-cafe", "rCafe", GROUND], ["lobby-lift", "rLift", GROUND]];
 function goPlace(id) {
   const f = SHARED.find((q) => q[0] === id)?.[2]; if (!f) return; amen = true;
-  if (walking && floor === f) { sect?.goSpot(id); if (folded || innerWidth <= 820) { folded = true; drawFinder(); } return; }
+  if (walking && floor === f) { sect?.goSpot(id); clearTimeout(tipTimer); tips = false; folded = true; drawFinder(); return; }
   sect?.landAt(id); jumpTo(f); setMode("walk");
 }
-function toLevel(f) { if (f === FLOOR_MIN - 1) f = f < floor ? PODIUM : FLOOR_MIN; goFloor(f);   // level 1 is the lobby: the lift passes it
-  if (walking) sect?.first(); }
-let shownPodium = 0, shownFloor = -1, shownHint = "";
+function toLevel(f) { if (f > PODIUM && f < floorMin()) f = f < floor ? PODIUM : floorMin(); goFloor(f);   // the club's level is reached from the podium
+  if (walking && sect && (f <= PODIUM || floor <= PODIUM || sect.plan(tower, f) === sect.plan(tower, floor))) sect.first(); }
+// what the card beside the plan says of the home on show
+function homeCard() {
+  const h = HOMES[home]; if (!h.sheet) return h;
+  const no = (sect?.unit(tower, h.id)?.no || PLAN_INDEX.find((e) => e.types.includes(h.id) && e.t === tower)?.homes.find((q) => q[1] === h.id)[0] || "B-2407").replace("B-25", "B-24"), all = PLAN_INDEX.flatMap((e) => e.homes), rows = [no, no.replace("B-24", "B-25")].filter((v, i, a) => a.indexOf(v) === i).map((v) => all.find((q) => q[0] === v)).filter(Boolean);
+  const sum = (k) => Math.round(rows.reduce((n, q) => n + q[k], 0) * 10) / 10, LV0 = LV(floor), pair = LV0 >= 24 && LV0 <= 29 ? LV0 - (LV0 % 2) : 24;
+  return { id: h.id, no: h.id === "duplex" ? no.replace("B-24", "B-" + pair) : no, total: Math.round((sum(2) + sum(3)) * 10) / 10, apt: sum(2), bal: sum(3), plan: `media/plan-${no}.png` };
+}
+let shownPodium = 0, shownFloor = -1, shownHint = "", shownCard = "", shownKey = "";
 function drawFinder() {
   const pod = onPodium();
-  if (pod && viewing) viewing = false;   // the podium has no balcony to look out from
+  if (floor <= 6 && viewing) viewing = false;   // the podium and level 1 have no balconies to look out from
   shownPodium = pod ? floor : 0;
   // the row below holds the sizes of home, or, once "Amenities" is pressed, every shared place: one press goes straight there
   $("#finder").classList.toggle("shared", amen || pod); $("#finder").classList.toggle("bones", bones);
   if (bones) $("#tabs").innerHTML = WINDS.map(([v, k]) => `<button data-wind="${v}" class="${v === windAt ? "on" : ""}">${t(k)}</button>`).join("") + `<span class="heat"><i>${t("wLight")}</i><b></b><i>${t("wHeavy")}</i></span>`;
-  else if (amen || pod) $("#tabs").innerHTML = SHARED.map(([id, name]) => `<button data-place="${id}"${id === placeAt ? ' class="on"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[iconOf[name] || "star"]}"/></svg>${t(name)}</button>`).join("");
+  else if (amen || pod) $("#tabs").innerHTML = SHARED.map(([id, name]) => `<button data-place="${id}"${id === placeAt ? ' class="on"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[iconOf[name] || "star"]}"/></svg><span>${t(name)}</span></button>`).join("");
   else $("#tabs").innerHTML = HOMES.map((h, i) => `<button class="${opened && !pod && i === home ? "on" : ""}" data-i="${i}">${t(h.id)}</button>`).join("");
-  $("#towerTabs").innerHTML = ["tower31", "tower20"].map((k, i) => `<button class="${!pod && !amen && !bones && i === tower ? "on" : ""}" data-i="${i}">${t(k)}</button>`).join("") + `<button class="${amen || pod ? "on" : ""}" data-amen aria-expanded="${amen || pod}">${t("amenities")}</button><button class="${bones ? "on" : ""}" data-frame aria-pressed="${bones}">${t("rStruct")}</button>`;
-  const h = HOMES[home];
+  $("#towerTabs").innerHTML = ["tower31", "tower20"].map((k, i) => `<button class="${!pod && !amen && !bones && i === tower ? "on" : ""}" data-i="${i}">${t(k)}</button>`).join("") + `<button class="${amen || pod ? "on" : ""}" data-amen aria-expanded="${amen || pod}">${t("amenities")}</button>` + (STRUCT ? `<button class="${bones ? "on" : ""}" data-frame aria-pressed="${bones}">${t("rStruct")}</button>` : "");
+  const h = homeCard();
   $("#fTotal").textContent = h.total; $("#fApt").textContent = h.apt; $("#fBal").textContent = h.bal;
   $("#planImg").src = h.plan; $("#planImg").alt = t(h.id);
   $("#pcType").textContent = t(h.id);
-  $("#fNote").textContent = t("noteRange").replace("{r}", h.range.replace(" to ", t("rangeJoin"))) + t(h.parking ? "notePark" : "notePark0") + " " + t("premium");
+  $("#fNote").textContent = h.no ? h.no + " · " + t("noteSheet") + " " + t("premium") : t("noteRange").replace("{r}", h.range.replace(" to ", t("rangeJoin"))) + t(h.parking ? "notePark" : "notePark0") + " " + t("premium");
   const mode = walking ? "walk" : viewing ? "view" : topView ? "top" : "3d";
-  $("#modes").innerHTML = MODES.filter(([id]) => !pod || id !== "view").map(([id, k]) => `<button class="${id === mode ? "on" : ""}" data-m="${id}">${t(pod && id === "walk" ? (floor === GROUND ? "mWalkGf" : "mWalkPod") : k)}</button>`).join("");
+  $("#modes").innerHTML = MODES.filter(([id]) => (!pod && floor > 6) || id !== "view").map(([id, k]) => `<button class="${id === mode ? "on" : ""}" data-m="${id}">${t(pod && id === "walk" ? (floor === GROUND ? "mWalkGf" : "mWalkPod") : k)}</button>`).join("");
   // one line of guidance in the bar, for whatever is on show
-  $("#how").textContent = bones ? t("wNote2") : t(!opened ? "fHow" : walking ? (pod ? "hintPod" : "hintWalk") : viewing ? "hintView" : "cutHint") + (walking ? (pod ? "" : realHint()) : "") + (night() ? " · " + t("nightNote") : "");
+  $("#how").textContent = bones ? t("wNote2") : t(!opened ? "fHow" : walking ? (pod ? "hintPod" : "hintWalk") : viewing ? "hintView" : pod ? "cutHintP" : "cutHint") + (walking ? (pod ? "" : realHint()) : "") + (night() ? " · " + t("nightNote") : "");
   document.documentElement.classList.toggle("walklock", walking);
   $("#finder").classList.toggle("folded", folded && opened);
-  $("#foldTxt").textContent = t("fTitle");
+  $("#foldTxt").textContent = t(amen || pod ? "amenities" : "fTitle"); $("#finder").classList.toggle("tips", tips || bones); $("#tipBtn").setAttribute("aria-pressed", tips); for (const id of ["#closeHome", "#foldX"]) { $(id).title = t("fBack"); $(id).setAttribute("aria-label", t("fBack")); }
   $("#finder").classList.toggle("opened", opened);
   $("#finder").classList.toggle("podium", pod);
   $("#finder").classList.toggle("viewing", viewing);
@@ -272,8 +293,9 @@ $("#time").addEventListener("input", (e) => { const v = e.target.value / 100; se
 $("#time").addEventListener("pointerup", (e) => e.target.blur());   // so the arrow keys go back to walking
 $("#sky").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b?.dataset.time) setTime(+b.dataset.time); });
 $("#soundBtn").addEventListener("click", (e) => e.currentTarget.setAttribute("aria-pressed", sound.toggle()));
-$("#closeHome").addEventListener("click", closeHome);
-for (const id of ["#foldUp", "#foldDown"]) $(id).addEventListener("click", () => { folded = !folded; drawFinder(); });
+for (const id of ["#closeHome", "#foldX"]) $(id).addEventListener("click", closeHome);
+$("#tipBtn").addEventListener("click", () => { clearTimeout(tipTimer); tips = !tips; drawFinder(); });
+for (const id of ["#foldUp", "#foldDown"]) $(id).addEventListener("click", () => { clearTimeout(tipTimer); tips = false; folded = !folded; drawFinder(); });
 // The lift. Standing in a car brings up its panel of levels; a level pressed there closes the doors, takes the car to
 // that level and opens them again. The levels are the floors of homes of the tower the visitor is in.
 const car = document.createElement("div");
@@ -283,7 +305,7 @@ document.body.appendChild(car);
 let carOn = false, carTower = -1, carShown = -1;
 function drawCar() {
   const top = TOWERS[tower].floors, rows = [];
-  for (let f = FLOOR_MIN; f <= top; f += 6) rows.unshift(Array.from({ length: Math.min(6, top - f + 1) }, (_, i) => f + i));   // the highest levels along the top, as on a real panel
+  for (let f = floorMin(); f <= top; f += 6) rows.unshift(Array.from({ length: Math.min(6, top - f + 1) }, (_, i) => f + i));   // the highest levels along the top, as on a real panel
   rows.push([GROUND, PODIUM]);
   $("#carKeys").innerHTML = rows.map((r) => r.map((n) => `<button data-n="${n}" aria-label="${floorText(n)}">${levelMark(n)}</button>`).join("") + "<i></i>".repeat(6 - r.length)).join("");
   car.querySelector("span").textContent = t("liftPick");
@@ -292,10 +314,11 @@ function drawCar() {
 $("#carKeys").addEventListener("click", (e) => {
   const b = e.target.closest("button"), n = b ? +b.dataset.n : 0;
   if (!b || n === floor || !sect || sect.riding()) return;
-  if (sect.ride(() => goFloor(n), () => floor === n)) b.classList.add("go");
+  if (sect.ride(() => (onPodium() || n <= PODIUM ? jumpTo(n) : goFloor(n)), () => floor === n)) b.classList.add("go");
 });
 function tickCar() {
   const on = !!sect && walking && sect.lift();
+  if (on && onPodium() && tower) { tower = 0; fitHome(true); drawFinder(); }   // the lobby's lifts are the 31-storey tower's
   if (on !== carOn) { carOn = on; car.classList.toggle("on", on); document.documentElement.classList.toggle("incar", on); if (on) drawCar(); }
   if (!on) return;
   if (carTower !== tower) drawCar();
@@ -310,6 +333,8 @@ function tickCar() {
 const signs = document.createElement("div"), SIGN = 44;
 signs.id = "signs"; document.body.append(signs);
 const icon = {
+  lift: "M4.5 3.5h15v17h-15zM9 15.5V9M7 11l2-2 2 2M15 8.5V15M13 13l2 2 2-2",
+  up: "M4 19.500h4v-4h4v-4h4v-4h4M5 10.500V4M2.500 6.500 5 4l2.500 2.500", down: "M4 7.500h4v4h4v4h4v4h4M18.500 4v7M16 8.500l2.500 2.500L21 8.500",
   sofa: "M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M3 12.5a1.8 1.8 0 0 1 3.6 0V14h10.8v-1.5a1.8 1.8 0 0 1 3.6 0V18H3zM5.5 18v1.5M18.5 18v1.5",
   bed: "M3 19v-6h18v6M3 16.5h18M5 13V7.5A1.5 1.5 0 0 1 6.5 6h11A1.5 1.5 0 0 1 19 7.5V13M7.5 13v-2.5h9V13",
   bath: "M3 12h18v1.5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 12V6a2 2 0 0 1 4 0M8.3 7h3.4M7.5 18.5 7 20.5M16.5 18.5l.5 2",
@@ -333,15 +358,16 @@ const icon = {
   cup: "M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2 2 0 0 1 0 4H16M8.500 6V4M12 6V4M4 20.500h13",
   star: "M12 3l1.8 7.2L21 12l-7.2 1.8L12 21l-1.8-7.2L3 12l7.2-1.8z",
 };
-const iconOf = { rLiving: "sofa", rBedroom: "bed", rBed2: "bed", rBed3: "bed", rBath: "bath", rKitchen: "kitchen", rBalcony: "balcony", rPool: "water", rBar: "glass", rGarden: "leaf", rLounge: "sofa", rLoungers: "lounger", rPergola: "roof", rCourt: "ball", rPlay: "slide", rSwing: "swing", rBench: "bench", rGym: "weight", rCowork: "desk", rMeeting: "people", rSauna: "steam", rGames: "pad", rKids: "slide", rLobby: "bell", rCafe: "cup" };
+const iconOf = { rLiving: "sofa", rBedroom: "bed", rBed2: "bed", rBed3: "bed", rBath: "bath", rKitchen: "kitchen", rBalcony: "balcony", rPool: "water", rBar: "glass", rGarden: "leaf", rLounge: "sofa", rLoungers: "lounger", rPergola: "roof", rCourt: "ball", rPlay: "slide", rSwing: "swing", rBench: "bench", rGym: "weight", rCowork: "desk", rMeeting: "people", rSauna: "steam", rGames: "pad", rKids: "slide", rLobby: "bell", rCafe: "cup", rLift: "lift", rStudio: "bed", rBed4: "bed", rBed5: "bed", rBed6: "bed", rOffice: "desk", rLiving2: "sofa", rBilliard: "star", rSpa: "water", rUp: "up", rDown: "down" };
+const roomText = (k) => (/^rBed[4-9]$/.test(k) ? t("rBed3").replace(/[3٣]/, k.at(-1)) : t(k));
 function tickSpots() {
   const s = sect && walking ? sect.spots() : { tags: [], to: "" }, put = [], outside = onPodium();
   if (outside && (s.at || "") !== placeAt) { placeAt = s.at || ""; for (const b of $("#tabs").children) b.classList.toggle("on", b.dataset.place === placeAt); }
   const edge = { "-1": 0, 1: 0 }, clear = (q) => !put.some((o) => Math.hypot(o.x - q.x, o.y - q.y) < SIGN + 2);
   s.tags.sort((a, b) => a.far - b.far);   // the nearest first
-  for (const q of s.tags) if (q.side && edge[q.side] < (outside ? 4 : 7)) { q.x = q.side < 0 ? SIGN / 2 + 8 : innerWidth - SIGN / 2 - 8; q.y = innerHeight * 0.4 + edge[q.side]++ * (SIGN + 6); put.push(q); }
+  for (const q of s.tags) if (q.side && edge[q.side] < (outside ? 4 : 7)) { q.x = q.side < 0 ? SIGN / 2 + 8 : vw - SIGN / 2 - 8; q.y = vh * 0.4 + edge[q.side]++ * (SIGN + 6); put.push(q); }
   for (const q of s.tags) if (!q.side) {   // one that would cover another moves aside
-    q.x = clamp(q.x, SIGN / 2 + 8, innerWidth - SIGN / 2 - 8);
+    q.x = clamp(q.x, SIGN / 2 + 8, vw - SIGN / 2 - 8);
     for (let k = 0, x = q.x, y = q.y; k < 9; k++) {   // indoors to the left or right, outdoors above it, as pins on a map
       if (outside) q.y = y - k * (SIGN + 4); else q.x = x + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * (SIGN + 4);
       if (clear(q)) { put.push(q); break; }
@@ -350,7 +376,7 @@ function tickSpots() {
   while (signs.children.length < put.length) signs.append(document.createElement("button"));
   for (let i = 0; i < signs.children.length; i++) {
     const b = signs.children[i], q = put[i]; b.hidden = !q; if (!q) continue;
-    if (b.dataset.spot !== q.id || b.lang !== lang) { b.dataset.spot = q.id; b.lang = lang; b.setAttribute("aria-label", t("spotsL") + ": " + t(q.name)); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[iconOf[q.name] || "star"]}"/></svg>` + (/\d$/.test(q.name) ? `<i aria-hidden="true">${q.name.at(-1)}</i>` : ""); }
+    if (b.dataset.spot !== q.id || b.lang !== lang) { b.dataset.spot = q.id; b.lang = lang; b.setAttribute("aria-label", t("spotsL") + ": " + roomText(q.name)); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon[iconOf[q.name] || "star"]}"/></svg>` + (/\d$/.test(q.name) ? `<i aria-hidden="true">${q.name.at(-1)}</i>` : ""); }
     b.classList.toggle("wait", q.id === s.to); b.classList.toggle("off", !!q.side);
     b.style.transform = `translate(${(q.x - SIGN / 2).toFixed(1)}px,${(q.y - SIGN / 2).toFixed(1)}px)`;
   }
@@ -358,9 +384,9 @@ function tickSpots() {
 signs.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const r = b.getBoundingClientRect(); sect?.goSpot(b.dataset.spot, r.left + SIGN / 2, r.top + SIGN / 2); b.blur(); });
 $("#flUp").addEventListener("click", () => toLevel(floor + 1));   // inside, a level pressed also brings the visitor back to the first realistic spot
 $("#flDown").addEventListener("click", () => toLevel(floor - 1));
-$("#zoomIn").addEventListener("click", () => sect?.zoom(0.75));
-$("#zoomOut").addEventListener("click", () => sect?.zoom(1 / 0.75));
-addEventListener("keydown", (e) => { if (!sect || e.ctrlKey || e.metaKey || (e.target instanceof Element && e.target.closest("input,textarea,select"))) return; if (e.key === "+" || e.key === "=") sect.zoom(0.8); else if (e.key === "-" || e.key === "_") sect.zoom(1.25); });
+$("#zoomIn").addEventListener("click", () => sect?.lens(1));
+$("#zoomOut").addEventListener("click", () => sect?.lens(-1));
+addEventListener("keydown", (e) => { if (!sect || e.ctrlKey || e.metaKey || (e.target instanceof Element && e.target.closest("input,textarea,select"))) return; if (e.key === "+" || e.key === "=") sect.lens(1); else if (e.key === "-" || e.key === "_") sect.lens(-1); });
 $("#sideNext").addEventListener("click", () => side++);
 $("#sidePrev").addEventListener("click", () => side--);
 // the pad: push it forward or back to walk, to either side to turn
@@ -397,7 +423,7 @@ function applyLang() {
   $("#rail").innerHTML = RAIL.map((k, i) => `<button data-go="${i === 0 ? 0 : i + 0.45}"><span>${t(k)}</span><i>${pad2(i + 1)}</i></button>`).join("");
   $("#toggle3d").textContent = t(document.body.classList.contains("photo") ? "to3d" : "toPhoto");
   photo.setText([t("tower31"), t("tower20")]);
-  sect?.setText({ studio: t("studio"), "1br": t("1br"), "2br": t("2br"), "3br": t("3br"), m2: { ar: "م²", ru: "м²" }[lang] });
+  sect?.setText({ studio: t("studio"), "1br": t("1br"), "2br": t("2br"), "3br": t("3br"), duplex: t("duplex"), penthouse: t("penthouse"), office: t("rOffice"), m2: { ar: "م²", ru: "м²" }[lang] });
   drawFinder();
   measure();
 }
@@ -419,9 +445,9 @@ addEventListener("scroll", () => { if (!$("#menu").hidden) menu(false); }, { pas
 // Scroll timeline. u runs 0..7 across the seven chapters of the film.
 // ---------------------------------------------------------------------------
 const chapters = $$(".ch"), film = $("#film");
-let tops = [], heights = [], filmEnd = 0, vh = innerHeight;
+let tops = [], heights = [], filmEnd = 0, vw = innerWidth, vh = innerHeight;
 function measure() {
-  vh = innerHeight;
+  vw = $("#cut").clientWidth || innerWidth; vh = $("#cut").clientHeight || innerHeight;
   chapters.forEach((c, i) => { tops[i] = c.offsetTop; heights[i] = c.offsetHeight; });
   filmEnd = film.offsetTop + film.offsetHeight;
 }
@@ -456,6 +482,7 @@ try { sect = createSection($("#cut"), $("#cutShade")); }
 catch (err) { console.warn("Section model unavailable, using the photographs only.", err); }
 fitHome(true);
 // A double press on a level of a tower goes straight inside that level; on an open floor, or beside the towers, it steps into the floor already chosen.
+if (sect) sect.onFloor = (f) => goFloor(f);   // up or down the stairs of a duplex
 if (sect) sect.onDouble = (hit) => {
   if (!$("#finder").classList.contains("on")) return;
   if (hit && !opened) {
@@ -482,7 +509,13 @@ $("#toggle3d").addEventListener("click", () => setView(document.body.classList.c
 
 let sy = scrollY, mx = 0, my = 0, tmx = 0, tmy = 0, cardK = 0;
 addEventListener("pointermove", (e) => { tmx = e.clientX / innerWidth - 0.5; tmy = e.clientY / innerHeight - 0.5; });
-addEventListener("resize", () => { measure(); scene?.resize(); photo.resize(); sect?.resize(); if (lockY !== null) goFloor(floor); });
+// A phone's screen changes size as its address bar comes and goes and when it is turned, and the window's own figures can lag behind.
+// So the pictures follow the box they stand in. A new width counts at once, a new height when it has come to rest; until then the
+// picture is cropped a little (object-fit in index.html), never stretched.
+let fitW = $("#cut").clientWidth, fitH = $("#cut").clientHeight, fitAt = 0;
+const refit = () => { fitW = $("#cut").clientWidth; fitH = $("#cut").clientHeight; measure(); scene?.resize(); photo.resize(); sect?.resize(); if (lockY !== null) goFloor(floor); };
+const boxed = () => { const w = $("#cut").clientWidth, h = $("#cut").clientHeight; clearTimeout(fitAt); if (w !== fitW) refit(); else if (h !== fitH) fitAt = setTimeout(refit, 140); };
+addEventListener("resize", boxed); new ResizeObserver(boxed).observe($("#cut"));
 
 const els = {
   copies: $$("#stage [data-ch]").map((el) => ({ el, ch: +el.dataset.ch })),
@@ -491,9 +524,10 @@ const els = {
 };
 const lab = {};
 
+let lensShown = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  tickCar(); tickSpots();
+  tickCar(); tickSpots(); { const mm = sect?.lens?.(); if (mm && mm !== lensShown) { $("#lens").textContent = lensShown = mm; $("#zoomOut").disabled = mm === 10; $("#zoomIn").disabled = mm === 70; } }
   sy += (scrollY - sy) * (reduce ? 1 : 0.11);
   if (Math.abs(scrollY - sy) < 0.3) sy = scrollY;
   mx += (tmx - mx) * 0.05; my += (tmy - my) * 0.05;
@@ -514,16 +548,18 @@ function frame(now) {
   for (const { el, ch } of els.copies) {
     const o = vis(u, SHOW[ch]);
     el.style.opacity = o;
-    el.classList.toggle("on", o > 0.02);
+    el.classList.toggle("on", o > 0.02); if (el.id === "finder" && o > 0.9 && !told.size && $("#loader")?.classList.contains("done")) { tell(); drawFinder(); }
     el.style.transform = `translateY(${(1 - o) * 18}px)`;
     if (el.id === "finder") finder = ease(o);
   }
   // in the home finder, scrolling is the lift: down the page climbs the tower, up the page comes back down
   const topFloor = TOWERS[tower].floors;
   const choosing = u > 4 && u < 5;
-  if (choosing) { floor = Math.round(GROUND + (topFloor - GROUND) * seg(u, 4.22, 4.8)); if (floor === FLOOR_MIN - 1) floor = FLOOR_MIN; }
+  if (choosing) { floor = Math.round(GROUND + (topFloor - GROUND) * seg(u, 4.22, 4.8)); if (floor > PODIUM && floor < floorMin()) floor = floorMin(); }
   else if (opened) closeHome();   // leaving the home finder closes the home
-  if (choosing && (onPodium() ? floor : 0) !== shownPodium) { if (onPodium() && !shownPodium) homeFloor = FLOOR_MIN; drawFinder(); }
+  if (choosing && (onPodium() ? floor : 0) !== shownPodium) { if (onPodium() && !shownPodium) homeFloor = floorMin(); drawFinder(); }
+  if (choosing && !onPodium()) { const was = home, low = floor <= 6; fitHome(true); const card = home + ":" + tower + ":" + low + ":" + (HOMES[home].sheet ? sect?.unit(tower, HOMES[home].id)?.no + floor : ""); if (card !== shownCard) { shownCard = card; drawFinder(); }
+    if (sect) { const on = sect.plan(tower, floor); if (on !== shownKey) { shownKey = on; for (const b of els.cutKey.querySelectorAll("b")) b.parentNode.style.display = sect.has(tower, b.dataset.t === "rOffice" ? "office" : b.dataset.t, floor) ? "" : "none"; } } }
   if (floor !== shownFloor) { shownFloor = floor; $("#fStep").textContent = onPodium() ? t(floor === GROUND ? "gfStep" : "podStep") : t("fOpen").replace("{n}", LV(floor)); $("#pcFloor").textContent = floorText(floor); $("#flNow").textContent = levelMark(floor); }
   const onPlan = opened && !viewing && !walking && !onPodium();   // the plan is on show, with its card beside it
   cardK += ((onPlan ? 1 : 0) - cardK) * 0.08;
@@ -630,7 +666,7 @@ $$("video[data-auto]").forEach((v) => io.observe(v));
 // Apartment tours and floor plan viewer
 const player = $("#player"), pv = $("video", player), planView = $("#planView");
 $$(".tour").forEach((b) => b.addEventListener("click", () => { pv.src = b.dataset.video; player.classList.add("on"); pv.play().catch(() => {}); }));
-const openPlan = () => { $("img", planView).src = HOMES[home].plan.replace(".png", "-full.png"); planView.classList.add("on"); };
+const openPlan = () => { $("img", planView).src = homeCard().plan.replace(".png", "-full.png"); planView.classList.add("on"); };
 $("#plan").addEventListener("click", openPlan);
 function closeModals() { player.classList.remove("on"); planView.classList.remove("on"); pv.pause(); pv.removeAttribute("src"); pv.load(); }
 $$(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m || e.target.closest(".x")) closeModals(); }));
@@ -661,4 +697,4 @@ requestAnimationFrame(frame);
   }, 42);
 }
 addEventListener("load", measure);
-window.jabali = { goTo, state: () => ({ sy, tops, heights }), warp: (x, z, a) => sect && sect.warp(x, z, a), real: () => sect && sect.real(), deck: () => sect && sect.yard(), spots: () => sect && sect.spots(), goSpot: (id) => sect && sect.goSpot(id), place: goPlace, level: goPodium, time: (v) => setTime(v), light: () => sect && sect.corner, fx: () => sect && sect.fx };
+window.jabali = { goTo, state: () => ({ sy, tops, heights }), warp: (x, z, a) => sect && sect.warp(x, z, a), real: () => sect && sect.real(), deck: () => sect && sect.yard(), spots: () => sect && sect.spots(), goSpot: (id) => sect && sect.goSpot(id), place: goPlace, level: goPodium, floor: (i, f) => { if (i !== tower) { tower = i; } goFloor(f); }, plan: (i, f) => sect && [sect.plan(i, f), sect.made(i)], time: (v) => setTime(v), light: () => sect && sect.corner, fx: () => sect && sect.fx };

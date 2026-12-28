@@ -5,15 +5,16 @@
 // The look (pale stone, orange frame, ribbed wall, red lattice, terracotta shops) follows the project's own pictures.
 // Window spacing, planting, furniture and the pergolas are indicative.
 import { Herd, growTree, growShrub } from "./grow.js?v=1";
-import { buildLobby, FRONT_DOOR } from "./lobby.js?v=3";
+import { buildLobby, FRONT_DOOR } from "./lobby.js?v=7";
 import * as THREE from "./vendor/three.module.min.js";
 import { canvasTex } from "./scene.js?v=2";
 import { OUT } from "./signs.js?v=1";
-import { waterTop, waterBed } from "./light.js?v=12";
+import { waterTop, waterBed } from "./light.js?v=13";
 import { heightOf, relief, finely, hummocks, lawnBlades } from "./fx.js?v=4";
-import { Decals } from "./decal.js?v=1";
-import { fine, boxed } from "./finish.js?v=1";
+import { Decals } from "./decal.js?v=3";
+import { fine, boxed } from "./finish.js?v=3";
 import { skin } from "./facade.js?v=4";
+import { panes, roomGlass, clearGlass } from "./shopfront.js?v=1";
 
 // Positions are read off the sheets and turned into metres: x east, z south, with the origin between the towers.
 const K = 0.0705556, OX = 57, OZ = 58;
@@ -31,12 +32,14 @@ export const PLOT = all(L, [[397, 19], [1061, 328], [2040, 328], [2040, 1551], [
 const BASE = all(L, [[397, 22], [878, 246], [815, 845], [800, 862], [702, 1048], [690, 1080], [669, 1150], [669, 1548], [30, 1548], [30, 812]]);
 const UPPER = all(L, [[404, 37], [878, 257], [815, 845], [800, 862], [702, 1048], [690, 1080], [669, 1150], [669, 1534], [52, 1534], [52, 958], [176, 958], [176, 835], [210, 762], [100, 706]]);
 const LATTICE = all(L, [[104, 712], [208, 762], [174, 835], [174, 956], [62, 956], [66, 840]]);
-const POOLB = all(L, [[878, 250], [1062, 336], [1300, 339], [1300, 840], [838, 840], [815, 845]]);
+// between its south-west corner and the link the sheet closes the block with the ribbed wall, bent in three short pieces (sides 4 to 6)
+const POOLB = all(L, [[878, 250], [1062, 336], [1300, 339], [1300, 840], [838, 840], [832, 835.8], [826.3, 837.4], [815, 845]]), BENT = [4, 5, 6];
 const GROUND = all(H, [[1010, 292], [965, 392], [930, 470], [905, 560], [915, 650], [880, 740], [822, 888], [925, 955], [757, 1285], [757, 1758], [38, 1758], [38, 929], [452, 34]]);
 // at vertex 7 the sheet turns in under the link between the towers: the lobby's glass front stands back there (lobby.js), and the
 // ground before it, under the overhang, is open. OPENED is where that corner stood before; BASE0 is the base as it meets the ground
 const OPENED = GROUND[7]; GROUND.splice(7, 2, [4.3, 1.7], [-2.29, 1.4], [-2.29, 11.75], [2.96, 11.75]);
-const BASE0 = [BASE[0], BASE[1], [12.48, -3.22], GROUND[6], GROUND[7], GROUND[8], GROUND[9], GROUND[10], BASE[6], BASE[7], BASE[8], BASE[9]];
+// (on the plaza's side that is the glass of the shops, which stands back under the podium: the paving before it is open to walk on)
+const BASE0 = [BASE[0], ...GROUND.slice(0, 7), GROUND[7], GROUND[8], GROUND[9], GROUND[10], BASE[6], BASE[7], BASE[8], BASE[9]];
 const CAFE = all(G, [[572, 54], [757, 54], [757, 545], [846, 545], [858, 580], [846, 616], [482, 616], [474, 600], [560, 125]]);
 const SHOPS = all(G, [[163, 1497], [622, 1497], [622, 1638], [163, 1638]]);
 const STRIP = all(G, [[622, 952], [808, 952], [808, 1205], [792, 1205], [792, 1505], [762, 1505], [762, 1612], [622, 1612]]);
@@ -91,8 +94,9 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   const wrap = (t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   // a front drawn twice: by day, and what shines after dark (draw gets night = true for that one)
   const front = (w, h, draw, o = {}, glow = 0.9) => {
-    const t = [false, true].map((night) => wrap(canvasTex(w * q, h * q, (g) => { g.scale(q, q); if (night) { g.fillStyle = "#000"; g.fillRect(0, 0, w, h); } draw(g, night, rnd(31)); })));
+    const Q = small ? 0.5 : 2, t = [false, true].map((night) => wrap(canvasTex(w * Q, h * Q, (g) => { g.scale(Q, Q); if (night) { g.fillStyle = "#000"; g.fillRect(0, 0, w, h); } draw(g, night, rnd(31)); })));
     const m = clipped({ map: t[0], emissiveMap: t[1], emissive: "#ffffff", emissiveIntensity: 0, roughness: 0.8, ...o });
+    if (!small) { m.bumpMap = heightOf(t[0], 0.25, 0.8, 1024); m.bumpScale = 0.007; boxed(m, "stucco", { tint: 0.7, near: 5, far: 26 }); }   // cuts and joints stand in relief, the panels have their grain
     for (let i = glows.length - 1; i >= 0; i--) if (glows[i][0] === m) glows.splice(i, 1);
     glows.push([m, 0, glow]);
     return m;
@@ -117,18 +121,43 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   const ink = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   // FD-515: ground floor and mezzanine curtain wall, 0 to +7.00; a 2.74 m bay of a double mullion (150 | 299 | 150), double
   // doors to 2.7 m, a band of upright slats over them, the mezzanine glass, and a second band of slats at the top
-  const M15 = 656 / 7, y15 = (m) => (7 - m) * M15;
-  const curtain = front(256, 656, (g, night, rr) => {
-    if (!night) ink(g, "#34383b", 0, 0, 256, 656);
-    for (const k of [0, 1]) warm(g, night, 34 + k * 111, y15(2.7), 107, 2.55 * M15, rr);
-    warm(g, night, 34, y15(6.0), 218, 2.2 * M15, rr);
-    if (night) return;
-    ink(g, "#575c60", 0, 0, 30, 656); ink(g, "#24272a", 12, 0, 6, 656);                       // the mullions and the fin between
-    ink(g, "#2a2d30", 34, y15(2.7), 218, 4); for (const x of [34, 141, 145, 248]) ink(g, "#2a2d30", x, y15(2.7), 4, 2.55 * M15);
-    for (const x of [132, 152]) ink(g, "#c9c5bd", x, y15(1.8), 3, 0.9 * M15);                // the door pulls
-    for (const [a, b] of [[2.8, 3.7], [6.1, 6.85]]) { ink(g, "#3c4043", 34, y15(b), 218, (b - a) * M15); for (let x = 36; x < 252; x += 7) ink(g, "#b7b4ad", x, y15(b), 4, (b - a) * M15); }
-    ink(g, "#d9d1c4", 0, 0, 256, 0.15 * M15); ink(g, "#2a2d30", 34, y15(3.8), 218, 8);
-  }, { roughness: 0.35, metalness: 0.3 });
+  // (the 2.739 m bay of the sheet: 2139 clear | 150 frame | 299 post | 150 frame; its heights are taken down from +7.00, so the doors
+  // are shorter here by the 0.37 m the sheet's street lies lower). Posts and head are pale panels, frames and slats timber as hatched.
+  const marks = [], mark = (name, [x, z], y, [nx, nz], o = {}) => marks.push([name, x, y, z, { way: Math.atan2(nx, nz), ...o }]);   // decals on the fronts, laid with the rest
+  const shopRooms = panes();   // every pane on these fronts, one mesh
+  const wallSide = (ring, e) => { const [x, z] = along(e, 0.5), n = [(e.b[1] - e.a[1]) / e.len, -(e.b[0] - e.a[0]) / e.len]; return inside(ring, x + n[0] * 0.4, z + n[1] * 0.4) ? [-n[0], -n[1]] : n; };
+  let nSeed = 0;
+  const curtainWall = (ring, sides) => {
+    for (const e of edges(ring)) if (sides.includes(e.i)) {
+      const [nx, nz] = wallSide(ring, e), n = Math.max(1, Math.round(e.len / 2.739)), B = e.len / n, open = B - 0.599, [ux, uz] = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len];
+      const at = (s, out) => [e.a[0] + ux * s + nx * out, e.a[1] + uz * s + nz * out], bar = (key, s, out, y, w, h, d) => { const [x, z] = at(s, out); put(key, x, y, z, w, h, d, e.rot); };
+      for (const [y0, y1, f, c] of [[0.05, 2.253, 0, 3.35], [3.499, 5.553, 3.5, 6.75]]) shopRooms.add(at(0, -0.075), at(e.len, -0.075), [nx, nz], y0, y1, { floor: f, ceil: c, bay: B / 2, wide: 4, seed: (nSeed = (nSeed + 5) % 40) });
+      for (let i = 0; i <= n; i++) { bar("pale", i * B, -0.053, 0, 0.299, 7, 0.433); for (const y of [2.6, 5.62]) bar("dark/joint", i * B, 0.1645, y, 0.301, 0.006, 0.002); }   // posts, 163 mm proud, with their joints
+      for (let i = 0; i < n; i++) {
+        const m = (i + 0.5) * B;
+        for (const k of [-1, 1]) bar("timber", m + k * (open / 2 + 0.075), -0.075, 0, 0.15, 6.7, 0.15);
+        for (const y of [2.253, 3.349, 5.553, 6.55]) bar("timber", m, -0.075, y, open, 0.15, 0.15);
+        for (let k = 0; k < 3; k++) bar("pale", m + ((k - 1) * (B - 0.299)) / 3, 0.03, 6.705, (B - 0.299) / 3 - 0.012, 0.29, 0.2);
+        if (i % 2) mark("streaks", at(i * B, 0.166), 6.0, [nx, nz], { size: [0.29, 1.3], a: 0.7 }); mark("dirt", at(i * B, 0.167), 0.17, [nx, nz], { size: [0.298, 0.34], a: 0.9 });
+        for (const k of [-1, 1]) { mark("dots", at(m + (k * open) / 4, -0.07), 1.55, [nx, nz], { size: [0.8, 0.1] }); mark("prints", at(m + k * 0.2, -0.069), 1.15, [nx, nz], { a: 0.8 }); mark((i + (k > 0)) % 2 ? "pull" : "push", at(m + k * 0.22, -0.068), 1.38, [nx, nz]); }
+        for (const [y, h] of [[2.403, 0.946], [5.703, 0.847]]) { bar("dark/back", m, -0.14, y, open, h, 0.01); for (let k = 0; k < 22; k++) bar("timber/slat", m + (k - 10.5) * (open / 22), -0.06, y, 0.05, h, 0.09); }
+        for (const k of [-1, 1]) {   // the doors: 75 mm stiles, a pull handle 0.93 m long on each leaf
+          const c = m + (k * open) / 4, l = open / 2 - 0.006;
+          for (const j of [-1, 1]) bar("dark", c + j * (l / 2 - 0.0375), -0.06, 0.07, 0.075, 2.18, 0.05);
+          bar("dark", c, -0.06, 0.07, l, 0.11, 0.05); bar("dark", c, -0.06, 2.178, l, 0.075, 0.05);
+          bar("steel", m + k * 0.085, 0.02, 0.62, 0.025, 0.93, 0.025); for (const y of [0.78, 1.36]) bar("steel", m + k * 0.085, -0.01, y, 0.018, 0.018, 0.06);
+        }
+      }
+    }
+  };
+  // plain glazing: panes about `bay` wide in thin dark frames, a transom if asked for
+  const glazing = (a, b, [nx, nz], y0, y1, { bay = 2, transom, ...o } = {}) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / bay)), rot = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), on = (t, d) => [a[0] + (b[0] - a[0]) * t + nx * d, a[1] + (b[1] - a[1]) * t + nz * d];
+    shopRooms.add(a, b, [nx, nz], y0, y1, { bay: len / n, seed: (nSeed = (nSeed + 5) % 40), ...o });
+    for (let i = 0; i <= n; i++) { const [x, z] = on(i / n, 0.02); put("dark/mull", x, y0, z, 0.06, y1 - y0, 0.1, rot); }
+    const [x, z] = on(0.5, 0.02); for (const y of [y0, y1 - 0.08, ...(transom ? [transom] : [])]) put("dark/mull", x, y, z, len, y === transom ? 0.05 : 0.08, 0.1, rot);
+  };
+  const glazedBand = (ring, y0, y1, bay, only, o = {}) => { for (const e of edges(ring)) if (!only || only.includes(e.i)) glazing(e.a, e.b, wallSide(ring, e), y0, y1, { bay, ...o }); };
   // FD-511: louvred shopfronts under a mezzanine of stone in panels of many sizes (one 4.3 m stretch of the drawn layout)
   const ash = front(400, 652, (g, night, rr) => {
     const P = 652 / 7, Y = (m) => (7 - m) * P;
@@ -173,12 +202,6 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     for (let r = 0; r < 3; r++) for (let x = (r % 2) * 12; x < 200; x += 24) { g.beginPath(); g.arc(x, Y(2.35) + r * 14, 12, Math.PI, 0); g.stroke(); }
     for (let x = 0; x < 192; x += 38) { g.beginPath(); g.moveTo(x, Y(0.6)); g.lineTo(x + 19, Y(0.95)); g.lineTo(x + 38, Y(0.6)); g.stroke(); g.beginPath(); g.moveTo(x + 8, Y(0.62)); g.lineTo(x + 19, Y(0.83)); g.lineTo(x + 30, Y(0.62)); g.stroke(); }
   }, { roughness: 0.6, metalness: 0.25 }, 0.2);
-  // glass behind the orange frame: one storey of a four metre bay
-  const pane = front(256, 205, (g, night, rr) => {
-    if (!night) { g.fillStyle = "#2c363c"; g.fillRect(0, 0, 256, 205); }
-    for (let i = 0; i < 3; i++) warm(g, night, i * 85 + 3, 4, 80, 197, rr);
-    if (!night) { g.fillStyle = "rgba(230,240,244,.14)"; g.beginPath(); g.moveTo(20, 205); g.lineTo(110, 0); g.lineTo(160, 0); g.lineTo(70, 205); g.fill(); }
-  }, { roughness: 0.2, metalness: 0.4, envMapIntensity: 1 }, 0.75);
   const ribs = clipped({ roughness: 0.9, map: wrap(canvasTex(128, 16, (g) => { g.fillStyle = "#8d8b86"; g.fillRect(0, 0, 128, 16); for (let i = 0; i < 8; i++) { g.fillStyle = "#b3b0a9"; g.fillRect(i * 16, 0, 8, 16); g.fillStyle = "#5f5d59"; g.fillRect(i * 16 + 13, 0, 3, 16); } })) });
   const speckle = (base, a, b, size) => wrap(canvasTex(256, 256, (g) => { g.fillStyle = base; g.fillRect(0, 0, 256, 256); const rr = rnd(8); for (let i = 0; i < 2200 / size; i++) { g.fillStyle = rr() < 0.5 ? a : b; g.beginPath(); g.ellipse(rr() * 256, rr() * 256, (2 + rr() * 3) * size, (1.5 + rr() * 2) * size, rr() * 3, 0, 7); g.fill(); } }));
   const ivy = clipped({ roughness: 1, map: speckle("#2f4a27", "#3f6b33", "#24401f", 1) });
@@ -195,7 +218,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     for (let r = 0; r < 6; r++) for (let x = 52; x < 512; x += 40) { const y = Y(6.3) + r * 33 + 6; g.beginPath(); g.moveTo(x, y + 24); g.lineTo(x + 20, y); g.lineTo(x + 40, y + 24); g.stroke(); }
     g.restore(); ink(g, "#7a3b2a", 0, 0, 512, 0.3 * P);
   }, { roughness: 0.8 });
-  const shop = front(512, 256, (g, night, rr) => { for (let i = 0; i < 4; i++) warm(g, night, i * 128, 0, 128, 256, rr); if (!night) { g.fillStyle = "#2b2825"; for (let i = 0; i <= 4; i++) g.fillRect(i * 128 - 3, 0, 6, 256); g.fillRect(0, 60, 512, 5); g.fillRect(0, 0, 512, 12); } }, { roughness: 0.25, metalness: 0.3 }, 1.1);
+  const shop = "shop";   // marks the fronts that are all glass
   // the red lattice of the corner block: open diamonds in a folded, pierced screen, with glass behind
   const red = clipped({ roughness: 0.6, ...LEAF, emissive: "#6a1512", emissiveIntensity: 0, map: wrap(canvasTex(256, 300, (g) => {
     const diamond = () => { g.beginPath(); g.moveTo(128, 26); g.lineTo(230, 150); g.lineTo(128, 274); g.lineTo(26, 150); g.closePath(); };
@@ -215,27 +238,33 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   // ---- the base, the open passage beside it, and the terrace on top ----
   const G7 = 7, T2 = 10.2, street = [0, 6, 7, 8, 9], link = [2, 3, 4, 5];
   const plain = skin(clipped({ color: "#d8ccb9", roughness: 0.9 }), { bump: 0.0014, tone: 0.03, small }), soffit = skin(clipped({ color: "#b9ab97", roughness: 0.95, side: THREE.DoubleSide }), { bump: 0.001, tone: 0.025, small });
+  if (!small) { for (const m of [plain, soffit, ribs]) boxed(m, "stucco", { tint: 0.8, near: 5, far: 28 }); }
   skin(ribs, { bump: 0.0014, tone: 0.045, small });
   // the podium base: FD-515 curtain wall with FD-517 panels over it, and FD-511 stone over louvres with FD-516 panels
   // the street front, with the lobby's porch and its tall window let into it as on the ground floor sheet
   const WEST = [...BASE.slice(0, 9), [-36.11, 4.05], BASE[9], [-34.47, -4.66], [-32.6, -8.68]];
-  add(band(WEST, 0, G7, 2.74, [6, 7, 12]), curtain); add(band(WEST, 3.6, G7, 2, [9, 10]), plain); add(band(WEST, 6.4, G7, 2, [11]), plain); add(band(BASE, G7, T2, 12.72, [6, 7, 9]), p2);
+  curtainWall(WEST, [6, 7, 12]); add(band(WEST, 3.6, G7, 2, [9, 10]), plain); add(band(WEST, 6.4, G7, 2, [11]), plain); add(band(BASE, G7, T2, 12.72, [6, 7, 9]), p2);
+  for (const e of edges(WEST)) if ([0, 8].includes(e.i)) { const n = Math.max(1, Math.round((e.len / 4.3) * 1)), o = wallSide(WEST, e), w = (e.len / n) * 0.125; for (let i = 0; i < n; i++) { const m = ((i + 0.5) / n) * e.len, p = (s) => { const [x, z] = along(e, s / e.len); return [x + o[0] * 0.02, z + o[1] * 0.02]; }; glazing(p(m - w), p(m + w), o, 0.15, 3.0, { floor: 0, ceil: 3.4, bay: 1.1, wide: 3 }); } }   // the glazed doors between the louvres
   add(band(WEST, 0, G7, 4.3, [0, 8]), ash); add(band(BASE, G7, T2, 1.5, [0, 8]), p1);
   add(band(POOLB, G7, T2, 1.5, [0, 1, 2, 3]), p1);
   // FD-518: a canopy over the main doors of each curtain-wall side
   for (const e of edges(BASE)) if ([6, 7, 9].includes(e.i)) { const d = [(e.b[0] - e.a[0]) / e.len, (e.b[1] - e.a[1]) / e.len], [mx, mz] = along(e, 0.5); put("grey", mx + d[1] * 0.8, 2.85, mz - d[0] * 0.8, 5.5, 0.22, 1.6, e.rot); put("dark", mx + d[1] * 1.6, 2.8, mz - d[0] * 1.6, 5.5, 0.32, 0.05, e.rot); }
   // the ground floor's plaza fronts: real glass where a restaurant looks out (see below), the shop picture elsewhere and above
   const EAVE = 4.4, columns = [], CEIL = 3.6, CEILC = 4.2, GLZ = [0, 1, 3, 4];
-  add(band(GROUND, 0, G7, 8, [2, 5]), shop); const under = dusk(skin(clipped({ color: "#d8ccb9", roughness: 0.9 }), { bump: 0.0014, tone: 0.03, small }), 0.2), below = dusk(skin(clipped({ color: "#b9ab97", roughness: 0.95, side: THREE.DoubleSide }), { bump: 0.001, tone: 0.025, small }), 0.16);   // lit after dark by the lamps in the overhang
+  glazedBand(GROUND, 0, G7, 2, [2, 5], { ceil: 3.6, transom: 3.5 }); const under = dusk(skin(clipped({ color: "#d8ccb9", roughness: 0.9 }), { bump: 0.0014, tone: 0.03, small }), 0.2), below = dusk(skin(clipped({ color: "#b9ab97", roughness: 0.95, side: THREE.DoubleSide }), { bump: 0.001, tone: 0.025, small }), 0.16);   // lit after dark by the lamps in the overhang
+  if (!small) for (const m of [under, below]) boxed(m, "stucco", { tint: 0.8, near: 5, far: 28 });
+  for (const e of edges(GROUND)) if ([6, 7, 9, 10].includes(e.i)) { const o = wallSide(GROUND, e), n = Math.max(1, Math.round(e.len / 2)); for (let i = 0; i < n; i++) { const [x, z] = along(e, (i + 0.5) / n), p = [x + o[0] * 0.006, z + o[1] * 0.006]; mark("dirt", p, 0.32, o, { size: [e.len / n, 0.5] }); if (i % 3 === 1) mark("streaks", p, EAVE - 0.72, o, { a: 0.8 }); } }
   add(band(GROUND, 0, EAVE, 3, [6, 7, 9, 10]), under); add(band([GROUND[6], OPENED, [0, 0]], EAVE, G7, 3, [0]), plain);
   add(plate([GROUND[6], OPENED, ...BASE.slice(3, 7), [2.96, 19.6], GROUND[10], GROUND[9], GROUND[8], GROUND[7]]), below, EAVE);   // the underside of the link
   // the columns under it: a round one, and square ones along its edge
-  for (const [x, z, w, d, rot] of [[2.11, 2.03, 0], [7.04, 9.1, 0.64, 0.64, 0.43], [5.21, 12.94, 0.75, 0.75, 0.43], [4.77, 13.87, 0.5, 0.8, 0.43]]) { if (!w) { const m = lit(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, EAVE, 28), under)); m.position.set(x, EAVE / 2, z); group.add(m); } else put("mazeras", x, 0, z, w, EAVE, d, rot); columns.push([x, z, 0.42]); } add(band(GROUND, CEIL, G7, 8, GLZ), shop); add(band(CAFE, CEILC, G7, 8), shop);
+  for (const [x, z, w, d, rot] of [[2.11, 2.03, 0], [7.04, 9.1, 0.64, 0.64, 0.43], [5.21, 12.94, 0.75, 0.75, 0.43], [4.77, 13.87, 0.5, 0.8, 0.43]]) { if (!w) { const m = lit(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, EAVE, 28), under)); m.position.set(x, EAVE / 2, z); group.add(m); } else put("mazeras", x, 0, z, w, EAVE, d, rot); columns.push([x, z, 0.42]); } glazedBand(GROUND, CEIL, G7, 2, GLZ); glazedBand(CAFE, CEILC, G7, 2);
   add(plate(POOLB), soffit, G7 - 0.02);
   // the shops curve back under the podium here: level 1's floor (+16.50 on its sheet) runs on over the passage, so its ceiling does too
-  add(plate([...GROUND.slice(1, 7), OPENED, POOLB[5], POOLB[0]]), soffit, G7 - 0.02);
+  add(plate([...GROUND.slice(1, 7), OPENED, POOLB[7], POOLB[0]]), soffit, G7 - 0.02);
   // the link between the towers: a ribbed wall towards the plaza, part of it green, over a glazed lobby
   add(band(BASE, 4.4, 17.4, 3.2, link), ribs);
+  // the same wall bent round to the corner of the pool block, its ribs at the same spacing. It starts at the ceiling of the passage: indicative
+  { const g = band(POOLB, G7 - 0.02, 17.4, 3.2, BENT), u = g.attributes.uv, E = edges(POOLB); let s = 0; BENT.forEach((i, n) => { for (let q = 0; q < 4; q++) u.setX(n * 4 + q, (u.getX(n * 4 + q) * E[i].len - s) / 3.2); s += E[i].len; }); add(g, ribs); }
   { const g = band(grow(BASE, 0.12), 4.6, 17.2, 4, [4, 5]), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, u.getY(i) * 3); add(g, ivy); }
   const terrace = dusk(clipped({ map: paper((g) => pavers(g, 28, 18, 68, "#c2b199", 0.9)), roughness: 0.95 }), 0.16);
   add(plate(BASE, inPlot), terrace, T2);
@@ -246,13 +275,16 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   // doors, a band at each floor that ends in a pointed knuckle at every pier, set out in front of the glass ----
   const frame = (ring, sides, ys, gap = 2.98) => {
     const back = grow(ring, -0.75), top = ys[ys.length - 1];
-    for (let k = 0; k + 1 < ys.length; k++) add(band(back, ys[k], ys[k + 1], gap / 2, sides), pane);
+    for (let k = 0; k + 1 < ys.length; k++) glazedBand(back, ys[k], ys[k + 1], gap / 2, sides, { kind: 1, wide: 4 });
     for (const e of edges(ring)) if (sides.includes(e.i)) {
       const n = Math.max(1, Math.round(e.len / gap)), [mx, mz] = along(e, 0.5);
       for (let i = 0; i <= n; i++) {
         const [x, z] = along(e, i / n); put("mazeras", x, ys[0], z, 0.45, top - ys[0], 0.6, e.rot);
         for (const y of ys.slice(1)) put("mazeras", x, y - 0.485, z, 0.55, 0.55, 0.8, e.rot, 0, Math.PI / 4);
       }
+      // where the frame stops against another wall, a return closes the recess in front of the glass: how it is made is indicative
+      const o = wallSide(ring, e), N = ring.length;
+      for (const [k, next] of [[0, (e.i + N - 1) % N], [1, (e.i + 1) % N]]) if (!sides.includes(next)) { const [x, z] = along(e, k); put("mazeras", x - o[0] * 0.45, ys[0], z - o[1] * 0.45, 0.3, top - ys[0], 0.9, e.rot); }
       ys.forEach((y, k) => put("mazeras", mx, k ? y - 0.42 : y, mz, e.len + 0.3, 0.42, y === top ? 0.8 : 0.62, e.rot));
     }
   };
@@ -287,7 +319,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, pc); m.userData.unseen = true; group.add(m);
   }
-  for (const [a, b] of [[T2, 13.4], [13.4, DECK]]) add(band(UPPER, a, b, 4, [9, 10, 11, 12]), pane);
+  for (const [a, b] of [[T2, 13.4], [13.4, DECK]]) glazedBand(UPPER, a, b, 1.4, [9, 10, 11, 12], { kind: 1, wide: 4 });
   // the open timber lattice over the main entrance on the west side
   const [lx0, lz0] = L(60, 700), span = (f) => { const c = []; for (let s = 0; s <= 90; s++) if (f(s * 0.2)) c.push(s * 0.2); return c.length > 1 ? [c[0], c[c.length - 1]] : null; };
   for (let z = lz0; z < lz0 + 18; z += 0.8) { const c = span((s) => inside(LATTICE, lx0 + s, z)); if (c) put("timber", lx0 + (c[0] + c[1]) / 2, DECK - 0.35, z, c[1] - c[0] + 0.2, 0.3, 0.14); }
@@ -485,7 +517,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   // the floor and 500 down over the slab edge, on 50 x 25 mm posts at every joint, with a 50 x 25 handrail, a 40 x 50 beam at
   // the floor and a 50 x 25 beam at the foot.
   const cncRun = [], CNC = [21.2, 37.8];
-  for (const e of edges(grow(POOLB, -0.15))) if ([0, 3, 4].includes(e.i)) {
+  for (const e of edges(grow(POOLB, -0.15))) if ([0, 3, ...BENT].includes(e.i)) {
     if (e.i !== 3) { guard(e.a, e.i ? e.b : grow(SHELL, -0.15)[1], FLAT, 0); continue; }   // the first stops at the infinity pool's wall
     const k = (x) => (e.a[0] - x) / (e.a[0] - e.b[0]), p = along(e, k(CNC[1])), q = along(e, k(CNC[0]));   // the edge runs west
     guard(e.a, p, FLAT, 0); guard(q, e.b, FLAT, 0);
@@ -503,8 +535,8 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     for (const [y, h, w] of [[FLAT + 1.05, 0.05, 0.025], [FLAT - 0.05, 0.05, 0.04], [FLAT - 0.5, 0.05, 0.025]]) put("bronze", mid[0], y, mid[1], l, h, w, rot);
   }
-  { const u = grow(UPPER, -0.15), q = grow(POOLB, -0.15); guard(u[1], q[0], FLAT, 0); guard(q[5], u[2], FLAT, 0); }   // where the two roofs meet
-  rimOf(UPPER, [0, 6, 7, 8, 13], 1.75); rimOf(UPPER, [2, 3, 4, 5], 0.5); rimOf(POOLB, [0, 3, 4], 1.4);
+  { const u = grow(UPPER, -0.15), q = grow(POOLB, -0.15); guard(u[1], q[0], FLAT, 0); guard(q[7], u[2], FLAT, 0); }   // where the two roofs meet
+  rimOf(UPPER, [0, 6, 7, 8, 13], 1.75); rimOf(UPPER, [2, 3, 4, 5], 0.5); rimOf(POOLB, [0, 3, ...BENT], 1.4);
   for (const e of edges(grow(BARDECK, -0.1))) {
     if (e.i < 6) rims.push([...e.a, ...e.b, 0.3]);   // the deck runs to the water's edge, with no rail, as on the project's scale model
     if ([6, 11, 12, 13, 15].includes(e.i)) guard(e.a, e.b, 18);
@@ -600,7 +632,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   // is its ground, so the block stands 2.8 m higher than those figures: shops 0 to 4.3, screen 4.3 to 17.0, roof at 14.8.
   const OY = 2.8, ORF = 12 + OY;
   add(plate(OFFICE), soffit, 1.45 + OY);
-  for (const [a, b] of [[1.5, 5], [5, 8.5], [8.5, 12]]) add(band(OFFICE, a + OY, b + OY, 4), pane);
+  for (const [a, b] of [[1.5, 5], [5, 8.5], [8.5, 12]]) glazedBand(OFFICE, a + OY, b + OY, 2, null, { kind: 1, wide: 3 });
   {
     // rows of the screen, bottom up: a 150 sill, 3675, 3400 and 3500 rows of whole diamonds, a 1825 row of half diamonds
     // as the terrace parapet and a 150 cap. Bays: the long face 750 | 3340 | 9 x 3490 | 3340 | 750, the short faces
@@ -713,7 +745,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     g.fillStyle = "#7a4a2c"; g.fillRect(0, Yw(1.0), 512, 1.0 * P);
   }, 0.45);
   const tileM = lined(256, 256, (g) => { g.fillStyle = "#eceeec"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#c4c8c5"; for (let i = 0; i < 256; i += 32) { g.fillRect(0, i, 256, 2); g.fillRect(i, 0, 2, 256); } }, 0.3);
-  const glass = clipped({ color: "#cfe0e4", roughness: 0.05, metalness: 0, envMapIntensity: 0.08, transparent: true, opacity: 0.11, depthWrite: false, side: THREE.DoubleSide });
+  const glass = clearGlass(clipped({ color: "#cfe0e4", roughness: 0.05, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
 
   // ---- the shops of the ground floor, and two more restaurants, from the same sheet ----
   // Each unit is the sheet's retail hatching, split where its labels say: RS-GF-04 (a restaurant), 03 and 01 in the low building
@@ -729,6 +761,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     rs2: { ring: OFFICE0, kind: "fnb", pts: [[50.49, 44.06], [65.87, 43.94], [66.29, 43.38], [67.63, 43.87], [67.63, 38.48], [70.5, 38.13], [70.5, 32.0], [50.48, 32.0]] },
     rs1: { ring: OFFICE0, kind: "beauty", pts: [[74.4, 38.15], [74.34, 43.94], [84.18, 43.72], [84.17, 35.54], [72.21, 35.51], [72.03, 32.0], [70.5, 32.0], [70.5, 38.13]] },
   };
+  if (!small) { const o = { near: 4, far: 18 }; fine(oak, "plank", { per: 2, ...o }); fine(tileM, "clubtile", { per: 2, ...o }); boxed(wallM, "plaster", { tint: 0.5, relief: 0.8, ...o }); boxed(passM, "plaster", { tint: 0.4, relief: 0.6, ...o }); }
   // the fronts the units sit behind: how high the shop glass runs, and the picture that stays above it (or is the whole wall where no
   // shop is behind); a ceiling a little under the glass's head
   const FRONT = new Map([[SHOPS, { top: 6.6, head: 3.4, mat: clay, bay: 6, pier: 1 }], [STRIP, { top: 6.9, head: 3.4, mat: clay, bay: 6, pier: 1 }], [OFFICE0, { top: 1.5 + OY, head: 1.1 + OY, mat: shop, bay: 8 }]]);
@@ -812,11 +845,20 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
       for (const [a, b] of runs(0, 1, merged)) quad(picQ.get(F.mat), ring, e, a, b, 0, F.top, F.bay);
       for (const [a, b] of merged) {
         glaze(ring, e, a, b, F.head); quad(picQ.get(F.mat), ring, e, a, b, F.head, F.top, F.bay, F.head / F.top, 1);
-        if (F.pier) { const n = Math.max(1, Math.round(((b - a) * e.len) / 6)), hs = holesOn(ring, e); for (let k = 0; k <= n; k++) { const t = a + ((b - a) * k) / n; if (hs.some(([p, q]) => t > p - 0.5 / e.len && t < q + 0.5 / e.len)) continue; const [x, z] = along(e, t), [nx, nz] = outward(ring, e); put("pale", x + nx * 0.12, 0, z + nz * 0.12, 0.55, F.head, 0.42, e.rot); } }
+        if (F.pier) { const n = Math.max(1, Math.round(((b - a) * e.len) / 6)), hs = holesOn(ring, e); for (let k = 0; k <= n; k++) { const t = a + ((b - a) * k) / n; if (hs.some(([p, q]) => t > p - 0.5 / e.len && t < q + 0.5 / e.len)) continue; const [x, z] = along(e, t), [nx, nz] = outward(ring, e); put("pale", x + nx * 0.12, 0, z + nz * 0.12, 0.55, F.head, 0.42, e.rot); mark("dirt", [x + nx * 0.334, z + nz * 0.334], 0.25, [nx, nz], { size: [0.54, 0.45] }); } }
       }
     }
   }
+  for (const [a, b, y0, y1, , , , sg] of picQ.get(shop)) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > 0.05) glazing(a, b, [((b[1] - a[1]) / l) * sg, (-(b[0] - a[0]) / l) * sg], y0, y1, { bay: 2, transom: y0 < 0.5 ? 2.7 : 0 }); }
+  picQ.delete(shop);
+  // where the low shops have no unit behind them the glass between the piers is glazed the same way, over the picture
+  for (const [a, b, y0, , n, , , sg] of picQ.get(clay)) if (!y0) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), o = [((b[1] - a[1]) / l) * sg, (-(b[0] - a[0]) / l) * sg], p = (u) => { const t = (sg > 0 ? n - u : u) / n; return [a[0] + (b[0] - a[0]) * t + o[0] * 0.02, a[1] + (b[1] - a[1]) * t + o[1] * 0.02]; }; for (let i = 0; i < n; i++) if (l / n > 2) glazing(p(i + 58 / 512), p(i + 506 / 512), o, 0.1, 3.4, { floor: 0, bay: 1.35, transom: 2.6 }); }
   for (const [mat, list] of picQ) add(quads(list), mat);
+  { const m = add(shopRooms.geometry(), roomGlass(clipped({ color: "#000000", emissive: "#ffffff", emissiveIntensity: 0, roughness: 0.04 }))); m.castShadow = false; glows.push([m.material, 0, 1]); }
+  for (const [a, b, , y1, , , , sg] of glassQ) {   // dots on every clear pane at the height of the eye, so nobody walks into it
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(l / 1.37), o = [((b[1] - a[1]) / l) * sg, (-(b[0] - a[0]) / l) * sg];
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; mark("dots", [a[0] + (b[0] - a[0]) * t + o[0] * 0.012, a[1] + (b[1] - a[1]) * t + o[1] * 0.012], 1.6, o, { size: [Math.min(1.2, (l / n) * 0.92), 0.1] }); }
+  }
   { const m = new THREE.Mesh(quads(glassQ), glass); m.userData.unseen = true; group.add(m); }
   add(plate(CAFE, by(7.2)), roof, G7);   // the pavilion's roof
   // at each door: the opening left clear, its two glass leaves slid open beside it, a canopy, a mat, and the ground before it to walk on
@@ -829,6 +871,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
       const [c, d] = along(e, t + (k * (DW + 0.5)) / e.len); leaves.push([c - nx * 0.14, d - nz * 0.14, e.rot]); put("dark", c - nx * 0.14 + ux * k * 0.5, Y0, d - nz * 0.14 + uz * k * 0.5, 0.05, 2.62, 0.05, e.rot);
     }
     put("dark", x - nx * 0.75, Y0, z - nz * 0.75, 1.9, 0.012, 1.1, e.rot);
+    for (const k of [-1, 1]) { const [c, d] = along(e, t + (k * (DW + 0.5)) / e.len); mark("prints", [c - nx * 0.12, d - nz * 0.12], 1.15, [nx, nz]); } { const [c, d] = along(e, t - (DW + 0.62) / e.len); mark("nosmoke", [c + nx * 0.014, d + nz * 0.014], 1.95, [nx, nz], { size: [0.2, 0.2] }); }
     walkIn.push([[-1, -1.2], [1, -1.2], [1, 4.2], [-1, 4.2]].map(([u, n]) => [x + ux * u + nx * n, z + uz * u + nz * n]));
     return [x, z, nx, nz, e];
   });
@@ -902,8 +945,9 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     const rr = rnd(77); g.fillStyle = "#ddd5c8"; g.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 256; y += 128) for (let x = 0; x < 256; x += 128) { g.fillStyle = `hsl(36,${14 + rr() * 6}%,${84 + rr() * 5}%)`; g.fillRect(x + 1.5, y + 1.5, 125, 125); }
   }, 0.22);
+  if (!small) fine(stone, "lobbytile", { per: 1.2, near: 4, far: 18 });
   const shopCeil = lined(256, 256, (g) => { g.fillStyle = "#eeeae3"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#fffaf0"; g.fillRect(112, 0, 32, 256); g.fillStyle = "rgba(0,0,0,.07)"; g.fillRect(110, 0, 2, 256); g.fillRect(144, 0, 2, 256); }, 0.65);
-  const shopWall = lined(256, 400, (g) => { g.fillStyle = "#f1ede6"; g.fillRect(0, 0, 256, 400); g.fillStyle = "#cbc2b4"; g.fillRect(0, 388, 256, 12); }, 0.35);
+  const shopWall = lined(256, 400, (g) => { g.fillStyle = "#f1ede6"; g.fillRect(0, 0, 256, 400); g.fillStyle = "#cbc2b4"; g.fillRect(0, 388, 256, 12); }, 0.35); if (!small) boxed(shopWall, "plaster", { tint: 0.7, near: 4, far: 18 });
   const putIn = (k, ...v) => put(k + "/in", ...v);   // under a ceiling: no sun on them, so they cast no shadow
   const goods = ["p1", "p2", "p3", "p4", "p5"];
   const dirIn = (pts, e) => { const [nx, nz] = outward(pts, e); return [-nx, -nz]; };
@@ -987,12 +1031,13 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   }
 
   // ---- everything that repeats, as instances ----
-  const MAT = { mazeras: ["#e6cdb2", 0.85], bronze: ["#9a6c42", 0.5], orange: ["#cf7a3c", 0.7], timber: ["#9c6238", 0.8], pale: ["#e2d8c7", 0.85], white: ["#f7f2ea", 0.8], grey: ["#8f8a82", 0.85], redb: ["#b92725", 0.6], bed: ["#4f7a3d", 1], dark: ["#2b211b", 0.9], mahog: ["#4b2c21", 0.65], linen: ["#e3d5be", 0.95], blue: ["#3d5f86", 0.95], steel: ["#c4c7c9", 0.4], p1: ["#b5523f", 0.8], p2: ["#e3b76a", 0.8], p3: ["#4f6f8f", 0.8], p4: ["#71905e", 0.85], p5: ["#ece5d8", 0.8] };
+  const MAT = { mazeras: ["#e6cdb2", 0.85], bronze: ["#9a6c42", 0.5], orange: ["#cf7a3c", 0.7], timber: ["#7d5a40", 0.62], pale: ["#e2d8c7", 0.85], white: ["#f7f2ea", 0.8], grey: ["#8f8a82", 0.85], redb: ["#b92725", 0.6], bed: ["#4f7a3d", 1], dark: ["#2b211b", 0.9], mahog: ["#4b2c21", 0.65], linen: ["#e3d5be", 0.95], blue: ["#3d5f86", 0.95], steel: ["#c4c7c9", 0.4], p1: ["#b5523f", 0.8], p2: ["#e3b76a", 0.8], p3: ["#4f6f8f", 0.8], p4: ["#71905e", 0.85], p5: ["#ece5d8", 0.8] };
   const each = (geo, mat, list, set) => { const im = lit(new THREE.InstancedMesh(geo, mat, list.length)); list.forEach((v, i) => { dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); set(v, i); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); group.add(im); return im; };
   // stone, plaster and metal get their grain and their softened edges (facade.js); wood, cloth and planting stay as they are
-  const FINISH = { mazeras: { bump: 0.0016, size: 0.7, deep: 0.003, tone: 0.06, rough: 0.09, bevel: 0.012 }, pale: { bump: 0.0012, tone: 0.03, bevel: 0.01 }, white: { bump: 0.0008, tone: 0.02, bevel: 0.008 }, grey: { bump: 0.0012, tone: 0.04, bevel: 0.01 }, bronze: { bump: 0.00025, size: 0.12, tone: 0.03, bevel: 0.004 } }, finish = (m, k) => (FINISH[k] ? skin(m, { ...FINISH[k], small }) : m);
+  const FINISH = { mazeras: { bump: 0.0016, size: 0.7, deep: 0.003, tone: 0.06, rough: 0.09, bevel: 0.012 }, pale: { bump: 0.0012, tone: 0.03, bevel: 0.01 }, white: { bump: 0.0008, tone: 0.02, bevel: 0.008 }, grey: { bump: 0.0012, tone: 0.04, bevel: 0.01 }, bronze: { bump: 0.00025, size: 0.12, tone: 0.03, bevel: 0.004 } }, GRAIN = { timber: ["veneer", { tint: 0.9, long: true }], mazeras: ["travertine", { tint: 0.7 }], pale: ["stucco", { tint: 0.9 }], white: ["stucco", { tint: 0.6 }], grey: ["concrete", { tint: 0.55 }], bronze: ["bronze", { tint: 0.7 }], mahog: ["veneer", { tint: 0.8, long: true }], dark: ["brushed", { tint: 0.5 }] },
+    finish = (m, k) => { if (FINISH[k]) skin(m, { ...FINISH[k], small }); return GRAIN[k] && !small ? boxed(m, GRAIN[k][0], { near: 4, far: 24, ...GRAIN[k][1] }) : m; };
   for (const [key, list] of lists) { const [k, inside] = key.split("/"), im = each(BOX, finish(clipped({ color: MAT[k][0], roughness: MAT[k][1], side: THREE.DoubleSide }), k), list, ([x, y, z, w, h, d, rot, tilt, roll]) => { dummy.position.set(x, y + h / 2, z); dummy.rotation.set(tilt, rot, roll, "YXZ"); dummy.scale.set(w, h, d); }); if (inside) im.castShadow = false; }
-  each(BOX, clipped({ color: "#d5e4e8", roughness: 0.05, metalness: 0, envMapIntensity: 0.1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }), leaves, ([x, z, rot]) => { dummy.position.set(x, Y0 + 1.33, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(1.02, 2.6, 0.025); });   // the doors' leaves, slid open
+  each(BOX, glass, leaves, ([x, z, rot]) => { dummy.position.set(x, Y0 + 1.33, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(1.02, 2.6, 0.025); });   // the doors' leaves, slid open
   each(new THREE.ConeGeometry(1.7, 0.6, 8, 1, true).translate(0, 2.6, 0), clipped({ color: "#e0a878", roughness: 0.9, side: THREE.DoubleSide }), shades, ([x, z, y], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, i, 0); });
   each(new THREE.CylinderGeometry(0.04, 0.05, 2.7, 6).translate(0, 1.35, 0), clipped({ color: "#4a3a2e", roughness: 0.7, side: THREE.DoubleSide }), shades, ([x, z, y]) => dummy.position.set(x, y, z));
   { // the red loungers: one sheet of moulded plastic, curved from the feet up over the knees and up the back
@@ -1045,18 +1090,13 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     for (let i = 0; i < 9; i++) { const X = cx + (((i * 0.618) % 1) - 0.5) * cw * 0.84, Z = cz + (((i * 0.382 + 0.2) % 1) - 0.5) * cd * 0.8; s.add(["balls", "scuffsL", "balls", "scuffs"][i % 4], X, Y0 + 0.024, Z, { rot: i * 1.9, a: i % 4 === 3 ? 0.4 : 0.75 }); }
     on("hopscotch", G(430, 930), Y0 + 0.026, { rot: -0.45 });
     on("scuffs", G(835, 1100), Y0 + 0.025, { a: 0.4 }); on("scuffs", G(960, 975), Y0 + 0.025, { rot: 1.2, a: 0.4 }); on("hairline", G(300, 780), Y0 + 0.006, { rot: 2, a: 0.7 });
+    for (const [n, x, y, z, o] of marks) s.add(n, x, y, z, o);
     s.build((o) => dusk(clipped(o), 0.12), group, { wet: 1 }); }
   for (const [x, y, z] of trees) if (Math.abs(y - DECK) < 0.5) posts.push([x, z, 0.22]); else if (y < 0.5) gPosts.push([x, z, 0.24]);
   for (const k of [0, 1]) herd(kinds(growTree, 7 + k * 12), trees.filter((_, i) => i % 2 === k), ([x, y, z, s], i) => { dummy.position.set(x, y, z); dummy.scale.set(s * (0.9 + (i % 3) * 0.1), s, s * (1.05 - (i % 4) * 0.05)); dummy.rotation.set(0, i * 2.3, 0); }, { from: small ? [9] : [3, 11] });
 
   // ---- what a cut through these buildings shows: hatched floors with a dark edge, while the towers rise ----
   const capHatch = new THREE.MeshBasicMaterial({ map: hatch, toneMapped: false }), capEdge = new THREE.MeshBasicMaterial({ color: poche, toneMapped: false });
-  const caps = new THREE.Group(), by5 = (x, z) => [x / 5, z / 5];
-  for (const [ring, a, b, towers] of [[GROUND, 0, G7, 1], [CAFE, 0, G7], [BASE, G7, T2, 1], [UPPER, T2, DECK, 1], [POOLB, G7, DECK], [SHOPS, 0, 5.95], [STRIP, 0, 6.3], [OFFICE0, 0, 1.5 + OY], [OFFICE, 1.5 + OY, ORF]]) {
-    const c = new THREE.Group(); c.userData = { a, b };
-    c.add(new THREE.Mesh(plate(ring, by5, towers ? holes : ring === CAFE ? [grow(CAFE, -0.5)] : []), capHatch), new THREE.Mesh(plate(ring, null, [grow(ring, -0.5)]), capEdge));
-    c.children[1].position.y = 0.01; caps.add(c);
-  }
   // ---- walking on level 1 ----
   const bar = grow(BARDECK, 0.02), pool = grow(POOLDECK, 0.09);
   // the height of the floor at a point, or null where there is none to stand on
@@ -1119,6 +1159,18 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   };
   doorPts.push(FRONT_DOOR);
   const lobby = buildLobby({ planes: ribs.clippingPlanes, glows, small, leaf: treeMat.map, floor: Y0, wet }); rooms.push(lobby.room); group.add(lobby.group, lobby.far);
+  const caps = new THREE.Group(), by5 = (x, z) => [x / 5, z / 5];
+  // cut under its ceilings the ground floor shows the architect's own sheet (GF.pdf: walls, columns, doors, stairs and lifts, by
+  // ground-plan/plan.py) round the rooms that are built in 3D, which show through; cut higher up, the plain hatch
+  const SHEET = { x: -36.69, z: -56.3233, w: 124.5306, d: 101.2473 }, planMat = new THREE.MeshBasicMaterial({ color: "#e9decb", toneMapped: false }), ROOF = 3.2;
+  let planAsked = false; const plan = () => { if (planAsked) return; planAsked = true; new THREE.TextureLoader().load(`media/ground-plan${small ? "-2k" : ""}.webp?v=1`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; planMat.map = t; planMat.color.set("#ffffff"); planMat.needsUpdate = true; }, undefined, () => (planAsked = false)); };
+  const built = [[GROUND, [ROOM.fb16, ROOM.fb15, ROOM.fb08, lobby.ring]], [CAFE, [CAFE]], [SHOPS, [UNIT.gf01.pts]], [STRIP, [UNIT.gf04.pts, UNIT.gf03.pts]], [OFFICE0, ["rs4", "rs3", "rs22", "rs2", "rs1"].map((n) => UNIT[n].pts)]];
+  for (const [ring, rooms] of built) { const c = new THREE.Group(); c.userData = { a: 0, b: ROOF, plan: 1 }; c.add(new THREE.Mesh(plate(ring, (x, z) => [(x - SHEET.x) / SHEET.w, 1 - (z - SHEET.z) / SHEET.d], rooms.map((p) => grow(p, ring === CAFE ? -0.35 : -0.12))), planMat)); caps.add(c); }
+  for (const [ring, a, b, towers] of [[GROUND, ROOF, G7, 1], [CAFE, ROOF, G7], [BASE, G7, T2, 1], [UPPER, T2, DECK, 1], [POOLB, G7, DECK], [SHOPS, ROOF, 5.95], [STRIP, ROOF, 6.3], [OFFICE0, ROOF, 1.5 + OY], [OFFICE, 1.5 + OY, ORF]]) {
+    const c = new THREE.Group(); c.userData = { a, b };
+    c.add(new THREE.Mesh(plate(ring, by5, towers ? holes : ring === CAFE ? [grow(CAFE, -0.5)] : []), capHatch), new THREE.Mesh(plate(ring, null, [grow(ring, -0.5)]), capEdge));
+    c.children[1].position.y = 0.01; caps.add(c);
+  }
   const gRims = [...edges(PLOT).map((e) => [...e.a, ...e.b, 0.7]), ...walls.flatMap((p) => edges(p).flatMap((e) => gap([...e.a, ...e.b, 0.5]))), ...roomRims];
   const plaza = {
     ...walker({ heightAt: (x, z) => (rooms.some((r) => r.yard === "plaza" && r.has(x, z)) || inside(PLOT, x, z) && (walkIn.some((p) => inside(p, x, z)) || !walls.some((p) => inside(p, x, z))) ? Y0 : null), posts: [...gPosts, ...columns], boxes: gBoxes, rims: gRims, yard: "plaza", open: (x, z) => walkIn.some((p) => inside(p, x, z)) || rooms.some((r) => r.yard === "plaza" && r.has(x, z)) }),
@@ -1134,6 +1186,6 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   const blades = lawnBlades({ clipped, small, plot: PLOT, time: wetTime, rise: RISE, lawns: [{ polys: upLawns, y: FLAT + 0.04 }, { polys: greens, y: Y0 + 0.05 }] }); group.add(blades.mesh);
   return { wetTime, dropNight, water: { box: flow.box, basins: [POOL, [TANK[0], ...lip(3.26), ...TANK.slice(4)], [...lip(3.26), ...lip(11.76).slice().reverse()]] }, pools: { small: WATER, big: WATER2, at: [(px + qx) / 2, (pz + qz) / 2], bigAt: [0, 1].map((k) => TANK.reduce((s, p) => s + p[k], 0) / TANK.length) }, blades: (at, camera) => blades.tick(at, camera, grass.emissiveIntensity),
     group, caps, deck, plaza, signs, rooms, lobby,
-    cutAt(h) { for (const c of caps.children) c.visible = h > c.userData.a + 0.02 && h < c.userData.b; caps.position.y = h - 0.03; },
+    cutAt(h, nt = 0) { for (const c of caps.children) { c.visible = h > c.userData.a + 0.02 && h < c.userData.b; if (c.visible && c.userData.plan) { plan(); planMat.color.set(planMat.map ? "#ffffff" : "#e9decb").multiplyScalar(1 - 0.72 * nt); } } caps.position.y = h - 0.03; },
   };
 }

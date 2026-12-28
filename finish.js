@@ -103,7 +103,7 @@ export function finishInit(renderer, small) {
   card = renderer;
   const x = renderer.extensions, most = renderer.capabilities.maxTextureSize, mem = navigator.deviceMemory || 8;
   caps.pack = !!(x.has("EXT_texture_compression_bptc") && x.has("EXT_texture_compression_rgtc")); caps.small = small;
-  const line = navigator.connection || {}; caps.big = small || line.saveData || /2g|3g/.test(line.effectiveType || "") || !caps.pack || typeof OffscreenCanvas === "undefined" ? 0 : most >= 4096 && mem >= 8 ? 4096 : 2048; caps.room = (mem >= 8 ? 480 : 260) * 1048576; caps.dead = typeof OffscreenCanvas === "undefined"; caps.sharp = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const line = navigator.connection || {}; caps.big = small || line.saveData || /2g/.test(line.effectiveType || "") || !caps.pack || typeof OffscreenCanvas === "undefined" ? 0 : most >= 4096 && mem >= 8 ? 4096 : 2048; caps.room = (mem >= 8 ? 480 : 260) * 1048576; caps.dead = typeof OffscreenCanvas === "undefined"; caps.sharp = Math.min(4, renderer.capabilities.getMaxAnisotropy());
 }
 const setOf = (name) => { let s = live.get(name); if (!s) { const i = SETS[name]; live.set(name, s = { name, ...i, uses: [], level: 0, want: 0, busy: false, seen: 0, bytes: 0, tex: null }); } return s; };
 const packed = (levels, format, plain, srgb) => {
@@ -169,25 +169,27 @@ let sheet = null;
 export function decalSheet() {
   if (sheet) return sheet; const clear = new THREE.DataTexture(new Uint8Array([128, 128, 128, 0]), 1, 1); clear.colorSpace = THREE.SRGBColorSpace; clear.needsUpdate = true; const all = []; let asked = false;
   return (sheet = { colour: clear, relief: LEVEL, wear: (m) => all.push(m), async load() {
-    if (asked || caps.dead) return; asked = true; const f = (k) => `${base}decals-${k}.webp?v=${V}`, big = !!caps.big, r = await ask({ colour: f(big ? "c" : "cs"), alpha: f(big ? "a" : "as"), size: big ? caps.big : 1024, ways: f("n"), pack: caps.pack }, 0); if (r.bad) return console.warn("decals", r.bad);
+    if (asked || caps.dead) return; asked = true; const f = (k) => `${base}decals-${k}.webp?v=${V}f`, big = !!caps.big, r = await ask({ colour: f(big ? "c" : "cs"), alpha: f(big ? "a" : "as"), size: big ? caps.big : 1024, ways: f("n"), pack: caps.pack }, 0); if (r.bad) return console.warn("decals", r.bad);
     const c = packed(r.colour, THREE.RGBA_BPTC_Format, 0, true), n = packed(r.normal, THREE.RED_GREEN_RGTC2_Format); sheet.mb = [...r.colour, ...r.normal].reduce((a, l) => a + l.data.byteLength, 0) / 1048576; await frame(() => card.initTexture(c)); await frame(() => card.initTexture(n)); await frame(() => { sheet.colour = c; sheet.relief = n; for (const m of all) { if (m.emissiveMap) m.emissiveMap = c; m.map = c; m.normalMap = n; } });
   } });
 }
 // boxed: a finish on something that has no picture and no uv of its own: it is laid on from whichever way a face looks, at true size
-export function boxed(m, name, { relief = 1, tint = 1, near, far } = {}) {
+// long: for boxes of timber: the grain runs along each one, and no two show the same piece of it
+export function boxed(m, name, { relief = 1, tint = 1, near, far, long = false } = {}) {
   const s = setOf(name), u = { bMap: { value: WHITE }, bNor: { value: LEVEL }, bSize: { value: new THREE.Vector4(1 / s.m[0], 1 / s.m[1], relief, 0) }, bMean: { value: new THREE.Vector3(1, 1, 1) } };
   const was = m.onBeforeCompile, key = Object.hasOwn(m, "customProgramCacheKey") ? m.customProgramCacheKey : () => was.toString().length + was.toString().slice(0, 60);
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r); Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vBx, vBn;").replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 b = vec4( transformed, 1.0 ); vec3 n = objectNormal;\n#ifdef USE_INSTANCING\nb = instanceMatrix * b; n = mat3( instanceMatrix ) * n;\n#endif\nvBx = b.xyz; vBn = n; }");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vBx, vBn; uniform sampler2D bMap, bNor; uniform vec4 bSize; uniform vec3 bMean; vec2 bQ; vec3 bA; uniform mat4 modelViewMatrix;")
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vBx, vBn; varying vec3 vBl;").replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 b = vec4( transformed, 1.0 ); vec3 n = objectNormal;\n#ifdef USE_INSTANCING\nb = instanceMatrix * b; n = mat3( instanceMatrix ) * n;\n#endif\nvBx = b.xyz; vBn = n; vBl = vec3( 0.0 );\n#if defined( USE_INSTANCING ) && defined( BLONG )\nfloat hy = length( instanceMatrix[ 1 ].xyz ); vBl = vec3( step( hy, max( length( instanceMatrix[ 0 ].xyz ), length( instanceMatrix[ 2 ].xyz ) ) ), fract( instanceMatrix[ 3 ].xz * 7.13 + instanceMatrix[ 3 ].y * 3.7 ) );\n#endif\n}");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vBx, vBn; varying vec3 vBl; uniform sampler2D bMap, bNor; uniform vec4 bSize; uniform vec3 bMean; vec2 bQ, bDx, bDy; float bNear; vec3 bA; uniform mat4 modelViewMatrix;")
       .replace("#include <map_fragment>", `#include <map_fragment>
-bA = abs( vBn ); bA = bA.y >= max( bA.x, bA.z ) ? vec3( 0.0, 1.0, 0.0 ) : bA.x > bA.z ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 ); bQ = ( bA.y * vBx.xz + bA.x * vBx.zy + bA.z * vBx.xy ) * bSize.xy;
-diffuseColor.rgb *= mix( vec3( 1.0 ), texture2D( bMap, bQ ).rgb * bMean, ${tint.toFixed(2)} );`)
+bA = abs( vBn ); bA = bA.y >= max( bA.x, bA.z ) ? vec3( 0.0, 1.0, 0.0 ) : bA.x > bA.z ? vec3( 1.0, 0.0, 0.0 ) : vec3( 0.0, 0.0, 1.0 ); bQ = ( bA.y * vBx.xz + bA.x * vBx.zy + bA.z * vBx.xy ); bQ = mix( bQ, bQ.yx, step( 0.5, vBl.x ) ) * bSize.xy + vBl.yz;
+bNear = 1.0 - smoothstep( 22.0, 30.0, length( vViewPosition ) ); bDx = dFdx( bQ ); bDy = dFdy( bQ );   // past 30 m the grain is finer than a dot: nothing is read
+if ( bNear > 0.0 ) diffuseColor.rgb *= mix( vec3( 1.0 ), textureGrad( bMap, bQ, bDx, bDy ).rgb * bMean, ${tint.toFixed(2)} * bNear );${long ? "\ndiffuseColor.rgb *= 0.74 + 0.42 * fract( dot( vBl.yz, vec2( 17.3, 9.1 ) ) );" : ""}`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-{ vec2 b = ( texture2D( bNor, bQ ).xy * 2.0 - 1.0 ) * bSize.z; mat3 M = mat3( modelViewMatrix ); normal = normalize( normal + M * ( b.x * vec3( bA.y + bA.z, 0.0, bA.x ) + b.y * vec3( 0.0, bA.x + bA.z, bA.y ) ) ); }`);
+if ( bNear > 0.0 ) { vec2 b = ( textureGrad( bNor, bQ, bDx, bDy ).xy * 2.0 - 1.0 ) * bSize.z * bNear; mat3 M = mat3( modelViewMatrix ); normal = normalize( normal + M * ( b.x * vec3( bA.y + bA.z, 0.0, bA.x ) + b.y * vec3( 0.0, bA.x + bA.z, bA.y ) ) ); }`);
   };
-  m.customProgramCacheKey = () => key.call(m) + "boxed" + tint; watch(m, [s], { near, far });
+  if (long) (m.defines ||= {}).BLONG = ""; m.customProgramCacheKey = () => key.call(m) + "boxed" + tint; watch(m, [s], { near, far });
   s.uses.push((_, t) => { u.bMap.value = t.colour; u.bNor.value = t.normal; u.bMean.value.set(1 / s.mean[0], 1 / s.mean[1], 1 / s.mean[2]); }); if (s.tex) s.uses.at(-1)(s, s.tex);
   return m;
 }

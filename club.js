@@ -5,9 +5,9 @@
 // The look follows the project's own pictures of the gym and the co-working space. What the sheet does not give is indicative:
 // heights of rooms and furniture, colours, lamps, the make of the machines, and what stands on the tables.
 import * as THREE from "./vendor/three.module.min.js";
-import { Decals } from "./decal.js?v=1";
-import { fine, boxed } from "./finish.js?v=1";
-import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=2";
+import { Decals } from "./decal.js?v=3";
+import { fine, boxed } from "./finish.js?v=3";
+import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=4";
 
 // points read on the sheet's two halves, in metres from the middle of the tower's plan
 const N = (x, y) => [x * 0.012708 - 13.677, y * 0.012708 - 16.421], S = (x, y) => [x * 0.012061 - 13.677, y * 0.012061 + 3.478], n = 0.012708, s = 0.012061;

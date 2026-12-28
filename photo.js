@@ -101,7 +101,7 @@ export function createPhoto(root) {
 
   let vw = 1, vh = 1, W = 1, H = 1;
   function resize() {
-    vw = innerWidth; vh = innerHeight;
+    vw = root.clientWidth || innerWidth; vh = root.clientHeight || innerHeight;
     const s = Math.max(vw / 16, vh / 9);
     W = 16 * s; H = 9 * s;
     fanX = Math.min(1, (1.111 * vw) / W); fanY = Math.min(1, vh / H); last.dir = 0;

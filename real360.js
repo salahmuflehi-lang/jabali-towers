@@ -1,3 +1,7 @@
+// RENDERS: the 360 degree renders are out (28 December 2026): they showed an older state of the model. Their spots stay, as places
+// one press on a sign away, in the live 3D. If new pictures are ever made, put them in media/real/ and set this to true.
+export const RENDERS = false;
+
 // The realistic rooms of the walk inside: AI renders of the 3D model, made as 360 degree pictures from spots in each
 // type of home. The walk shows a glowing ring on the floor at each spot; a visitor who stops on one sees the 3D room
 // turn into the rendered one, lined up with it, and walks out of it back into the model.
@@ -10,11 +14,10 @@ import * as THREE from "./vendor/three.module.min.js";
 // measured as atan2(dx, -dz); name: the room, as a text key; pic: whose picture it uses, if not its own; flip: mirrored
 export const REAL = {
   "1:studio": [
-    // Off until rendered again: these three pictures show the studio before it was furnished to sheet A-806.
-    // { id: "studio", name: "rStudio", pos: [-11.84, -14.97], yaw: -2.518 },
+    { id: "studio", name: "rStudio", pos: [-11.84, -14.97], yaw: -2.518 },
     { id: "studio-bath", name: "rBath", pos: [-10.52, -16.83], yaw: 1.612 },
-    // { id: "studio-balcony", name: "rBalcony", pos: [-14.26, -9.69], yaw: -2.712 },
-    // { id: "studio-kitchen", name: "rKitchen", pos: [-11.91, -16.98], yaw: 0.471, look: -1.85 },
+    { id: "studio-balcony", name: "rBalcony", pos: [-14.26, -9.69], yaw: -2.712 },
+    { id: "studio-kitchen", name: "rKitchen", pos: [-11.91, -16.98], yaw: 0.471, look: -1.85 },
   ],
   "1:1br": [
     { id: "living", name: "rLiving", pos: [5.6, -26.5], yaw: 2.271 },
@@ -87,6 +90,8 @@ REAL.plaza = [
   { id: "gf-benches", name: "rBench", pos: [30.5, 8.5], yaw: -1.961, out: true },
 ];
 
+if (!RENDERS) for (const spots of Object.values(REAL)) for (const s of spots) s.plain = true;
+
 // every spot of a tower's floor, whichever home it is in
 export const realOf = (tower) => Object.keys(REAL).filter((k) => k === tower || k.startsWith(tower + ":")).flatMap((k) => REAL[k].map((s) => ({ ...s, home: k })));
 
@@ -104,12 +109,3 @@ export function realPic(spot, maxSize) {
 }
 // how the light changes on an outdoor spot's picture through the day
 export const realGlow = (spot) => new Promise((ok, no) => new THREE.TextureLoader().load(`media/real/${spot.id}-light.jpg?v=6`, (t) => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; ok(t); }, undefined, no));
-
-// From above: the same kind of render, seen from straight overhead (made by render360/overhead.mjs). t0 and t1 are one floor of a
-// tower, w by h metres round its middle; site is the podium and the ground floor together, round x and z.
-export const TOP = { t0: { w: 35.4, h: 40.8 }, t1: { w: 35.4, h: 40.8 }, site: { w: 131, h: 105, x: 25.4, z: -3 } };
-const pic = (url, setup) => new Promise((ok, no) => new THREE.TextureLoader().load(url, (t) => { setup(t); (t.image.decode?.() ?? Promise.resolve()).catch(() => {}).then(() => ok(t)); }, undefined, no));
-export const topPic = (name) => Promise.all([
-  pic(`media/real/top-${name}.jpg?v=1`, (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }),
-  pic(`media/real/top-${name}-light.jpg?v=1`, (t) => { t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }),
-]);

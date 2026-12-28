@@ -151,15 +151,16 @@ export function tracedLight(name, info, { glows, day, eve }) {
           precision highp sampler3D; varying vec3 vRoom, vFaces; uniform sampler3D rVolD, rVolL; uniform sampler2D rFloor; uniform vec3 rFrom, rSize; uniform float rNy, rOn; uniform vec2 rMix;
           vec3 rWay( vec3 q, float way ) { vec3 u = vec3( q.xz, ( way * rNy + clamp( q.y * rNy, 0.5, rNy - 0.5 ) ) / ( 6.0 * rNy ) ); vec3 a = textureLod( rVolD, u, 0.0 ).rgb, b = textureLod( rVolL, u, 0.0 ).rgb; return a * a * rMix.x + b * b * rMix.y; }`)
           .replace("#include <lights_fragment_maps>", THREE.ShaderChunk.lights_fragment_maps.replace("irradiance += lightMapIrradiance;", `
-          if ( rOn > 0.0 ) {
+          float rHere = rOn${info.till ? ` * ( 1.0 - step( vRoom.x, ${info.till[2].toFixed(2)} ) * smoothstep( ${info.till[0].toFixed(2)}, ${info.till[1].toFixed(2)}, vRoom.z ) )` : ""};   // the traced part of the room; beyond it the painted plan serves
+          if ( rHere > 0.0 ) {
             vec3 tN = normalize( vFaces ) * ( gl_FrontFacing ? 1.0 : - 1.0 ), tQ = ( vRoom + tN * 0.24 - rFrom ) / rSize, tW = tN * tN;
             vec3 tE = tW.x * rWay( tQ, tN.x > 0.0 ? 0.0 : 1.0 ) + tW.y * rWay( tQ, tN.y > 0.0 ? 2.0 : 3.0 ) + tW.z * rWay( tQ, tN.z > 0.0 ? 4.0 : 5.0 );
             float tF = step( 0.7, tN.y ) * ( 1.0 - smoothstep( 0.07, 0.13, vRoom.y ) );
             if ( tF > 0.0 ) { vec2 tU = clamp( ( vRoom.xz - rFrom.xz ) / rSize.xz, 0.002, 0.998 ) * vec2( 1.0, 0.5 ); tU.y = clamp( tU.y, 0.002, 0.498 ); vec3 a = textureLod( rFloor, tU, 0.0 ).rgb, b = textureLod( rFloor, tU + vec2( 0.0, 0.5 ), 0.0 ).rgb; tE = mix( tE, a * a * rMix.x + b * b * rMix.y, tF ); }
-            irradiance = mix( irradiance + lightMapIrradiance, irradiance * 0.12 + tE * 3.14159, rOn );
-          } else irradiance += lightMapIrradiance;`).replace("iblIrradiance += getIBLIrradiance( geometryNormal );", "iblIrradiance += getIBLIrradiance( geometryNormal ) * ( 1.0 - 0.85 * rOn );"));
+            irradiance = mix( irradiance + lightMapIrradiance, irradiance * 0.12 + tE * 3.14159, rHere );
+          } else irradiance += lightMapIrradiance;`).replace("iblIrradiance += getIBLIrradiance( geometryNormal );", "iblIrradiance += getIBLIrradiance( geometryNormal ) * ( 1.0 - 0.85 * rHere );"));
       };
-      m.customProgramCacheKey = () => "traced"; return m;
+      m.customProgramCacheKey = () => "traced" + (info.till || ""); return m;
     } };
   return T;
 }

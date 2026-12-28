@@ -4,26 +4,28 @@
 // The page drives it by calling section.set(state) every frame; see app.js.
 //
 // The floor of each tower is the architect's own typical floor (plans.js): its slab edge, glass line, walls, columns,
-// homes, furniture, doors and lifts, from the general arrangement plans (the 3D pieces themselves are modelled in fitout.js). One typical floor stands for every level of its tower;
-// the other levels of the real towers differ, and the page says so.
+// homes, furniture, doors and lifts, from the general arrangement plans (the 3D pieces themselves are modelled in fitout.js). plans.js holds levels 13-19 of the
+// 31-storey tower and 8-16 of the other; every other level has its own plan in plans-levels.js (plan-index.js says which), made ready when a visitor comes to it.
 import * as THREE from "./vendor/three.module.min.js";
-import { finishInit, finishStats, fine, boxed, stack } from "./finish.js?v=1";
+import { finishInit, finishStats, fine, boxed, stack } from "./finish.js?v=3";
 import { buildFrame } from "./frame.js?v=1";
 import { TOWERS as FILM, FH, shell, canvasTex } from "./scene.js?v=2";
 import { PLANS } from "./plans.js";
+import { PLAN_INDEX } from "./plan-index.js?v=1";
 import { withTVs, realDoors, showersOf } from "./tvs.js?v=10";
-import { fitOut, wetRooms } from "./fitout.js?v=23";
+import { fitOutSteps, wetRooms } from "./fitout.js?v=26";
 import { skin, windows, mirrored } from "./facade.js?v=4";
-import { daylightField, daylit, cornerShade, underSlabs } from "./light.js?v=12";
+import { yard as mirrorYard } from "./shopfront.js?v=1";
+import { daylightField, daylightSteps, daylit, cornerShade, underSlabs } from "./light.js?v=13";
 import { softSun, spreadOf, realSky, buildFx, grit, buildWiden } from "./fx.js?v=4";
-import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=34";
+import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=40";
 import { buildRings, buildLens, translucent } from "./optics.js?v=1";
 import { Herd, growTree } from "./grow.js?v=1";
-import { buildClub, CLUB_SPOTS } from "./club.js?v=3";
-import { LOBBY_SPOTS } from "./lobby.js?v=3";
+import { buildClub, CLUB_SPOTS } from "./club.js?v=7";
+import { LOBBY_SPOTS } from "./lobby.js?v=7";
 import { buildLife } from "./life.js?v=16";
 import { floorSigns, outdoorSigns } from "./signs.js?v=1";
-import { REAL, realOf, realPic, realDrop, realGlow, TOP, topPic } from "./real360.js?v=37";
+import { REAL, RENDERS, realOf, realPic, realDrop, realGlow } from "./real360.js?v=39";
 import { LEVELS } from "./levels.js?v=2";
 import { CORNER_B } from "./cornerb.js?v=1";
 import { ELEMENT } from "./element.js?v=1";
@@ -42,11 +44,17 @@ const SLAB = 0.45;                 // thickness of a floor slab
 const WH = 3.4 - SLAB;             // clear wall height: the sheets' homes are 3.4 m floor to floor
 const WT = 0.3;                    // wall thickness
 const CUT_AT = 1.35;               // a plan is cut this far above the floor
+const GCUT = 2.2;                  // and the ground floor this high: over its furniture, under the heads of its doors
 const PX = 40, PAD = 1.5;            // plan textures: pixels per metre, margin in metres
 const crownHi = (i) => Math.max(...(CROWN[i].P || CROWN[i].W.concat(CROWN[i].E)));   // the crown's highest point, from its elevation
 const HTOP = Math.max(...TOWERS.map((t, i) => crownHi(i))) + 2;   // the cut ends above the taller crown
 const POCHE = "#4a2a16";
-export const TINT = { studio: "#cfe2dc", "1br": "#f6dfc2", "2br": "#ebe0a9", "3br": "#eec6b1" };   // one soft colour per home type
+export const TINT = { studio: "#cfe2dc", "1br": "#f6dfc2", "2br": "#ebe0a9", "3br": "#eec6b1", duplex: "#d9d3ea", penthouse: "#f3d9a4", office: "#d5dde3" };   // one soft colour per home type
+// which plan a floor of a tower has: one of plan-index.js, or "base", the plan of plans.js
+const planAt = (i, floor) => PLAN_INDEX.find((e) => e.t === i && floor - 5 >= e.from && floor - 5 <= e.to && (floor - 5 - e.from) % e.step === 0)?.id || "base";
+const typesAt = (i, floor) => PLAN_INDEX.find((e) => e.id === planAt(i, floor))?.types || PLANS[i].units.map((u) => u.type);
+const glassAt = (i, floor) => PLAN_INDEX.find((e) => e.id === planAt(i, floor))?.glass;   // the glass line of a floor, where it is not the usual one
+const runSteps = (g) => { let r; while (!(r = g.next()).done); return r.value; };
 const rnd = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -96,7 +104,24 @@ const inPoly = (poly, x, z) => {
 function layout(t) {
   const P = t.plan;
   if (!P.open) P.open = openDoors(P);
-  return { edge: P.edge, glass: P.glass, core: P.core, units: P.units, walls: P.open.walls, pieces: withTVs(P.pieces, PLANS.indexOf(P)), showers: showersOf(PLANS.indexOf(P)), doors: realDoors(P.open.doors, PLANS.indexOf(P)), lifts: P.lifts, fins: P.fins };
+  return { edge: P.edge, glass: P.glass, core: P.core, units: P.units, walls: P.open.walls, pieces: withTVs(P.pieces, PLANS.indexOf(P)), showers: showersOf(PLANS.indexOf(P)), doors: realDoors(P.open.doors, PLANS.indexOf(P)), lifts: P.lifts, fins: P.fins, furn: P.furn };
+}
+// a level with a plan of its own (plans-levels.js). What it leaves out is the same on every level: the concrete core, its doors and the lifts.
+const CORES = [[-5.63, -5.44, 6.2, 6.68], [-5.57, -8.15, 6.2, 3.92]], MATES = { b24: ["b25", 1], b25: ["b24", -1] };   // the two halves of the duplex homes, and how many floors away the other is
+function levelLayout(t, id, all) {
+  const C = CORES[TOWERS.indexOf(t)], B = layout(t), e = all[id], up = id === "b24" ? all.b25 : e;
+  const walls = B.walls.map(([a, b, c, d]) => [Math.max(a, C[0]), Math.max(b, C[1]), Math.min(c, C[2]), Math.min(d, C[3])]).filter(([a, b, c, d]) => c - a > 0.02 && d - b > 0.02).concat(e.walls);
+  const doors = B.doors.filter(([a, b, c, d]) => { const x = (a + c) / 2, z = (b + d) / 2; return x > C[0] + 0.1 && x < C[2] + 0.05 && z > C[1] - 0.05 && z < C[3] + 0.05; }).concat(e.doors);
+  // a home that goes all round the concrete core: the core is cut out of its outline
+  const mx = (C[0] + C[2]) / 2, mz = (C[1] + C[3]) / 2, units = e.units.map((u) => { if (!inPoly(u.poly, mx, mz)) return u; const n = u.poly.reduce((b, p, i) => (Math.hypot(p[0] - C[0], p[1] - C[1]) < Math.hypot(u.poly[b][0] - C[0], u.poly[b][1] - C[1]) ? i : b), 0), hole = [[C[0], C[1]], [C[2], C[1]], [C[2], C[3]], [C[0], C[3]], [C[0], C[1]]]; return { ...u, outer: u.poly, poly: [...u.poly.slice(0, n + 1), ...hole, ...u.poly.slice(n)] }; });
+  const L = { id, coreBox: C, edge: e.edge, glass: e.glass, core: B.core, units, walls, doors, pieces: e.pieces, showers: e.showers, lifts: B.lifts, fins: [], furn: `media/plan-${id}-lines.png`, img: e.img };
+  if (MATES[id]) {   // what is open between the two floors of the duplexes: the double-height rooms and the stairs
+    const open = up.voids.concat(up.pieces.filter(([k]) => k === "stairdn").map(([, x, z, w, d]) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2]));
+    if (id === "b24") L.over = open; else { L.under = open; L.voids = up.voids; L.fences = up.fences; }
+    // each stair's way in: where it starts on this floor, and the way out of it
+    L.stairs = e.pieces.filter(([k]) => k === "stair" || k === "stairdn").map(([k, x, z, w, d, back, half]) => { const o = [[0, -1], [1, 0], [0, 1], [-1, 0]][back], q = half === "b" ? 0.25 : -0.25, wide = o[0] ? d : w; return { go: k === "stair" ? 1 : -1, x: x + (o[0] * w) / 2 + (o[0] ? 0 : q * w), z: z + (o[1] * d) / 2 + (o[0] ? q * d : 0), out: o, half: wide / 4, rect: [x - w / 2, z - d / 2, x + w / 2, z + d / 2] }; });
+  }
+  return L;
 }
 // Corrections read off the architect's sheets by hand (plans/work/overlay.py lays the walls and doors over the sheet).
 // The plan reading took some symbols for walls (an entrance arrow, an open leaf, a shower head), took shower screens,
@@ -281,7 +306,7 @@ function floorFinish(m, kinds, glass, place) {
       .replace("#include <map_fragment>", `#include <map_fragment>
 { vec2 q = jW.xz - jPlace.xy; q = vec2( q.x * jPlace.z - q.y * jPlace.w, q.x * jPlace.w + q.y * jPlace.z );
   vec2 dx = dFdx( q ), dy = dFdy( q ); vec3 k = texture2D( fKind, vMapUv ).rgb, c; vec2 fS; float fL;
-  if ( q.x < fGlass.x || q.y < fGlass.y || q.x > fGlass.z || q.y > fGlass.w ) { c = textureGrad( f_salmon, q / s_salmon, dx / s_salmon, dy / s_salmon ).rgb; fGloss = 1.25; fS = s_salmon; fL = 4.0; }
+  if ( q.x < fGlass.x || q.y < fGlass.y || q.x > fGlass.z || q.y > fGlass.w || ( k.r > 0.5 && k.b > 0.5 ) ) { c = textureGrad( f_salmon, q / s_salmon, dx / s_salmon, dy / s_salmon ).rgb; fGloss = 1.25; fS = s_salmon; fL = 4.0; }
   else if ( k.b > 0.5 ) { c = textureGrad( f_bath, q / s_bath, dx / s_bath, dy / s_bath ).rgb; fGloss = 0.6; fS = s_bath; fL = 2.0; }
   else if ( k.g > 0.5 ) { c = textureGrad( f_oak, q / s_oak, dx / s_oak, dy / s_oak ).rgb; fGloss = 0.95 - c.r * 0.5; fS = s_oak; fL = 1.0; }
   else if ( k.r > 0.5 ) { c = textureGrad( f_plank, q / s_plank, dx / s_plank, dy / s_plank ).rgb; fGloss = 1.05 - c.r * 0.5; fS = s_plank; fL = 0.0; }
@@ -295,7 +320,7 @@ function floorFinish(m, kinds, glass, place) {
 }
 
 // The three drawings of a floor: what is on the floor, what the cut goes through, and one highlight per home type.
-function planTextures(t, L) {
+function* planTextures(t, L) {
   const hw = t.w / 2, hd = t.d / 2;
   const sheet = (k, draw) => canvasTex(Math.round((t.w + 2 * PAD) * PX * k), Math.round((t.d + 2 * PAD) * PX * k), (g) => { frame(g, k); draw(g); });
   const frame = (g, k) => g.setTransform(PX * k, 0, 0, PX * k, (hw + PAD) * PX * k, (hd + PAD) * PX * k);
@@ -326,13 +351,15 @@ function planTextures(t, L) {
     g.beginPath(); for (const pts of [grow(L.edge, 4), L.glass]) { pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); }
     g.fillStyle = "#fff"; g.fill("evenodd");   // the balconies are open to the sky
   });
-  // which finish lies where: red the homes' planks, green the one-bedroom homes' oak, blue the bathrooms, black the lobbies
+  yield;
+  // which finish lies where: red the homes' planks, green the oak of the "Organic" homes, blue the bathrooms, black the lobbies, and red with blue what lies outside the glass
   const kinds = sheet(fk * 0.6, (g) => {
     all(g, "#000");
-    for (const u of L.units) { path(g, u.poly); g.fillStyle = g.strokeStyle = u.type === "1br" ? "#0f0" : "#f00"; g.fill(); }
+    for (const u of L.units) { path(g, u.poly); g.fillStyle = g.strokeStyle = /^(1br|duplex|penthouse)$/.test(u.type) ? "#0f0" : "#f00"; g.fill(); }
     g.fillStyle = "#00f"; for (const [a, b, c, d] of wet.runs) g.fillRect(a - 0.07, b - 0.07, c - a + 0.14, d - b + 0.14);
+    if (L.glass.length > 4) { g.beginPath(); g.rect(-hw - 1.5, -hd - 1.5, t.w + 3, t.d + 3); L.glass.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fillStyle = "#f0f"; g.fill("evenodd"); }
   });
-  kinds.colorSpace = THREE.NoColorSpace;
+  yield; kinds.colorSpace = THREE.NoColorSpace;
   // the architect's own drawing of the furniture and fittings lies over the floor as a sheet of its own, so it can be
   // taken away when a visitor walks the floor among the furniture itself
   const lines = sheet(fk, (g) => {
@@ -342,8 +369,8 @@ function planTextures(t, L) {
     for (const u of L.units) { path(g, u.poly); g.stroke(); }
   });
   const img = new Image();
-  img.onload = () => { const g = lines.image.getContext("2d"); frame(g, fk); g.drawImage(img, -hw, -hd, t.w, t.d); lines.needsUpdate = true; };
-  img.src = t.plan.furn;
+  img.onload = () => { const g = lines.image.getContext("2d"); frame(g, fk); g.drawImage(img, ...(L.img || [-hw, -hd, t.w, t.d])); if (L.coreBox) { const [a, b, c, d] = L.coreBox; g.clearRect(a + 0.1, b + 0.1, c - a - 0.2, d - b - 0.2); } lines.needsUpdate = true; };
+  img.src = L.furn; yield;
 
   const wall = sheet(0.75, (g) => {
     g.fillStyle = POCHE;
@@ -351,6 +378,7 @@ function planTextures(t, L) {
     g.strokeStyle = "#31454f"; g.lineWidth = 0.2; path(g, L.glass); g.stroke();                              // the glass wall behind the balconies
   });
 
+  yield;
   // the ceiling, seen when walking: painted pure white as scheduled, and in the studios the textured grey-beige paint of
   // their schedule. The shade along the walls and the small lights set into it are this site's own (indicative).
   const ceil = sheet(0.6, (g) => {
@@ -378,11 +406,12 @@ function planTextures(t, L) {
     }
   });
 
+  yield;
   const pick = {};
-  for (const type of Object.keys(TINT)) pick[type] = sheet(0.4, (g) => {
+  for (const type of new Set(L.units.map((u) => u.type))) pick[type] = sheet(0.4, (g) => {
     path(g, L.edge); g.clip();
     for (const u of L.units) if (u.type === type) {
-      path(g, u.poly); g.fillStyle = "rgba(240,150,70,.6)"; g.fill();
+      path(g, u.poly); g.fillStyle = "rgba(240,150,70,.6)"; g.fill(); if (u.outer) path(g, u.outer);
       g.strokeStyle = "#ffe0b4"; g.lineWidth = 0.2; g.stroke();
     }
   });
@@ -548,6 +577,9 @@ export function createSection(canvas, shade) {
   // so walking never stutters.
   const roomRT = new THREE.WebGLCubeRenderTarget(small ? 128 : 256, { type: THREE.HalfFloatType }), room = new THREE.CubeCamera(0.1, 2600, roomRT), roomAt = new THREE.Vector3(1e9, 0, 0), lastEye = new THREE.Vector3();
   let roomSide = -1, roomReady = false;
+  // what the fronts round the court mirror: the same kind of picture, taken once from the middle of the plaza (and again after dark)
+  const yardRT = new THREE.WebGLCubeRenderTarget(small ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), yardCam = new THREE.CubeCamera(0.3, 2600, yardRT);
+  let yardSide = -1, yardNight = -1;
   const hemi = new THREE.HemisphereLight("#fff3e2", "#6b4a3a", 0.3);   // kept low, so the sun and its shadows shape the model
   scene.add(hemi);
   const groundOut = new THREE.Color("#6b4a3a"), groundIn = new THREE.Color("#d3c8bb");
@@ -587,7 +619,7 @@ export function createSection(canvas, shade) {
   const lit = (m) => { m.castShadow = m.receiveShadow = true; return m; };
   const clipped = (o) => glowing(new THREE.MeshStandardMaterial({ clippingPlanes: [cut], clipShadows: true, envMapIntensity: 0.2, ...o }));
 
-  const cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);     // keeps what is below the cut
+  const treeCut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);     // keeps what is below the cut
   const above = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);    // keeps what is above it (the ghost of the rest)
   const dummy = new THREE.Object3D();
 
@@ -726,24 +758,6 @@ export function createSection(canvas, shade) {
         vec3 d = pow(texture2D(realLight, q).rgb, vec3(2.2)) * 6.0, n = pow(texture2D(realLight, q + vec2(0.0, 0.5)).rgb, vec3(2.2)) * 6.0;
         vec3 k = realNight < 0.5 ? mix(vec3(1.0), d, realNight * 2.0) : mix(d, n, realNight * 2.0 - 1.0);
         diffuseColor.rgb = max(vec3(0.0), (diffuseColor.rgb + 0.004) * k - 0.004);`;
-  // a rendered floor, or the whole site, seen from straight above: a flat picture laid over the model, at the height of the cut, once
-  // the camera looks straight down. ease: metres over which its border melts into the ground around
-  function overhead(geometry, name, ease) {
-    const light = { value: null }, m = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
-    m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { realNight, realLight: light });
-      sh.fragmentShader = "uniform float realNight; uniform sampler2D realLight;\n" + sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
-      if (realNight > 0.0) { ${timeOfDay} }
-      ${ease ? `vec2 e = min(vMapUv, 1.0 - vMapUv) * vec2(${TOP[name].w.toFixed(1)}, ${TOP[name].h.toFixed(1)}); diffuseColor.a *= smoothstep(0.0, ${ease.toFixed(1)}, min(e.x, e.y));` : ""}`);
-    };
-    m.customProgramCacheKey = () => "overhead" + name;
-    const mesh = new THREE.Mesh(geometry, m); mesh.name = "overhead"; mesh.renderOrder = 2; mesh.visible = false; mesh.frustumCulled = false;
-    let asked = false, k = 0;
-    return { mesh, show(want, on, dt) {   // want: fetch it; on: how much of it is to be seen
-      if (want && !asked) { asked = true; topPic(name).then(([t, l]) => { m.map = t; light.value = l; m.needsUpdate = true; renderer.initTexture(t); }).catch(() => (asked = false)); }
-      k = m.map ? clamp(k + dt / 0.6) : 0; m.opacity = on * smooth(k); mesh.visible = m.opacity > 0.004; return m.opacity;
-    } };
-  }
   realBall.material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { realNight, realOpen, realLit, realLight, realTime, realAlive, realOut: { value: outRT.texture }, realFar: { value: realFar.texture }, realDeep, realOff, realUv });
     sh.vertexShader = "varying vec3 vDir;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vDir = (modelMatrix * vec4(position, 0.0)).xyz;");
@@ -842,12 +856,12 @@ export function createSection(canvas, shade) {
     return grow(t.plan.glass, 0.25).map(([x, z]) => [t.x + x * c + z * s, t.z - x * s + z * c]);
   });
   // each tower's plan within its glass, drawn small as seen from above: tells the light in the air (fx.js) what is indoors
-  const indoors = TOWERS.map((t) => {
-    const c = Math.cos(t.rot), s = Math.sin(t.rot), ring = grow(t.plan.glass, -0.12).map(([x, z]) => [t.x + x * c + z * s, t.z - x * s + z * c]), X = ring.map((q) => q[0]), Z = ring.map((q) => q[1]), x0 = Math.min(...X) - 1, z0 = Math.min(...Z) - 1, w = Math.max(...X) + 1 - x0, d = Math.max(...Z) + 1 - z0;
+  const indoorsOf = (t, glass) => {
+    const c = Math.cos(t.rot), s = Math.sin(t.rot), ring = grow(glass, -0.12).map(([x, z]) => [t.x + x * c + z * s, t.z - x * s + z * c]), X = ring.map((q) => q[0]), Z = ring.map((q) => q[1]), x0 = Math.min(...X) - 1, z0 = Math.min(...Z) - 1, w = Math.max(...X) + 1 - x0, d = Math.max(...Z) + 1 - z0;
     const map = canvasTex(512, 512, (g) => { g.fillStyle = "#000"; g.fillRect(0, 0, 512, 512); g.fillStyle = "#fff"; g.beginPath(); ring.forEach(([x, z], i) => g[i ? "lineTo" : "moveTo"]((x - x0) / w * 512, (z - z0) / d * 512)); g.fill(); });
     map.flipY = false; map.colorSpace = THREE.NoColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter; map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping; return { map, box: new THREE.Vector4(x0, z0, w, d) };
-  });
-  const treeMat = translucent(clipped({ vertexColors: true, roughness: 1, map: leafTex(), alphaTest: 0.42, side: THREE.DoubleSide }));
+  }, indoors = TOWERS.map((t) => indoorsOf(t, t.plan.glass));
+  const treeMat = translucent(clipped({ clippingPlanes: [treeCut], vertexColors: true, roughness: 1, map: leafTex(), alphaTest: 0.42, side: THREE.DoubleSide }));
   const corner = cornerShade(renderer, small), rich = buildFx({ renderer, scene, sun, corner, small, still: noMotion });
   const podium = buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, poche: POCHE, small, holes, wet: rich.wet });
   scene.add(podium.group, podium.caps);
@@ -863,11 +877,7 @@ export function createSection(canvas, shade) {
   // The ground floor, with its court, is walked the same way: `yard` is whichever of the two the visitor is on.
   const deck = podium.deck, plaza = podium.plaza; let yard = deck;
   REAL["plaza:lobby"] = LOBBY_SPOTS.map((q, i) => ({ id: q.id, name: q.name, pos: q.at, yaw: Math.PI - q.a, plain: true, out: true, link: i ? "" : "plaza" }));
-  const siteTop = overhead((() => {   // open over the residents' floor of the 20-storey tower: the picture was made before its rooms were built, so the model itself shows there
-    const t = TOWERS[1], c = Math.cos(t.rot), q = Math.sin(t.rot), { w, h, x, z } = TOP.site, grow = 1.012;
-    const hole = PLANS[1].glass.map(([a, b]) => [t.x + (a * c + b * q) * grow - x, t.z + (-a * q + b * c) * grow - z]);
-    return plate([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]], (a, b) => [a / w + 0.5, 0.5 - b / h], [hole]);
-  })(), "site", 9); siteTop.mesh.position.set(TOP.site.x, 0, TOP.site.z); scene.add(siteTop.mesh); let siteK = 0; const towerGroups = [];
+  const towerGroups = [];
   const towerOff = (x, z) => Math.min(...TOWERS.map((t) => { const dx = x - t.x, dz = z - t.z, c = Math.cos(t.rot), n = Math.sin(t.rot); return edgeDist(t, dx * c - dz * n, dx * n + dz * c); }));
   const edgeGlow = (place, tagAt) => {
     const all = new THREE.Group(), Y = place.y;
@@ -932,15 +942,15 @@ export function createSection(canvas, shade) {
   const dayK = { value: 0 };
 
   const towers = TOWERS.map((t) => {
-    const L = layout(t), H = t.H, tex = planTextures(t, L), hw = t.w / 2, hd = t.d / 2;
+    const L = layout(t), H = t.H, tex = runSteps(planTextures(t, L)), hw = t.w / 2, hd = t.d / 2, ti = TOWERS.indexOf(t);
     const field = daylightField(L, t.w, t.d, PAD), place = new THREE.Vector4(t.x, t.z, Math.cos(t.rot), Math.sin(t.rot)), lightOf = (m) => daylit(m, field, place, dayK);
     // each tower has its own cutting plane, so one can be opened at a floor while the other stands whole beside it
     const tcut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), tabove = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     const own = (m) => { const c = m.clone(); c.clippingPlanes = [tcut]; return c; };
-    const clipped = (o) => lightOf(glowing(new THREE.MeshStandardMaterial({ clippingPlanes: [tcut], clipShadows: true, envMapIntensity: 0.2, ...o })));
+    const clippedIn = (light) => (o) => light(glowing(new THREE.MeshStandardMaterial({ clippingPlanes: [tcut], clipShadows: true, envMapIntensity: 0.2, ...o }))), clipped = clippedIn(lightOf);
     const metal = { bump: 0.00025, size: 0.12, rough: 0.07, tone: 0.045, small }, clad = { bump: 0.0022, size: 0.8, deep: 0.004, rough: 0.09, tone: 0.05, bevel: 0.012, small };   // powder coat has the faintest orange peel; the cladding a trowelled one, 2 mm high (facade.js)
-    const stone = skin(own(stoneAll), { bump: 0.0014, tone: 0.03, bevel: 0.015, small }), tile = skin(own(tileAll), { bump: 0.0006, size: 0.5, tone: 0.04, small }), terracotta = skin(own(terracottaAll), clad), railMat = skin(own(railAll), { ...metal, cut: true }), copper = skin(own(copperAll), { ...metal, bevel: 0.005 }), under = skin(own(underAll), { bump: 0.0008, tone: 0.02, small }), wallMat = lightOf(own(wallAll)), linerMat = own(linerAll), plantMat = own(plantAll);
-    if (!small) { for (const m of [stone, terracotta, under]) boxed(m, "stucco", { tint: 0.6, near: 5, far: 22 }); fine(tile, "salmon", { own: true, near: 5, far: 22 }); boxed(wallMat, "plaster", { relief: 0.7, tint: 0.25, near: 4.5, far: 22 }); }   // close to: trowelled plaster, the salmon tiles, the painted walls
+    const stone = skin(own(stoneAll), { bump: 0.0014, tone: 0.03, bevel: 0.015, small }), tile = skin(own(tileAll), { bump: 0.0006, size: 0.5, tone: 0.04, small }), terracotta = skin(own(terracottaAll), clad), railMat = skin(own(railAll), { ...metal, cut: true }), copper = skin(own(copperAll), { ...metal, bevel: 0.005 }), under = skin(own(underAll), { bump: 0.0008, tone: 0.02, small }), linerMat = own(linerAll), plantMat = own(plantAll);
+    if (!small) { for (const m of [stone, terracotta, under]) boxed(m, "stucco", { tint: 0.6, near: 5, far: 22 }); fine(tile, "salmon", { own: true, near: 5, far: 22 }); }   // close to: trowelled plaster, the salmon tiles, the painted walls
     const g = new THREE.Group();
     g.position.set(t.x, 0, t.z); g.rotation.y = t.rot;
     scene.add(g); towerGroups.push(g);
@@ -956,7 +966,9 @@ export function createSection(canvas, shade) {
     // from +7.00: the podium's ground storey, with its restaurants, runs under the tower. On the 20-storey tower level 1 is the
     // residents' floor (club.js), with rooms and clear glass of its own; seen from far off the plain glass stands in for it (clubFar)
     const isClub = t === TOWERS[1], y1 = t.ys[6], y2 = t.ys[7] - SLAB;
-    const glassWall = lit(new THREE.Mesh(isClub ? mergeAll([shell(glassRing, 7, y1 - 0.08), shell(glassRing, y2, H - SLAB)]) : shell(glassRing, 7, H - SLAB), glassMat));
+    const panes = isClub ? [shell(glassRing, 7, y1 - 0.08)] : [];   // the top levels stand further in, on glass lines of their own
+    for (let k = 7, from = isClub ? y2 : 7; k <= t.floors; k++) { const line = glassAt(ti, k) || glassRing, next = k < t.floors ? glassAt(ti, k + 1) || glassRing : null; if (next === line) continue; const to = (k < t.floors ? t.ys[k + 1] : H) - SLAB; panes.push(shell(line, from, to)); from = to; }
+    const glassWall = lit(new THREE.Mesh(panes.length > 1 ? mergeAll(panes) : panes[0], glassMat));
     let club = null;
     if (isClub) {
       const far = new THREE.Mesh(shell(glassRing, y1 - 0.08, y2), glassMat); far.receiveShadow = true; far.userData.far = far.userData.unseen = true; g.add(far);
@@ -975,18 +987,18 @@ export function createSection(canvas, shade) {
     const slabOf = new Map(), ringAt = (k) => { if (k > kTop) return roofRing; const r = lineAt(k); if (!slabOf.has(r)) slabOf.set(r, grow(r, -RAIL.out)); return slabOf.get(r); };   // the slab edge, 70 mm inside it
     // the roof's slab has the crown's own line, just inside the screen that hangs past it
     const CR = CROWN[TOWERS.indexOf(t)], crownFoot = crownLine(CR.foot, 0.4), CY = H - CR.low, roofRing = crownFoot.map((p) => [p.x + p.nx * 0.22, p.z + p.nz * 0.22]);
-    const stackOn = (at, make, k0, k1) => { const parts = []; for (let k = k0; k <= k1; k++) parts.push(make(at(k)).translate(0, ys[k], 0)); return mergeAll(parts); };
+    const stackOn = (at, make, k0, k1) => { const parts = []; for (let k = k0; k <= k1; k++) parts.push(make(at(k), k).translate(0, ys[k], 0)); return mergeAll(parts); };
     const stack = (make, k0 = f0, k1 = kTop + 1) => stackOn(ringAt, make, k0, k1);
     const put = (geo, mat) => { const m = lit(new THREE.Mesh(geo, mat)); g.add(m); return m; };
     // the open floor wears its own level's slab: its floor reaches the edge of that level's balcony, inside the railing, and
     // the ceiling seen while walking is the slab of the level above, so both line up with the balconies around them
-    const ringFor = (k) => (k >= f0 ? ringAt(k) : skinRing), plates = new Map();
-    const plateAt = (r) => { if (!plates.has(r)) plates.set(r, plate(r, tex.uv)); return plates.get(r); };
-    const inHole = grow(glassRing, -1.2), holeOf = (r) => [r === roofRing ? inHole : glassRing];   // the crown's round corners cut inside the glass line's square ones
-    put(stack((r) => plate(r, null, holeOf(r))), tile);                                          // balcony floors
+    const ringFor = (k) => (k >= f0 ? ringAt(k) : k === 6 && !isClub ? glassRing : skinRing), plates = new Map();   // level 1 has no balconies: its floor ends at the glass
+    const plateAt = (r, open) => { const of = plates.get(r) || plates.set(r, new Map()).get(r), key = open || r; if (!of.has(key)) of.set(key, plate(r, tex.uv, (open || []).map(([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]]))); return of.get(key); };   // open: what is left out of the slab
+    const topGlass = glassAt(ti, kTop), inHole = topGlass?.length > 5 ? grow(topGlass, -0.3) : grow(glassRing, -1.2), holeOf = (r, k) => [r === roofRing ? inHole : glassAt(ti, k) || glassRing];   // the crown's round corners cut inside the glass line's square ones
+    put(stack((r, k) => plate(r, null, holeOf(r, k))), tile);                                          // balcony floors
     // the underside is painted plaster: darker towards the glass, with small downlights, lit after dark
     const sx = skinRing.map((v) => v[0]), sz = skinRing.map((v) => v[1]), ux = Math.min(...sx), uz = Math.min(...sz), us = Math.max(Math.max(...sx) - ux, Math.max(...sz) - uz), UN = small ? 1024 : 2048;
-    const soffit = stack((r) => plate(r, (x, z) => [(x - ux) / us, 1 - (z - uz) / us], holeOf(r)).translate(0, -SLAB, 0));
+    const soffit = stack((r, k) => plate(r, (x, z) => [(x - ux) / us, 1 - (z - uz) / us], holeOf(r, k)).translate(0, -SLAB, 0));
     const paint = (night) => canvasTex(night ? UN / 2 : UN, night ? UN / 2 : UN, (g, w) => {
       const k = w / us, path = (r, o = 0) => { g.beginPath(); r.forEach(([x, z], i) => { const X = (x - ux) * k + o, Z = (z - uz) * k; if (i) g.lineTo(X, Z); else g.moveTo(X, Z); }); g.closePath(); };
       g.fillStyle = night ? "#000" : "#fff"; g.fillRect(0, 0, w, w); g.lineJoin = "round";
@@ -1147,15 +1159,17 @@ export function createSection(canvas, shade) {
       geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
       return { geo, from };
     };
-    const finsOf = (k) => {   // a floor's walls, from the glass out to where its plan ends them, by the railing
-      const r = lineAt(k), y0 = ys[k], y1 = ys[k + 1];
+    const finLines = (k) => {   // a floor's walls, from the glass out to where its plan ends them, by the railing: a point on each, its way in, and where along that way it begins and ends
+      const r = lineAt(k), glass = glassAt(ti, k) || glassRing;
       return SC.walls[SC.of[k - f0]].map(([x, z]) => {
         const [ix, iz] = inTo(r, x, z), flat = Math.abs(ix) > Math.abs(iz), vx = flat ? Math.sign(ix) : 0, vz = flat ? 0 : Math.sign(iz);
         let a = -0.6; while (a < 2 && edgeDist(t, x + vx * a, z + vz * a, r) > -0.2) a += 0.05;
-        let b = a; while (b < 6 && !inPoly(glassRing, x + vx * b, z + vz * b)) b += 0.05;
-        return finBox(x + (vx * (a + b)) / 2, z + (vz * (a + b)) / 2, flat ? 0 : Math.PI / 2, b - a, y0, y1);
+        let b = a; while (b < 6 && !inPoly(glass, x + vx * b, z + vz * b)) b += 0.05;
+        return { x, z, vx, vz, a, b, flat };
       });
-    };
+    }, finsOf = (k) => finLines(k).map(({ x, z, vx, vz, a, b, flat }) => finBox(x + (vx * (a + b)) / 2, z + (vz * (a + b)) / 2, flat ? 0 : Math.PI / 2, b - a, ys[k], ys[k + 1]));
+    // the same as boxes a visitor cannot walk through, carried on out past the railing
+    const finRects = (k) => (k < f0 || k > kTop ? [] : finLines(k).map(({ x, z, vx, vz, a, b }) => { const X0 = x + vx * (a - 3), Z0 = z + vz * (a - 3), X1 = x + vx * b, Z1 = z + vz * b, w = Math.abs(vz) * 0.15, d = Math.abs(vx) * 0.15; return [Math.min(X0, X1) - w, Math.min(Z0, Z1) - d, Math.max(X0, X1) + w, Math.max(Z0, Z1) + d]; }));
     const finBox = (x, z, turn, l, y0, y1) => new THREE.BoxGeometry(l, y1 - y0, 0.3).rotateY(turn).translate(x, (y0 + y1) / 2, z);
     const homeFins = (k) => {   // the same for the plan the site shows
       const r = lineAt(k);
@@ -1172,8 +1186,8 @@ export function createSection(canvas, shade) {
     for (const k of levels) { finFrom.set(k, nf); for (const f of finsOf(k)) { finParts.push(f); nf += 36; } } finFrom.set("end", nf);
     const finGeo = mergeAll(finParts); finGeo.setIndex(Array.from({ length: nf }, (_, i) => i));
     const layers = [split(scr.geo, scr.from, treeCut), split(finGeo, finFrom, terracotta)], ownAt = new Map();
-    const openLevel = (k) => {
-      const on = k >= f0 && k <= kTop;
+    const openLevel = (k, home) => {   // home: the floor shows the plan of plans.js, which wears its own; every other plan goes with the level's own screens and walls
+      const on = home && k >= f0 && k <= kTop;
       if (on && !ownAt.has(k)) ownAt.set(k, [screensOf([k], true).geo, mergeAll(homeFins(k))]);
       layers.forEach(({ a, b, own, from }, i) => {
         const end = from.get("end"), s = on ? from.get(k) : end, e = on ? from.get(k < kTop ? k + 1 : "end") : end;
@@ -1182,9 +1196,10 @@ export function createSection(canvas, shade) {
     };
     openLevel(-1);
     // the open floor's screens, as boxes a visitor cannot walk through
-    const screenSolids = (k) => {
-      if (k < f0 || k > kTop) return [];
-      if (!solidsAt.has(k)) solidsAt.set(k, screenLines(k, true).flatMap(({ pts }) => pts.slice(1).map((p, i) => { const q = pts[i]; return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; })));
+    const screenSolids = (n, home) => {
+      if (n < f0 || n > kTop) return [];
+      const k = home ? n : -n;
+      if (!solidsAt.has(k)) solidsAt.set(k, screenLines(n, home).flatMap(({ pts }) => pts.slice(1).map((p, i) => { const q = pts[i]; return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; })));
       return solidsAt.get(k);
     };
     // the roof: pavers out to the crown, with the lift and stair core rising through it and plant beside it
@@ -1263,35 +1278,11 @@ export function createSection(canvas, shade) {
     }
 
     // the floor the cut is passing through: its walls, its floor finish, the picked home and the labels
-    const level = new THREE.Group();
-    g.add(level);
-    const walls = new THREE.InstancedMesh(box, wallMat, L.walls.length);
-    L.walls.forEach(([x0, z0, x1, z1], i) => {
-      dummy.position.set((x0 + x1) / 2, WH / 2, (z0 + z1) / 2); dummy.rotation.set(0, 0, 0); dummy.scale.set(x1 - x0, WH, z1 - z0);
-      dummy.updateMatrix(); walls.setMatrixAt(i, dummy.matrix);
-    });
-    lit(walls);
-    level.add(walls, new THREE.Mesh(shell(glassRing, 0, WH), linerMat));
-    const floor = new THREE.Mesh(plate(skinRing, tex.uv), floorFinish(lightOf(new THREE.MeshStandardMaterial({ map: tex.floor, roughness: 0.58, envMapIntensity: 0.3 })), tex.kinds, L.glass, place));
-    floor.position.y = 0.03; floor.receiveShadow = true;
-    const hl = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.pick["1br"], transparent: true, depthWrite: false, toneMapped: false })); hl.name = "pick"; const hlTop = hl.clone(); hlTop.material = hl.material.clone(); hlTop.material.depthTest = false; hlTop.renderOrder = 3; hlTop.visible = false; level.add(hlTop);
-    const topUv = TOP["t" + TOWERS.indexOf(t)], overT = overhead(plate(skinRing, (x, z) => [x / topUv.w + 0.5, 0.5 - z / topUv.h]), "t" + TOWERS.indexOf(t), 0); g.add(overT.mesh);
-    hl.position.y = 0.06; hl.visible = false;
-    const lines = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshStandardMaterial({ map: tex.lines, transparent: true, depthWrite: false, roughness: 0.9, envMapIntensity: 0.2 }));
-    lines.position.y = 0.045; lines.receiveShadow = true;
-    level.add(floor, lines, hl);
-    const labels = L.units.map((u) => {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
-      sp.position.set(u.at[0], CUT_AT + 1.4, u.at[1]); sp.scale.set(7.2, 1.8, 1); sp.renderOrder = 5; sp.visible = false; sp.userData.unit = u;
-      level.add(sp);
-      return sp;
-    });
-
     // what the cutting plane leaves behind: dark wall tops inside a floor, a solid plate inside a slab
-    const wallCap = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.wall, transparent: true, alphaTest: 0.4, toneMapped: false }));
     const slabCap = new THREE.Mesh(plate(skinRing), slabMat);
     const edge = new THREE.Mesh(shell(grow(midRing, 0.2), -0.08, 0.08), new THREE.MeshBasicMaterial({ color: "#ffe6c2", side: THREE.DoubleSide, toneMapped: false }));
-    g.add(wallCap, slabCap, edge);
+    const edges = new Map([[midRing, edge.geometry]]), edgeAt2 = (k) => { const r = k >= f0 ? lineAt(k) : k === 6 && !isClub ? glassRing : midRing; if (!edges.has(r)) edges.set(r, shell(grow(r, 0.2), -0.08, 0.08)); return edges.get(r); };   // the outline of the level on show
+    g.add(slabCap, edge);
 
     // the rest of the tower, still to come: one faint loop per floor
     const gp = [], pts = midRing.filter((_, i) => i % 3 === 0);
@@ -1316,16 +1307,49 @@ export function createSection(canvas, shade) {
     band.visible = false;
     g.add(band);
 
+    // A plan with all that stands on it: the walls, the floor finish, the labels, the furniture, the door numbers. It is made in small steps, so
+    // that a level's own plan can be made ready while the page keeps moving. kMid: a level in the middle of those that have it
+    function* makePlan(L, key, kMid) {
+      const base = key === "base", tex2 = base ? tex : yield* planTextures(t, L); if (!base) yield;
+      const field2 = base ? field : yield* daylightSteps(L, t.w, t.d, PAD), midLine = base || kMid < f0 ? midRing : lineAt(kMid);
+      return yield* furnish(L, key, tex2, field2, base ? glassRing : L.glass, (m) => daylit(m, field2, place, dayK), base, kMid, midLine);
+    }
+    function* furnish(L, key, tex, field, glassRing, lightOf, base, kMid, midLine) {
+    const clipped = clippedIn(lightOf), wallMat = lightOf(own(wallAll)); if (!small) boxed(wallMat, "plaster", { relief: 0.7, tint: 0.25, near: 4.5, far: 22 });   // close to: painted walls
+    yield;
+    const level = new THREE.Group();
+    level.visible = false; g.add(level);
+    const walls = new THREE.InstancedMesh(box, wallMat, L.walls.length);
+    L.walls.forEach(([x0, z0, x1, z1], i) => {
+      dummy.position.set((x0 + x1) / 2, WH / 2, (z0 + z1) / 2); dummy.rotation.set(0, 0, 0); dummy.scale.set(x1 - x0, WH, z1 - z0);
+      dummy.updateMatrix(); walls.setMatrixAt(i, dummy.matrix);
+    });
+    lit(walls); yield;
+    level.add(walls, new THREE.Mesh(shell(glassRing, 0, WH), linerMat));
+    const floor = new THREE.Mesh(plate(skinRing, tex.uv), floorFinish(lightOf(new THREE.MeshStandardMaterial({ map: tex.floor, roughness: 0.58, envMapIntensity: 0.3 })), tex.kinds, L.glass, place));
+    floor.position.y = 0.03; floor.receiveShadow = true;
+    const hl = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: Object.values(tex.pick)[0], transparent: true, depthWrite: false, toneMapped: false })); hl.name = "pick";
+    hl.position.y = 0.06; hl.visible = false;
+    const lines = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshStandardMaterial({ map: tex.lines, transparent: true, depthWrite: false, roughness: 0.9, envMapIntensity: 0.2 }));
+    lines.position.y = 0.045; lines.receiveShadow = true;
+    level.add(floor, lines, hl);
+    const labels = L.units.map((u) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      sp.position.set(u.at[0], CUT_AT + 1.4, u.at[1]); sp.scale.set(7.2, 1.8, 1); sp.renderOrder = 5; sp.visible = false; sp.userData.unit = u;
+      level.add(sp);
+      return sp;
+    });
+
     // where a visitor stands to look out from each home: on its balcony, facing away from the tower. Kept as an angle
     // round the floor (th) and the way they face (fa), in order round the tower, so the view can step on to the next home's side.
-    const openScreens = screenLines(Math.round((f0 + kTop) / 2), true).map((q) => q.pts);
+    const openScreens = (kMid < f0 ? [] : screenLines(kMid, base)).map((q) => q.pts);
     const stand = {}, ring = [], o = TOWERS.find((q) => q !== t);
     for (const u of L.units) {
       const [ux, uz] = u.at, side = Math.abs(ux) / hw > Math.abs(uz) / hd;
       const ex = side ? Math.sign(ux) * (hw - 0.6) : ux, ez = side ? uz : Math.sign(uz) * (hd - 0.6), th = Math.atan2(ex, ez);
       const spot = { th, fa: th + turnTo(th, side ? Math.sign(ux) * Math.PI / 2 : uz > 0 ? 0 : Math.PI) };
       // a screen of its balcony straight ahead: a step or two along the railing, so the view goes past it
-      const ahead = (q) => { const [x, z] = edgeAt(t, q, 0.6, midRing), dx = Math.sin(spot.fa), dz = Math.cos(spot.fa); return Math.min(9, ...openScreens.flat().map(([a, b]) => ((a - x) * dx + (b - z) * dz > -0.5 ? Math.abs((a - x) * dz - (b - z) * dx) : 9))); };
+      const ahead = (q) => { const [x, z] = edgeAt(t, q, 0.6, midLine), dx = Math.sin(spot.fa), dz = Math.cos(spot.fa); return Math.min(9, ...openScreens.flat().map(([a, b]) => ((a - x) * dx + (b - z) * dz > -0.5 ? Math.abs((a - x) * dz - (b - z) * dx) : 9))); };
       if (ahead(th) < 0.6) { let d = 0; while (d < 0.2 && ahead(th + d) < 1 && ahead(th - d) < 1) d += 0.01; spot.th += ahead(th + d) >= 1 ? d : -d; }
       ring.push(spot);
       // of the homes of one type, the visitor is shown the one that looks away from the other tower
@@ -1343,8 +1367,8 @@ export function createSection(canvas, shade) {
     const lid = new THREE.Mesh(plate(skinRing), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));
     lid.position.y = WH + 0.02; lid.castShadow = true; lid.visible = false;
     // furniture, doors, lifts, skirting and window frames, standing where the architect drew them
-    const fit = fitOut({ L, clipped, WH, CUT_AT }), furn = fit.group;
-    level.add(ceil, lid, furn, rods);
+    yield; const fit = yield* fitOutSteps({ L, clipped, WH, CUT_AT }), furn = fit.group; yield;
+    level.add(ceil, lid, furn); if (base) level.add(rods);
     // the numbers beside the front doors, and the boards by the lifts and in the corridors that say which way they run
     const signs = floorSigns({ L, clipped, small, first: t === TOWERS[0] ? [[1.6, 1.68, 1, 0], [1.6, -5, 0, -1], [0.6, 7, 0, 1]] : [[1.6, -2.85, 1, 0], [1.6, -8.6, 0, -1], [1.6, 4.4, 0, 1]] });
     level.add(signs.mesh);
@@ -1353,12 +1377,96 @@ export function createSection(canvas, shade) {
     const paneIs = (v) => (r, s, c, g, m) => { if (m.uniforms?.pane) { m.uniforms.pane.value = v; m.uniformsNeedUpdate = true; } };
     pane.visible = false; pane.onBeforeRender = paneIs(1); pane.onAfterRender = paneIs(2); level.add(pane);
 
-    return { t, club, openLevel, screenSolids, screens: [], L, H, tex, level, hl, hlTop, over: overT, hlType: "", labels, wallCap, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", stand, ring, start, ceil, lid, furn, fit, signs, field, lines, floorM: floor, finWalls: L.fins.map(([x1, z1, x2, z2]) => { const l = Math.hypot(x2 - x1, z2 - z1), X = x1 + ((x2 - x1) / l) * 8, Z = z1 + ((z2 - z1) / l) * 8; return [Math.min(x1, X) - 0.15, Math.min(z1, Z) - 0.15, Math.max(x1, X) + 0.15, Math.max(z1, Z) + 0.15]; }), ringFor, lineAt, plateAt, kAt: -1, liner: linerMat, glass: tglass, hh: 0, rails, rods, pane, f0, railAt: -1 };
+    if (L.under) {   // the upper floor of the duplexes: the edge of the slab round what is open, and the balustrades along it
+      const lining = clipped({ color: "#f1ebe1", roughness: 0.95, side: THREE.DoubleSide }), rail = clipped({ color: "#1b1b1d", roughness: 0.5, metalness: 0.35 }), clear = clipped({ color: "#dfe8e8", roughness: 0.05, metalness: 0.2, envMapIntensity: 1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+      const drop = ys[25 + 5] - ys[24 + 5] - WH + 0.05; level.add(lit(new THREE.Mesh(mergeAll(L.under.map(([a, b, c, d]) => shell([[a, b], [c, b], [c, d], [a, d]], -drop, 0.03))), lining)));
+      const bar = (x0, z0, x1, z1, y, h, w, mat) => { const m = lit(new THREE.Mesh(box, mat)); m.position.set((x0 + x1) / 2, y + h / 2, (z0 + z1) / 2); m.scale.set(Math.max(w, x1 - x0), h, Math.max(w, z1 - z0)); m.castShadow = mat === rail; level.add(m); };
+      for (const [x0, z0, x1, z1] of L.fences) { bar(x0, z0, x1, z1, 0.03, 1.05, 0.014, clear); bar(x0, z0, x1, z1, 1.08, 0.035, 0.05, rail); }
+      fit.solids.push(...L.voids);
+    }
+    const wallCap = new THREE.Mesh(plate(skinRing, tex.uv), new THREE.MeshBasicMaterial({ map: tex.wall, transparent: true, alphaTest: 0.4, toneMapped: false })); wallCap.visible = false; g.add(wallCap);
+    for (const m of [tex.floor, tex.kinds, tex.wall, tex.ceil, ...Object.values(tex.pick)]) { renderer.initTexture(m); if (!base) yield; }
+    const l8 = (x1, z1, x2, z2) => { const l = Math.hypot(x2 - x1, z2 - z1), X = x1 + ((x2 - x1) / l) * 8, Z = z1 + ((z2 - z1) / l) * 8; return [Math.min(x1, X) - 0.15, Math.min(z1, Z) - 0.15, Math.max(x1, X) + 0.15, Math.max(z1, Z) + 0.15]; };
+    return { key, L, tex, field, level, hl, hlType: "", labels, wallCap, stand, ring, start, ceil, lid, furn, fit, signs, lines, floorM: floor, pane, finWalls: L.fins.map((f) => l8(...f)), near: null, guest: undefined, spots: null, stoodAt: -1, air: !base && L.glass.length > 4 ? indoorsOf(t, L.glass) : null };
+    }
+    const basePlan = runSteps(makePlan(L, "base", Math.round((f0 + kTop) / 2)));
+
+    return { t, ti, club, openLevel, screenSolids, finRects, screens: [], H, slabCap, edge, cut: tcut, above: tabove, ghost, band, tag, tagText: "", ringFor, lineAt, plateAt, edgeFor: edgeAt2, kAt: -1, liner: linerMat, glass: tglass, hh: 0, rails, rods, f0, railAt: -1, plans: new Map([["base", basePlan]]), makePlan, ...basePlan };
   });
 
-  function setText(names) {
+  // ---- every level its own plan ----
+  // Made just before it is needed, a few milliseconds in each frame, and kept while there is room; the oldest is thrown away.
+  let planData = null, planAsked = false, job = null, names = {}, wantKey = "", wantAt = 0;
+  const KEEP = SMALL ? 2 : 5, used = [];
+  const loadPlans = () => { if (planAsked) return; planAsked = true; import("./plans-levels.js?v=1").then((m) => (planData = m.LEVEL_PLANS)).catch(() => (planData = {})); };
+  function dropPlan(T, key) {
+    const b = T.plans.get(key), mats = new Set(); T.plans.delete(key);
+    const shared = (g) => g === T.floorM.geometry || g === T.ceil.geometry || g === b.floorM.geometry || g === b.ceil.geometry;
+    for (const top of [b.level, b.wallCap]) { top.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry && !shared(o.geometry)) o.geometry.dispose(); for (const m of [].concat(o.material || [])) if (m !== T.liner) mats.add(m); }); top.removeFromParent(); }
+    for (let i = glows.length - 1; i >= 0; i--) if (mats.has(glows[i][0])) glows.splice(i, 1);
+    for (const m of mats) m.dispose();
+    for (const x of [b.tex.floor, b.tex.kinds, b.tex.lines, b.tex.wall, b.tex.ceil, b.field.map, b.air?.map, b.signs.mesh.material.map, ...Object.values(b.tex.pick)]) x?.dispose();
+  }
+  // whether the plan of a floor is ready; if not, some more of it is made
+  function ready(T, key, ms) {
+    const need = (MATES[key] ? [key, MATES[key][0]] : [key]).filter((k) => !T.plans.has(k));
+    if (!need.length) { for (const k of [key, MATES[key]?.[0]]) if (k && k !== "base") { const i = used.findIndex((u) => u.T === T && u.key === k); if (i >= 0) used.push(...used.splice(i, 1)); } return true; }
+    loadPlans(); if (!planData) return false;
+    if (!planData[need[0]]) return true;   // it could not be fetched: the plan that is there stays
+    if (!job) { const e = PLAN_INDEX.find((q) => q.id === need[0]); job = { T, key: need[0], steps: T.makePlan(levelLayout(T.t, need[0], planData), need[0], 5 + Math.round((e.from + e.to) / 2)) }; }   // one begun for another floor is finished first
+    const t0 = performance.now(); let step;
+    try { do step = job.steps.next(); while (!step.done && performance.now() - t0 < ms); } catch (e) { console.error("plan " + job.key, e); planData[job.key] = null; job = null; return false; }   // a level that cannot be made keeps the plan that is there
+    if (!step.done) return false;
+    const b = step.value, last = job; last.T.plans.set(last.key, b); used.push({ T: last.T, key: last.key }); job = null; nameLabels([b]);
+    while (used.length > KEEP) { const i = used.findIndex((u) => u.key !== u.T.key && u.key !== MATES[u.T.key]?.[0] && !(u.T === T && (u.key === key || u.key === MATES[key]?.[0]))); if (i < 0) break; const [u] = used.splice(i, 1); dropPlan(u.T, u.key); }
+    return need.length < 2 && last.T === T && last.key === need[0];
+  }
+  const SWAP = ["hlType", "near", "guest", "spots", "stoodAt", "finWalls"];
+  function swapPlan(T, key) {
+    const was = T.plans.get(T.key), b = T.plans.get(key), old = T.fit.lifts;
+    if (was) { for (const k of SWAP) was[k] = T[k]; was.level.visible = was.wallCap.visible = false; }
+    if (T.mate) { T.mate.level.visible = false; T.mate = null; }
+    Object.assign(T, b); T.near = T.spots = null; T.kAt = -1;
+    // the lifts are the same lifts: a door held shut for a ride stays shut
+    T.fit.lifts.forEach((l, i) => { l.hold = old[i].hold; l.open = old[i].open; for (const m of l.panels) m.position.x = m.userData.k * (l.ow / 4 + l.open * l.ow * 0.48); });
+    const m = MATES[key]; if (m && T.plans.has(m[0])) T.mate = Object.assign(T.plans.get(m[0]), { away: m[1] });
+  }
+  // A visitor inside stays on the floor that is drawn until the plan of the next one is ready; then the picture of the old floor fades off the new one
+  let walkedIn = false, seen = null, snap = false, holding = false, lastPick = null, climbTo = null;
+  function holdFloor(p) {
+    snap = holding = false; if (!p) { seen = null; for (const T of towers) if (T.key !== "base") swapPlan(T, "base"); return (lastPick = p); }
+    if (p.podium && !ride) { seen = null; return (lastPick = p); }
+    const T = towers[p.tower], k = p.podium ? "" : planAt(p.tower, p.floor), now = performance.now(), at = p.tower + ":" + p.floor;
+    if (p.podium) return (lastPick = p);
+    if (at !== wantKey) { wantKey = at; wantAt = now; }
+    const inside = p.walk || p.view, done = T.plans.has(k) || (ride ? now - wantAt > 150 : inside) || p.open || now - wantAt > 300 ? ready(T, k, inside || ride ? 16 : p.open ? 12 : 6) : false;
+    if (ride && !done && lastPick) { holding = true; return lastPick; }
+    if (inside && !done && !seen && !ride) return lastPick?.podium && walking ? lastPick : (lastPick = { ...p, walk: false, view: false, open: true });   // the door opens once the level is ready
+    if (ride || !p.walk || !walking || strolling || !seen || seen.tower !== p.tower) { seen = p.walk ? { tower: p.tower, floor: p.floor, type: p.type } : null; return (lastPick = p); }
+    if (seen.floor !== p.floor && k !== T.key) {
+      if (seen.shot) { seen = { tower: p.tower, floor: p.floor, type: p.type }; snap = true; return (lastPick = p); }
+      seen.want = done; return (lastPick = { ...p, floor: seen.floor, type: seen.type });
+    }
+    seen = { tower: p.tower, floor: p.floor, type: p.type }; return (lastPick = p);
+  }
+  // the stairs of a duplex home: up or down to its other floor
+  function climb(st) {
+    if (climbTo || ride || !lastPick || (seen && seen.want)) return;
+    climbTo = st; goal = hopTo = null; api.onFloor?.(lastPick.floor + st.go);
+  }
+  const stairUnder = (T) => {
+    for (const st of T.L.stairs || []) {
+      const dx = wx - st.x, dz = wz - st.z, out = dx * st.out[0] + dz * st.out[1], across = Math.abs(dx * st.out[1]) + Math.abs(dz * st.out[0]); if (across > st.half || out < -0.1 || out > 0.42) continue;
+      const to = goal && goal.x > st.rect[0] && goal.x < st.rect[2] && goal.z > st.rect[1] && goal.z < st.rect[3];
+      if (to || ((keys.f || steerF > 0) && -(Math.sin(wa) * st.out[0] + Math.cos(wa) * st.out[1]) > 0.6)) return st;
+    }
+    return null;
+  };
+
+  function setText(list) { names = list; nameLabels(towers.flatMap((T) => [...T.plans.values()])); }
+  function nameLabels(all) {
     const made = {};
-    for (const T of towers) for (const sp of T.labels) {
+    for (const T of all) for (const sp of T.labels) {
       const u = sp.userData.unit, text = `${names[u.type] || u.type} · ${u.area} ${names.m2 || "m²"}`;
       made[text] ||= labelTex(text);
       sp.material.map?.dispose?.();
@@ -1372,6 +1480,11 @@ export function createSection(canvas, shade) {
   // closer (inside a home, the view narrows). It goes back to 1 whenever the way of looking changes.
   let zoom = 1, zoomGoal = 1, zoomMode = "";
   const pinch = new Map(), zoomBy = (f) => { zoomGoal = clamp(zoomGoal * f, 0.35, 4); };
+  // the lens: + and - step through five, as on a full-frame camera (24 mm high, 36 on an upright screen). Until one is chosen the page's own
+  // is on: about the 16 inside and the 35 outside. The camera stays where it is; only what it takes in changes.
+  const LENS = [10, 16, 35, 50, 70], lensOwn = () => (walking || looking ? 16 : 35), lensFov = (mm) => (2 * Math.atan((W < Hh && !walking && !looking ? 18 : 12) / mm) * 180) / Math.PI;   // indoors an upright screen keeps the height of a level one: wider, and things by the edge are drawn out
+
+  let lensOn = 0, lensNow = 0;
   // walking a floor: where the visitor stands (metres from the centre of the plate), which way they face, and where they were asked to go
   let liftAt = -1, liftT = null, ride = null;   // the lift car the visitor stands in; a ride under way: { T, car, go, stage, t }
   let strolling = false, wasOut = false, blink = 0, outY = DECK + 1.62, arrive = -1;   // out on the podium; just gone in or out; the blink that covers it; eye height there; the tower whose lift brought them
@@ -1386,6 +1499,7 @@ export function createSection(canvas, shade) {
   veil.id = "veil"; veil.setAttribute("aria-hidden", "true"); canvas.after(veil);
   function goSpot(s, x = W / 2, y = Hh / 2) {
     if (!s || !walking || ride || (s === realAt && !hopTo)) return;
+    if (s.climb) return climb(s.climb);
     hopTo = { s, at: performance.now() }; goal = null; faceTo = null; veil.style.transformOrigin = `${x}px ${y}px`;
     if (!s.asked) fetchReal(s);
   }
@@ -1506,7 +1620,7 @@ export function createSection(canvas, shade) {
   const REACH = 0.28, lineOf = (T) => T.ringFor(Math.max(1, T.kAt));
   // whether a visitor can stand at a point of a floor, doors taken as open; walls and furniture are looked up by square metre
   function canStand(T, x, z) {
-    const at = T.near ||= (() => { const m = new Map(), put = (rects, R) => { for (const q of rects) { const e = [...q, R - 0.02]; for (let i = Math.floor(q[0] - R); i <= Math.floor(q[2] + R); i++) for (let j = Math.floor(q[1] - R); j <= Math.floor(q[3] + R); j++) { const k = i * 1000 + j; m.has(k) ? m.get(k).push(e) : m.set(k, [e]); } } }; put(T.fit.solids, 0.16); put(T.L.walls, 0.27); put(T.finWalls, 0.2); return m; })();
+    const at = (T.near ||= (() => { const m = new Map(), put = (rects, R) => { for (const q of rects) { const e = [...q, R - 0.02]; for (let i = Math.floor(q[0] - R); i <= Math.floor(q[2] + R); i++) for (let j = Math.floor(q[1] - R); j <= Math.floor(q[3] + R); j++) { const k = i * 1000 + j; m.has(k) ? m.get(k).push(e) : m.set(k, [e]); } } }; put(T.fit.solids, 0.16); put(T.L.walls, 0.27); put(T.finWalls, 0.2); return m; })());
     for (const [x0, z0, x1, z1, R] of at.get(Math.floor(x) * 1000 + Math.floor(z)) || []) { const dx = x - clamp(x, x0, x1), dz = z - clamp(z, z0, z1); if (dx * dx + dz * dz < R * R) return false; }
     for (const [x0, z0, x1, z1] of T.screens) if (Math.hypot(x - clamp(x, x0, x1), z - clamp(z, z0, z1)) < 0.14) return false;
     return edgeDist(T.t, x, z, lineOf(T)) + REACH < 0.02;
@@ -1538,9 +1652,63 @@ export function createSection(canvas, shade) {
     return [x, z];
   }
 
+  // The rooms of each home, one press away. Where the floor has no places picked by hand (real360.js), they are read from what stands in the
+  // rooms: a bed, a sofa, a cooker, a toilet. The visitor is put where a person would stop to look: in front of it, with room round them.
+  function roomSpots(T, units) {
+    const t = T.t, L = T.L, c = Math.cos(t.rot), sn = Math.sin(t.rot), F = [[0, 1], [-1, 0], [0, -1], [1, 0]], out = [], sees = T.field.sees, free = (x, z) => canStand(T, x, z);
+    for (const u of units) {
+      const mine = L.pieces.filter((p) => inPoly(u.poly, p[1], p[2])), of = (...k) => mine.filter((p) => k.includes(p[0])).sort((a, b) => b[3] * b[4] - a[3] * a[4]), done = {};
+      const add = (name, x, z, wa, more) => { const n = (done[name] = (done[name] || 0) + 1); out.push({ id: u.no + "-" + name + n, name, pos: [t.x + x * c + z * sn, t.z - x * sn + z * c], yaw: Math.PI - wa - t.rot, plain: true, home: u.no, ...more }); };
+      const elbow = (x, z) => { let n = 0; for (let a = 0; a < 8; a++) if (free(x + Math.sin(a * 0.785) * 0.4, z + Math.cos(a * 0.785) * 0.4)) n++; return n / 8; };
+      // through a doorway is not from inside the room
+      const through = (x, z, X, Z) => L.doors.some(([a, b, c, d]) => { for (let k = 0; k <= 1; k += 0.04) { const u0 = x + (X - x) * k, v0 = z + (Z - z) * k; if (u0 > a - 0.02 && u0 < c + 0.02 && v0 > b - 0.02 && v0 < d + 0.02) return true; } return false; });
+      const byDoor = (x, z, X, Z) => L.doors.reduce((n, [a, b, c, d, hx, hz, dx, dz]) => {   // a door opens for whoever stands near it: its leaf should not swing across the view
+        if (Math.hypot((a + c) / 2 - x, (b + d) / 2 - z) > 1.7) return n; let hit = Math.hypot((a + c) / 2 - x, (b + d) / 2 - z) < 1 ? 0.7 : 0;
+        const l = Math.max(c - a, d - b), cr = (px, pz, qx, qz, rx, rz) => (qx - px) * (rz - pz) - (qz - pz) * (rx - px), ex = hx + dx * l, ez = hz + dz * l;
+        for (const w of [-0.6, 0, 0.6]) { const TX = X + w * (Z - z) / 2, TZ = Z - w * (X - x) / 2; if (cr(x, z, TX, TZ, hx, hz) * cr(x, z, TX, TZ, ex, ez) < 0 && cr(hx, hz, ex, ez, x, z) * cr(hx, hz, ex, ez, TX, TZ) < 0) hit += 1; }
+        return n + hit; }, 0);
+      // looking in through a narrow opening is not from inside the room either
+      const narrow = (x, z, X, Z) => { const l = Math.hypot(X - x, Z - z) || 1, nx = (-(Z - z) / l) * 0.65, nz = ((X - x) / l) * 0.65; for (let q = 0.4; q < l - 0.5; q += 0.25) { const a = x + ((X - x) * q) / l, b = z + ((Z - z) * q) / l; if (!sees(a, b, a + nx, b + nz) && !sees(a, b, a - nx, b - nz)) return 1.6; } return 0; };
+      // the best place to look at a piece from: `far` metres off, in front of it
+      const look = (p, far) => {
+        const [, px, pz, w, d, back] = p, f = F[Math.round(back) % 4], tx = px + (f[0] * w) / 2 + f[0] * 0.05, tz = pz + (f[1] * d) / 2 + f[1] * 0.05, all = [];
+        for (let x = px - 3.6; x <= px + 3.6; x += 0.3) for (let z = pz - 3.6; z <= pz + 3.6; z += 0.3) { const k = Math.hypot(x - px, z - pz); if (k < 0.7 || k > 3.8) continue; all.push([-Math.abs(k - far) + (0.8 * ((x - px) * f[0] + (z - pz) * f[1])) / k, x, z]); }
+        all.sort((a, b) => b[0] - a[0]); let best = null;
+        for (const [m, x, z] of all) { if (best && m + 0.9 < best[0]) break; if (!inPoly(L.glass, x, z) || !inPoly(u.poly, x, z) || !free(x, z) || !sees(x, z, tx, tz) || through(x, z, tx, tz)) continue; const v = m + 0.9 * elbow(x, z) - byDoor(x, z, tx, tz) - narrow(x, z, tx, tz); if (!best || v > best[0]) best = [v, x, z]; }
+        return best && [best[1], best[2], Math.atan2(px - best[1], pz - best[2])];
+      };
+      const rooms = (list, gap) => list.filter((p, i) => !list.slice(0, i).some((q) => Math.hypot(p[1] - q[1], p[2] - q[2]) < gap && sees(p[1] + F[Math.round(p[5]) % 4][0] * 0.5, p[2] + F[Math.round(p[5]) % 4][1] * 0.5, q[1] + F[Math.round(q[5]) % 4][0] * 0.5, q[2] + F[Math.round(q[5]) % 4][1] * 0.5)));
+      let main = null; const baths = (p) => mine.filter((q) => /bath|vanity/.test(q[0]) && Math.hypot(q[1] - p[1], q[2] - p[2]) < 2.6).reduce((n, q) => n + q[3] * q[4], 0);   // the larger bathrooms first
+      if (u.type === "office") for (const p of of("table").slice(0, 1)) { const q = look(p, 2.4); if (q) add("rOffice", ...(main = q)); }
+      if (u.type !== "studio" && u.type !== "office") rooms(of("sofa"), 5).slice(0, 3).forEach((p) => { const q = look(p, 2.8); if (q) { main ||= q; add(done.rLiving ? "rLiving2" : "rLiving", ...q); } });
+      rooms(of("bed"), 3).forEach((p, i) => { const q = look(p, 2.7); if (q) { main ||= q; add(u.type === "studio" ? "rStudio" : i ? "rBed" + (i + 1) : "rBedroom", ...q); } });
+      [...mine.filter((p) => p[0] === "counter" && (p[6] === "hob" || p[6] === "cook")), ...of("counter").filter((p) => u.type !== "office" && Math.max(p[3], p[4]) > 0.5)].some((p) => { const q = look(p, 1.7); if (q) add("rKitchen", ...q); return !!q; });
+      of("toilet").sort((a, b) => baths(b) - baths(a)).forEach((p) => { if (done.rBath > 1) return; const q = look(p, 1.5); if (q) add("rBath", ...q); });
+      for (const p of of("billiard")) { const q = look(p, 2.6); if (q) add("rBilliard", ...q); }
+      for (const p of of("jacuzzi")) { const q = [0, 1, 2, 3].map((b) => { const f = F[b], x = p[1] + f[0] * 2, z = p[2] + f[1] * 2; return [x, z, Math.atan2(-f[0], -f[1])]; }).find(([x, z]) => free(x, z)); if (q) add("rSpa", ...q); }
+      if (u.bal && T.kAt > 6) {   // the balcony outside the main room, looking out
+        let best = null; const o = main || u.at, g = L.glass;
+        g.forEach((a, i) => { const b = g[(i + 1) % g.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, sg = inPoly(g, (a[0] + b[0]) / 2 - uz * 0.2, (a[1] + b[1]) / 2 + ux * 0.2) ? 1 : -1, nx = uz * sg, nz = -ux * sg;
+          for (let k = 0.6; k < l - 0.6; k += 0.4) { const x = a[0] + ux * k, z = a[1] + uz * k; if (!inPoly(u.poly, x - nx * 0.6, z - nz * 0.6)) continue; let deep = 0; while (deep < 2.4 && free(x + nx * (deep + 0.35), z + nz * (deep + 0.35))) deep += 0.05; if (deep < 0.1) continue;   // near the glass, looking out and along the side with more room
+            const e = 0.35 + Math.min(deep * 0.35, 0.6), px = x + nx * e, pz = z + nz * e, run = (sg) => { let q = 0; while (q < 4 && free(px + ux * sg * (q + 0.1), pz + uz * sg * (q + 0.1))) q += 0.1; return q; }, L1 = run(1), L2 = run(-1), sd = L1 >= L2 ? 1 : -1, turn = 1.35 - Math.min(deep, 2.4) * 0.35;
+            const v = Math.hypot(x - o[0], z - o[1]) - 2.5 * Math.min(deep, 1.6) - 0.6 * Math.max(L1, L2); if (!best || v < best[0]) best = [v, px, pz, Math.atan2(nx * Math.cos(turn) + ux * sd * Math.sin(turn), nz * Math.cos(turn) + uz * sd * Math.sin(turn))]; } });
+        if (best) add("rBalcony", ...best.slice(1));
+      }
+      for (const st of L.stairs || []) if (inPoly(u.poly, st.x + st.out[0] * 0.5, st.z + st.out[1] * 0.5)) add(st.go > 0 ? "rUp" : "rDown", st.x + st.out[0] * 0.5, st.z + st.out[1] * 0.5, Math.atan2(-st.out[0], -st.out[1]), { climb: st });
+    }
+    return out;
+  }
+  function spotsOf(T) {
+    if (T.spots) return T.spots;
+    const own = T.key === "base" ? realOf(T.ti) : [], t = T.t, c = Math.cos(t.rot), sn = Math.sin(t.rot), local = (s) => { const dx = s.pos[0] - t.x, dz = s.pos[1] - t.z; return { ...s, lx: dx * c - dz * sn, lz: dx * sn + dz * c, tex: null, asked: !!s.plain }; }, by = own.map(local);
+    return (T.spots = by.concat(roomSpots(T, T.L.units.filter((u) => !by.some((s) => inPoly(u.poly, s.lx, s.lz)))).map(local)));
+  }
+  const firstSpot = (T, type) => (T.key === "base" && REAL[T.ti + ":" + type] ? spotsOf(T).find((s) => s.home === T.ti + ":" + type) : spotsOf(T).find((s) => s.home === T.stand[type]?.unit.no && !s.climb));
+
   let W = 1, Hh = 1;
   function resize() {
-    W = window.innerWidth; Hh = window.innerHeight;
+    const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight; if (w === W && h === Hh) return;   // the canvas's own box: a phone can give old window sizes while its address bar moves or it is being turned
+    W = w; Hh = h;
     renderer.setSize(W, Hh, false);
     corner.resize(W, Hh, renderer.getPixelRatio());
     camera.aspect = W / Hh;
@@ -1664,7 +1832,7 @@ export function createSection(canvas, shade) {
       if (live) { live = false; active = false; looking = walking = strolling = wasOut = false; walkKey = ""; goal = hopTo = null; veilK = 0; veil.style.opacity = 0; drag = null; yaw = pitch = lookYaw = lookPitch = 0; canvas.style.opacity = shade.style.opacity = 0; canvas.style.visibility = "hidden"; document.body.classList.remove("cutting"); }
       return;
     }
-    const p = s.pick, pod = !!p && !!p.podium, walk = !!p && !!p.walk, stroll = walk && pod, view = !!p && !!p.view && !walk && !pod, open = !!p && (!!p.open || walk) && !view, top = open && !walk && !!p.top;
+    const p = holdFloor(s.pick), pod = !!p && !!p.podium, walk = !!p && !!p.walk, stroll = walk && pod, view = !!p && !!p.view && !walk && !pod, open = !!p && (!!p.open || walk) && !view, top = open && !walk && !!p.top;
     const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000);
     const gap = (now - lastT) / 1000, beats = Math.min(0.3, gap) * 60, pace = (k) => 1 - Math.pow(1 - k, beats);   // glides take the same time on a slow computer as on a fast one
     lastT = now;
@@ -1693,12 +1861,13 @@ export function createSection(canvas, shade) {
 
     // where the cut is: it follows the scroll while the towers rise, and glides to the chosen floor when a home is opened
     const yFloor = pod ? yard.y : p ? TOWERS[p.tower].ys[p.floor] : 0;
-    const want = p ? (open && !pod ? yFloor + (walk ? WH - 0.02 : CUT_AT) : HTOP) : s.struct * HTOP;   // a plan is cut at table height; to walk the floor its walls stand to the ceiling
+    const gfPlan = pod && open && !walk && yard === plaza;   // the ground floor on show, cut at the heads of its doors
+    const want = p ? (open && !pod ? yFloor + (walk ? WH - 0.02 : CUT_AT) : gfPlan ? GCUT : HTOP) : s.struct * HTOP;   // a plan is cut at table height; to walk the floor its walls stand to the ceiling
     h = lerp(h, want, pace(p ? 0.085 : 0.35));
-    if (hop || Math.abs(h - want) < 0.01) h = want;
-    cut.constant = h; above.constant = -h;
+    if (hop || snap || Math.abs(h - want) < 0.01) h = want; if (snap) eyeY = bandY = yFloor;
+    cut.constant = h; above.constant = -h; treeCut.constant = Math.max(h, gfPlan ? 9 : 0);   // the court's trees stay whole over the ground floor's plan
     sheet.position.y = h - 0.06; sheet.visible = h < HTOP - 0.5 && walkK < 0.3;
-    podium.cutAt(h); if (!noMotion) podium.wetTime.value = (performance.now() / 1000) % 3600;
+    podium.cutAt(h, smooth(nightK)); if (!noMotion) podium.wetTime.value = (performance.now() / 1000) % 3600;
 
     const nWant = clamp(+s.night || 0);   // the time of day: 0 by day, 1 after dark, and the evening between
     nightK = lerp(nightK, nWant, pace(0.07));
@@ -1728,7 +1897,7 @@ export function createSection(canvas, shade) {
     let stirred = false;   // whether anything that throws a shadow has moved
     towers.forEach((T, i) => {
       const was = T.hh, mine = !p || p.tower === i;
-      if (p) { const w = p.frame ? T.t.ys[5] + 0.05 : pod ? (open && !walk ? DECK + CUT_AT : HTOP) : mine ? want : HTOP; if (hop) T.hh = w; T.hh = lerp(T.hh, w, pace(walk && walkK > 0.9 ? 0.3 : 0.085)); if (Math.abs(T.hh - w) < 0.01) T.hh = w; } else T.hh = h;   // inside a floor the lift is quick
+      if (p) { const w = p.frame ? T.t.ys[5] + 0.05 : pod ? (gfPlan ? GCUT : open && !walk ? DECK + CUT_AT : HTOP) : mine ? want : HTOP; if (hop || (snap && mine)) T.hh = w; T.hh = lerp(T.hh, w, pace(walk && walkK > 0.9 ? 0.3 : 0.085)); if (Math.abs(T.hh - w) < 0.01) T.hh = w; } else T.hh = h;   // inside a floor the lift is quick
       const hh = T.hh;
       // inside a home (or zoomed far out from it) the tower above stays standing, so from a balcony the slabs, railings and crown overhead are there;
       // only the glass stops at the visitor's floor (its own plane), and the open floor's furniture belongs to that floor alone
@@ -1740,14 +1909,18 @@ export function createSection(canvas, shade) {
         const cutHere = f === 5 && !done, C = T.club, close = camera.position.distanceTo(C.middle); C.on = cutHere || (close < (C.on ? 84 : 78) && !(pod && walk && yard === plaza)); if (close < 30) C.load();
         C.group.visible = C.on; C.far.visible = !C.on; C.cap.visible = cutHere; C.cap.position.y = hh - 0.012 - C.group.position.y; if (cutHere) T.level.visible = false;
       }
+      if (p && mine && !pod) { const k = planAt(i, p.floor); if (k !== T.key && T.plans.has(k) && (!MATES[k] || T.plans.has(MATES[k][0])) && (done || f + 1 === p.floor)) { swapPlan(T, k); T.level.visible = !done; T.level.position.y = y0; } }
       if (T.kAt !== f + 1) {   // a new level: its own floor outline, and the slab above it for the ceiling
-        T.kAt = f + 1; T.openLevel(T.kAt); T.screens = T.screenSolids(T.kAt); const fl = T.plateAt(T.ringFor(f + 1)), cl = T.plateAt(T.ringFor(f + 2));
-        T.floorM.geometry = T.lines.geometry = T.hl.geometry = T.hlTop.geometry = fl; T.ceil.geometry = T.lid.geometry = cl;
+        const home = T.key === "base"; T.kAt = f + 1; T.openLevel(T.kAt, home); T.screens = T.screenSolids(T.kAt, home); if (!home) T.finWalls = T.finRects(T.kAt); T.near = T.spots = null; T.edge.geometry = T.edgeFor(T.kAt);
+        const fl = T.plateAt(T.ringFor(f + 1), T.L.under), cl = T.plateAt(T.ringFor(f + 2), T.L.over);
+        if (T.mate) { const M = T.mate, k = f + 1 + M.away; M.floorM.geometry = T.plateAt(T.ringFor(k), M.L.under); M.ceil.geometry = M.lid.geometry = T.plateAt(T.ringFor(k + 1), M.L.over); M.hl.visible = M.lines.visible = M.wallCap.visible = false; for (const sp of M.labels) sp.visible = false; M.signs.floor(k - 5); }
+        T.floorM.geometry = T.lines.geometry = T.hl.geometry = fl; T.ceil.geometry = T.lid.geometry = cl;
       }
       T.wallCap.visible = !done && !roofed && !(T.club && f === 5); T.slabCap.visible = false; T.edge.visible = !done && walkK < 0.4;   // the plan stays drawn at the cut the whole way up, so it never blinks between floors
       T.wallCap.position.y = T.slabCap.position.y = hh - 0.01; T.edge.position.y = hh;
-      T.ghost.visible = (cityK < 0.5 || ((mine || pod) && open)) && walkK < 0.3;
+      T.ghost.visible = (cityK < 0.5 || ((mine || pod) && open)) && walkK < 0.3 && topK < 0.4;
       const sel = !!p && mine && !done && !pod, inside = mine && !done && !pod ? walkK : 0;
+      if (T.mate) { const M = T.mate; M.level.visible = sel && (M.away < 0 || inside > 0.5); M.level.position.y = T.t.ys[Math.max(1, f + 1 + M.away)]; M.ceil.visible = M.lid.visible = inside > 0.5; M.ceil.material.opacity = 1; M.ceil.material.color.copy(T.ceil.material.color); }   // the other floor of the duplex homes, seen through what is open between the two
       // the chosen floor wears real rods, and its picture of them steps aside
       const near = -1;
       T.rods.visible = near >= 0;
@@ -1755,15 +1928,15 @@ export function createSection(canvas, shade) {
         for (const [i, k] of [[T.railAt, 1], [near, 0]]) if (i >= 0 && i < T.rails.count) { dummy.position.set(0, (T.f0 + i) * FH, 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(k); dummy.updateMatrix(); T.rails.setMatrixAt(i, dummy.matrix); }
         T.rails.instanceMatrix.needsUpdate = true; T.railAt = near;
       }
-      T.hl.visible = sel && inside < 0.98; T.hl.material.opacity = 1 - inside;
+      T.hl.visible = sel && inside < 0.98 && !!T.tex.pick[p.type]; T.hl.material.opacity = 1 - inside;
       T.ceil.visible = inside > 0.02; T.ceil.material.opacity = inside; T.ceil.material.color.lerpColors(ceilDay, ceilNight, nt); T.lid.visible = inside > 0.5;
       T.lines.visible = inside < 0.98; T.lines.material.opacity = 1 - inside;
       const caller = life.resident(T, dt, wx, wz, walk && mine && !done && !pod && !ride && !realBall.visible && inside > 0.5);
       if (T.fit.update(dt, wx, wz, walk && mine && !done && !pod, caller) || T.hh !== was || hop) stirred = true;
       if (sel && (T.hh === was || !T.signs.mesh.visible)) T.signs.floor(f + 1 - 5);   // the door numbers carry the architect's level
       T.liner.opacity = lerp(0.4, 0.12, inside); T.liner.roughness = lerp(0.08, 0.7, inside);
-      T.glass.constant = inside > 0.5 ? Math.min(hh, y0) : hh;
-      if (sel && T.hlType !== p.type) { T.hlType = p.type; T.hl.material.map = T.tex.pick[p.type]; T.hl.material.needsUpdate = true; }
+      T.glass.constant = inside > 0.5 ? Math.min(hh, T.mate?.away < 0 ? T.mate.level.position.y : y0) : hh;
+      if (sel && T.hlType !== p.type && T.tex.pick[p.type]) { T.hlType = p.type; T.hl.material.map = T.tex.pick[p.type]; T.hl.material.needsUpdate = true; }
       for (const sp of T.labels) sp.visible = sel && inWall && walkK < 0.3;
       // the band of light on the chosen floor
       const glowOn = !!p && mine && !pod && bandK > 0.01;
@@ -1781,20 +1954,13 @@ export function createSection(canvas, shade) {
       }
     });
 
+    towers.forEach((T, i) => { towerGroups[i].visible = !(gfPlan && T.hh < DECK); });   // the towers' homes begin on level 1: on the ground floor the sheet's own plan lies there
     // the structure: the finished tower sinks away floor by floor and leaves what carries it
     { const on = !!p && !!p.frame; if (on && !bones) { bones = buildFrame(TOWERS, { small }); scene.add(bones.group); rich.bones = bones; }
       if (bones) { bones.group.visible = on || (!!p && !walk && !pod && towers.some((T) => T.hh < T.H && bonesK > 0)); bonesK = bones.group.visible ? 1 : 0;
-        towers.forEach((T, i) => { towerGroups[i].visible = !(on && T.hh < T.t.ys[5] + 0.4); }); if (bones.group.visible) { bones.night.value = nt; bones.wind(p?.wind ?? 0.55); bones.tick(dt, noMotion); stirred = true; } } }
+        towers.forEach((T, i) => { if (on && T.hh < T.t.ys[5] + 0.4) towerGroups[i].visible = false; }); if (bones.group.visible) { bones.night.value = nt; bones.wind(p?.wind ?? 0.55); bones.tick(dt, noMotion); stirred = true; } } }
 
-    // seen from straight above, the rendered floor (or the rendered site) lies over the model; tilting the view brings the model back
-    const down = smooth(clamp(topK)) * smooth(clamp((lastEl - 1.26) / 0.16));
-    towers.forEach((T, i) => {
-      const mine = !!p && !pod && p.tower === i, k = T.over.show(mine && open, mine ? down * (1 - walkK) * clamp(T.level.visible ? 1 : 0) : 0, dt);
-      T.over.mesh.position.y = T.hh + 0.02; T.hlTop.visible = k > 0.004;
-      if (T.hlTop.visible) { T.hlTop.position.y = T.hh - T.level.position.y + 0.03; T.hlTop.material.map = T.hl.material.map; T.hlTop.material.opacity = 0.45 * k; }
-    });
-    { const L = podium.lobby, on = (pod && walk && yard === plaza) || camera.position.distanceTo(L.middle) < (L.on ? 66 : 60); L.on = on && siteK < 1 && !(walk && camera.position.y > 12); if (L.on) L.load(); L.group.visible = L.on; L.far.visible = !L.on; }
-    siteK = siteTop.show(pod && open && !walk, pod ? down * (1 - walkK) : 0, dt); siteTop.mesh.position.y = yard === plaza ? 0.12 : DECK + 0.1;
+    { const L = podium.lobby, on = (pod && walk && yard === plaza) || gfPlan || camera.position.distanceTo(L.middle) < (L.on ? 66 : 60); L.on = on && !(walk && camera.position.y > 12); if (L.on) L.load(); L.group.visible = L.on; L.far.visible = !L.on; }
 
     for (const { place, all: deckGlow, tag: deckTag } of glowsOut) {
       deckGlow.visible = pod && place === yard && bandK > 0.01;
@@ -1816,13 +1982,13 @@ export function createSection(canvas, shade) {
     lastEl = el;
     const azFree = lerp(tall ? 0.95 + s.struct * 0.35 : 0.4 + s.struct * 0.75, 0.95 - 0.12 * (s.dir || 1), homeK) + (s.mx || 0) * 0.12;   // from the south-east, where neither tower hides the other
     const azPlan = pod ? (tall ? Math.PI / 2 : 0) : focus.rot + Math.round((azFree - focus.rot) / (Math.PI / 2)) * (Math.PI / 2);                                // from above, the plan sits square on the screen
-    if (pod && tk > 0) {   // the whole site (or the plaza, from the ground floor) in the free part of the screen, above the bar
-      const on = yard === plaza, far = tall ? (on ? 150 : 205) : on ? 128 : 184, high = 2 * far * Math.tan((camera.fov * Math.PI) / 360), cx = on ? 27 : 17, cz = on ? 9 : -4;
+    if (pod && tk > 0) {   // the whole site in the free part of the screen, above the bar
+      const far = tall ? 245 : 184, high = 2 * far * Math.tan((fov0 * Math.PI) / 360), cx = tall ? 25 : 17, cz = tall ? 6 : -4;
       const up = tall ? 0 : (0.085 - (s.lift || 0)) * high, side = s.shift * high * (W / Hh);
       dist = lerp(dist, far, tk); look.x = lerp(look.x, tall ? cx + up : cx + side, tk); look.z = lerp(look.z, tall ? cz - side : cz + up, tk);
     }
     const zm = p ? (walk ? "w" : view ? "v" : top ? "t" : open ? "o" : "f") + p.tower + (pod ? "p" : "") : "";
-    if (zm !== zoomMode) { zoomMode = zm; zoomGoal = 1; }
+    if (zm !== zoomMode) { zoomMode = zm; zoomGoal = 1; lensOn = 0; }
     zoom = lerp(zoom, zoomGoal, pace(0.15)); if (Math.abs(zoom - zoomGoal) < 0.002) zoom = zoomGoal;
     dist *= zoom;
     if (zoom > 1) look.y = lerp(look.y, reach * 0.48, clamp((zoom - 1) / 1.6) * homeK * (1 - podK));   // backing away, the camera turns to the middle of the tower
@@ -1840,37 +2006,51 @@ export function createSection(canvas, shade) {
       camera.position.lerp(eye, e); look.lerp(aim, e);
     }
     const w = smooth(clamp(walkK));
-    if (stroll && ride) arrive = TOWERS.indexOf(ride.T.t);   // the lift opens on to the podium
-    if (!(walk && p) || pod) { liftAt = -1; if (ride) { ride.T.fit.hold(ride.car, false); ride = null; } }
+    // the lobby's lifts are the same two cars as in the 31-storey tower: a ride between them carries the visitor on where they stand
+    const G = stroll && yard === plaza ? podium.lobby.lift : null, through = !!ride && ride.T === towers[0] && ride.car > 0;
+    if (stroll && ride && !(G && through)) arrive = TOWERS.indexOf(ride.T.t);   // any other lift opens on to the podium
+    if (!(walk && p) || (pod && !(G && through))) { liftAt = -1; if (ride) { ride.T.fit.hold(ride.car, false); ride = null; } }
+    if (!ride) for (const i of [1, 2]) podium.lobby.lift.hold(i, false);
     if (stroll) {
       const yk = yard === plaza ? "plaza" : "deck";
+      if (walkKey !== yk && G && ride) { walkKey = yk; wx += TOWERS[0].x - yard.at.x; wz += TOWERS[0].z - yard.at.z; wa += TOWERS[0].rot; goal = realLeft = null; landing = ""; outY = yard.y + 1.69; }
       if (walkKey !== yk) {
         walkKey = yk; const s = arrive < 0 && (landing && [yk, ...podium.rooms.map((r) => yk + ":" + r.name)].flatMap((k) => REAL[k] || []).find((q) => q.id === landing) || REAL[yk]?.[0]), st = s ? { x: s.pos[0], z: s.pos[1], a: Math.PI - s.yaw } : arrive >= 0 ? yard.doors[arrive] : yard.start; arrive = -1; realLeft = null; landing = "";   // at the place asked for, else by the pool, on its realistic spot, or outside the lift that was taken
         wx = st.x - yard.at.x; wz = st.z - yard.at.z; wa = st.a; wp = -0.04; goal = null; outY = yard.heightAt(st.x, st.z) + 1.62;
       }
-      const [mx, mz, moved] = stride(dt, 1, (x, z, X, Z) => yard.free(x + yard.at.x, z + yard.at.z, yard.heightAt(X + yard.at.x, Z + yard.at.z), towerOff));
+      const [mx, mz, moved] = stride(dt, ride ? 0 : 1, (x, z, X, Z) => yard.free(x + yard.at.x, z + yard.at.z, yard.heightAt(X + yard.at.x, Z + yard.at.z), towerOff));
       if (mx || mz) {
         const [x, z] = goal?.sure ? [wx + mx + yard.at.x, wz + mz + yard.at.z] : yard.step(wx + yard.at.x, wz + yard.at.z, mx, mz, towerOff), X = x - yard.at.x, Z = z - yard.at.z;
         if (goal) goal.stuck = Math.hypot(X - wx, Z - wz) < Math.hypot(mx, mz) * 0.25 ? goal.stuck + dt : 0;
         wx = X; wz = Z;
       }
       outY = lerp(outY, (yard.heightAt(wx + yard.at.x, wz + yard.at.z) ?? outY - 1.62) + 1.62, pace(0.2));
-      realStep(p, dt, !!(moved || (goal && goal.real !== realAt)), true);
+      const gx = wx + yard.at.x, gz = wz + yard.at.z;
+      if (G) {
+        liftAt = G.car(gx, gz); liftT = towers[0]; if (G.update(dt, gx, gz, true)) stirred = true;
+        if (ride) { ride.t += dt; goal = null; if (ride.stage === 0 && G.shut(ride.car) && ride.t > 0.5) { ride.stage = 1; ride.t = 0; ride.go(); } else if (ride.stage === 1 && ride.t > 1.1 && !holding && ride.there()) { ride.T.fit.hold(ride.car, false); ride = null; } }
+      }
+      realStep(p, dt, !!(moved || (goal && goal.real !== realAt) || ride), true);
     } else if (walk && p) {
-      const key = p.tower + p.type;
+      const key = p.tower + p.type + ":" + T.key;
+      if (walkKey === "plaza" && ride && through) { walkKey = key; wx += yard.at.x - T.t.x; wz += yard.at.z - T.t.z; wa -= T.t.rot; goal = realLeft = null; }   // up from the lobby, in the same car
+      if (walkKey && walkKey !== key && walkKey[0] === String(p.tower) && T.fit.car(wx, wz) >= 0) walkKey = key;   // stood in the lift, they stay in it
+      if (climbTo && walkKey !== key) { const st = climbTo; climbTo = null; walkKey = key; const to = (T.L.stairs || []).reduce((b, q) => { const d = Math.hypot((q.rect[0] + q.rect[2] - st.rect[0] - st.rect[2]) / 2, (q.rect[1] + q.rect[3] - st.rect[1] - st.rect[3]) / 2); return d < b[0] ? [d, q] : b; }, [3, null])[1]; if (to) { wx = to.x + to.out[0] * 0.62; wz = to.z + to.out[1] * 0.62; let far = 0; const from = Math.atan2(to.out[0], to.out[1]);
+          for (let a = -2.7; a <= 2.71; a += 0.15) { let q = 0; const sx = Math.sin(from + a), sz = Math.cos(from + a); while (q < 9 && inPoly(T.L.glass, wx + sx * (q + 0.3), wz + sz * (q + 0.3)) && T.field.sees(wx, wz, wx + sx * (q + 0.3), wz + sz * (q + 0.3)) && !T.L.doors.some(([a0, b0, c0, d0, hx, hz, dx, dz]) => { const X = wx + sx * q, Z = wz + sz * q, k = clamp((X - hx) * dx + (Z - hz) * dz, 0, 1); return (X > a0 - 0.16 && X < c0 + 0.16 && Z > b0 - 0.16 && Z < d0 + 0.16) || Math.hypot(X - hx - dx * k, Z - hz - dz * k) < 0.3; })) q += 0.3; if (q - Math.abs(a) * 0.15 > far) { far = q - Math.abs(a) * 0.15; wa = from + a; } }
+          wp = -0.06; goal = realLeft = null; spotHome = T.L.units.find((u) => inPoly(u.poly, wx, wz))?.no || ""; } }
       if (walkKey !== key) {   // a home walked into, or asked for again: on its first realistic spot, looking the way its picture does; else at its door
         walkKey = key;
-        const st = T.start[p.type] || Object.values(T.start)[0], s = REAL[p.tower + ":" + p.type]?.[0];
-        if (s) { const dx = s.pos[0] - focus.x, dz = s.pos[1] - focus.z; wx = dx * c - dz * sn; wz = dx * sn + dz * c; wa = Math.PI - s.yaw - focus.rot; realLeft = null; }
+        const st = T.start[p.type] || Object.values(T.start)[0], s = firstSpot(T, p.type);
+        if (s) { wx = s.lx; wz = s.lz; wa = Math.PI - s.yaw - focus.rot; realLeft = null; }
         else { wx = st.x; wz = st.z; wa = st.a; }
-        wp = -0.06; goal = null;
+        wp = -0.06; goal = climbTo = null; realKey = ""; walkedIn = true;
       }
       liftAt = T.fit.car(wx, wz); liftT = T;
       if (ride && (ride.T !== T || liftAt !== ride.car)) { ride.T.fit.hold(ride.car, false); ride = null; }
       if (ride) {   // the doors close, the car goes to the level asked for, and they open again
         ride.t += dt; goal = null;
         if (ride.stage === 0 && T.fit.shut(ride.car) && ride.t > 0.5) { ride.stage = 1; ride.t = 0; ride.go(); }
-        else if (ride.stage === 1 && ride.t > 1.1 && ride.there() && Math.abs(T.hh - want) < 0.011) { T.fit.hold(ride.car, false); ride = null; }
+        else if (ride.stage === 1 && ride.t > 1.1 && !holding && ride.there() && Math.abs(T.hh - want) < 0.011) { T.fit.hold(ride.car, false); ride = null; }
       }
       const still = ride ? 0 : 1;
       const [mx, mz, moved] = stride(dt, still, (x, z) => canStand(T, x, z));
@@ -1880,6 +2060,7 @@ export function createSection(canvas, shade) {
         if (goal) goal.stuck = Math.hypot(x - wx, z - wz) < Math.hypot(mx, mz) * 0.25 ? goal.stuck + dt : 0;
         wx = x; wz = z;
       }
+      if (T.L.stairs && !ride && !veilK && w > 0.99) { const st = stairUnder(T); if (st) climb(st); }
       if (T.stoodAt !== T.kAt && Math.abs(T.hh - want) < 0.011) {   // come to a level whose balcony is shallower: back inside its railing
         T.stoodAt = T.kAt;
         if (edgeDist(T.t, wx, wz, lineOf(T)) > -0.2) [wx, wz] = keepClear(T, wx, wz);
@@ -1896,7 +2077,7 @@ export function createSection(canvas, shade) {
       lamp.position.copy(eye); lamp.position.y += 0.9;   // from up by the ceiling, as the room's own lights would be
     }
     // the rings of the realistic rooms, but not the one stood on
-    const ringOn = walk && !!p && (!pod || stroll) && w > 0.9 && realSpots.length > 0 && (realKey === (yard === plaza ? "plaza" : "deck")) === pod && (pod || realKey !== "plaza" && realKey !== "deck");
+    const signOn = walk && !!p && (!pod || stroll) && w > 0.9 && realSpots.length > 0 && (realKey === (yard === plaza ? "plaza" : "deck")) === pod && (pod || realKey !== "plaza" && realKey !== "deck"), ringOn = RENDERS && signOn;
     ringK = !ringOn && pod ? 0 : lerp(ringK, ringOn ? 1 : 0, pace(0.12));
     const wave = noMotion ? 1 : (performance.now() / 1900) % 1, beat = noMotion ? 1 : 0.9 + 0.1 * Math.sin(performance.now() / 380);
     ringMats.day.opacity = ringK * (1 - nt); ringMats.night.opacity = ringK * nt * beat;
@@ -1936,7 +2117,9 @@ export function createSection(canvas, shade) {
     hemi.color.lerpColors(mixD.lerpColors(skyDay, skyIn, wi), mixC.lerpColors(skyNightOut, skyNightIn, litK), nt).lerp(hemiDusk, dusk * 0.5);
     if (stroll && walkK > 0.5) yard === plaza ? aimSun("plaza", yard.at.x, 0, yard.at.z) : aimSun("deck", yard.at.x - 2, DECK, yard.at.z); else if (walk && p && walkK > 0.5) aimSun(p.tower + ":" + T.level.position.y, focus.x, T.level.position.y + 1.4, focus.z); else aimSun("");
     const ew = Math.max(e, w);
-    const fov = lerp(lerp(fov0, tall ? 80 : 66, e), tall ? 84 : 72, w) * lerp(1, Math.min(1, zoom), ew), near = w > 0.4 ? 0.12 : e > 0.4 ? 0.3 : 1;
+    const fovOwn = lerp(lerp(fov0, tall ? 74 : 66, e), tall ? 74 : 72, w) * lerp(1, Math.min(1, zoom), ew), near = w > 0.4 ? 0.12 : e > 0.4 ? 0.3 : 1;
+    if (!lensNow || (!lensOn && Math.abs(lensNow - fovOwn) < 0.05)) lensNow = fovOwn;
+    lensNow = lerp(lensNow, lensOn ? lensFov(lensOn) : fovOwn, noMotion ? 1 : pace(0.16)); const fov = lensOn || Math.abs(lensNow - fovOwn) > 0.05 ? lensNow : fovOwn;
     if (Math.abs(camera.fov - fov) > 0.01 || camera.near !== near) { camera.fov = fov; camera.near = near; camera.updateProjectionMatrix(); }
     camera.lookAt(look);
     dome.position.copy(camera.position);
@@ -1959,8 +2142,19 @@ export function createSection(canvas, shade) {
       renderer.shadowMap.autoUpdate = auto;
       if (++roomSide === 6) { roomSide = -1; roomReady = true; roomRT.texture.needsPMREMUpdate = true; }
     }
+    if (yardSide < 0 && pod && walk && w > 0.95 && yard === plaza && skyReal && Math.abs(nightK - yardNight) > 0.04) {
+      yardSide = 0; yardNight = nightK; const c = mirrorYard.at.value; yardCam.position.set(c.x, c.y, c.z);
+      if (yardCam.coordinateSystem !== renderer.coordinateSystem) { yardCam.coordinateSystem = renderer.coordinateSystem; yardCam.updateCoordinateSystem(); }
+      yardCam.updateMatrixWorld();
+    }
+    if (yardSide >= 0) {   // one side a frame; the glass itself mirrors only the sky while its picture is being made
+      const auto = renderer.shadowMap.autoUpdate, seen = life.actors.visible; renderer.shadowMap.autoUpdate = false; life.actors.visible = false; mirrorYard.map.value = null; mirrorYard.on.value = 0;
+      yardRT.texture.generateMipmaps = yardSide === 5;
+      renderer.setRenderTarget(yardRT, yardSide); renderer.render(scene, yardCam.children[yardSide]); renderer.setRenderTarget(null);
+      renderer.shadowMap.autoUpdate = auto; life.actors.visible = seen; if (++yardSide === 6) { yardSide = -1; mirrorYard.map.value = yardRT.texture; mirrorYard.on.value = 1; }
+    }
     // inside, the sun's shadows are drawn again only when something moves
-    quiet = nightK !== nWant || (siteK < 1 && (!walk || !p || w < 0.9985 || stirred)) ? 0 : quiet + 1;
+    quiet = nightK !== nWant || !walk || !p || w < 0.9985 || stirred ? 0 : quiet + 1;
     renderer.shadowMap.autoUpdate = quiet < 4;
     const env = inRoom && roomReady ? roomRT.texture : nightK > 0.5 ? skyNight : skyReal || sky;
     if (scene.environment !== env) scene.environment = env;
@@ -1990,11 +2184,11 @@ export function createSection(canvas, shade) {
     Herd.tick(camera);   // every plant as fine as it deserves from here (grow.js)
     if (realOn && realShown.out && w > 0.9985) life.measure(renderer, scene, realShown.id, lifeEye.set(realShown.pos[0], camera.position.y, realShown.pos[1]), [realG, dome, land, ...(area ? [area.group, water] : [])]);
     life.actors.visible = pod && (!realBall.visible || !!realShown.out); if (pod) signsOut.open();
-    life.tick(dt, nt, cityK * (1 - siteK), covered && realShown.out ? lifeEye : null, camera.position, pod ? (yard === plaza ? "plaza" : "deck") : "");
+    life.tick(dt, nt, cityK, covered && realShown.out ? lifeEye : null, camera.position, pod ? (yard === plaza ? "plaza" : "deck") : "");
     if (covered) rings.forEach((r, i) => { if (r.visible) r.visible = pod || T.field.sees(wx, wz, ringSpots[i].lx, ringSpots[i].lz); });
     // where the sign of every other spot of this home (or garden) floats: over its ring, seen through the walls, for it is the way to the next room
     ringTags = [];
-    if (ringOn && !veilK) for (const s of realSpots) {
+    if (signOn && !veilK) for (const s of realSpots) {
       const far = Math.hypot(s.lx - wx, s.lz - wz); if (far < 0.55 || (s.home !== spotHome && s.link !== spotHome)) continue;
       pin.set(s.pos[0], (pod ? yard.heightAt(...s.pos) ?? 0 : T.level.position.y) + (pod ? 1.4 : 1.2), s.pos[1]);
       const side = pin.applyMatrix4(camera.matrixWorldInverse).x < 0 ? -1 : 1, front = pin.z < -0.2; pin.applyMatrix4(camera.projectionMatrix);
@@ -2010,18 +2204,20 @@ export function createSection(canvas, shade) {
     const nearWater = near2 && camera.position.y > pools.big ? 1 - smooth(clamp((Math.min(toBig, toSmall) - 38) / 14)) : 0;
     if (!handed) { handed = true; warm(); }   // before the first picture: all the graphics programs are handed over at once, so the computer prepares them side by side and not one by one
     ripples.tick(dt, nearWater, null);
-    if (hall) { rich.mirror(camera, podium.lobby.level, 1, [rich.dust, siteTop.mesh, ground, ...(area ? [water, area.group] : []), realG]); podium.lobby.shiny.value = rich.wet.mK.value; }
-    else rich.mirror(camera, toSmall < toBig ? pools.small : pools.big, nearWater, [rich.dust, siteTop.mesh, ground, ...podium.group.children.filter((o) => o.userData.sheet), ...(area ? [water, area.group] : []), realG]);
-    rich.air(camera, (!pod && p && !covered) || roomIn ? w : 0, nt, dusk, roomIn ? roomPlan(roomIn) : p && !pod ? indoors[p.tower] : null); rich.keepUp(gap, !(covered || stirred || (walk && w < 0.9985)), ratio < 0.62);
+    if (hall) { rich.mirror(camera, podium.lobby.level, 1, [rich.dust, ground, ...(area ? [water, area.group] : []), realG]); podium.lobby.shiny.value = rich.wet.mK.value; }
+    else rich.mirror(camera, toSmall < toBig ? pools.small : pools.big, nearWater, [rich.dust, ground, ...podium.group.children.filter((o) => o.userData.sheet), ...(area ? [water, area.group] : []), realG]);
+    rich.air(camera, (!pod && p && !covered) || roomIn ? w : 0, nt, dusk, roomIn ? roomPlan(roomIn) : p && !pod ? T.air || indoors[p.tower] : null); rich.keepUp(gap, !(covered || stirred || (walk && w < 0.9985)), ratio < 0.62);
     // seen from above, the towers lie wholly under the picture of the site: once it is fully there (and the shadows are still) they need no drawing
-    const under = siteK === 1 && !renderer.shadowMap.autoUpdate ? towerGroups.filter((g, i) => g.visible && i !== 1) : []; for (const g of under) g.visible = false;
     renderer.render(covered && !realShown.open ? realG : scene, camera);
-    for (const g of under) g.visible = true;
     const inK = Math.max(w, e);   // from outside the shade reaches far, inside it is fine; between the two one fades out before the other comes in
-    if (!covered && siteK < 1 && inK >= 0.5) corner.draw(scene, camera, (inK * 2 - 1) * (1 - realK) * (1 - siteK), T.cut, dt);
-    if (!covered && siteK < 1 && inK < 0.5 && !bonesK) corner.drawOut(scene, camera, (1 - inK * 2) * (1 - siteK) * lerp(1, 0.55, nt), towers.reduce((n, t, i) => n + t.hh * (i + 1), h * 7) + (podium.group?.visible ? 1000 : 0), gap);
-    { const lensK = lens && rich.on.lens && walk && !covered && w > 0.6 && !hopTo ? smooth(clamp((w - 0.6) / 0.39)) * (1 - realK) * (1 - siteK) : 0; rich.busy.lens = lensK > 0.02; lens?.draw(camera, corner.depth, lensK, life.movers(pod ? (yard === plaza ? "plaza" : "deck") : "", camera.position), dt); }
-    if (!covered) rich.after(camera, { inside: roomIn ? inK : pod || !p ? 0 : inK, nt, dusk, near: p ? 1 : 0, k: (1 - realK) * (1 - siteK) });
+    if (!covered && inK >= 0.5) corner.draw(scene, camera, (inK * 2 - 1) * (1 - realK), T.cut, dt);
+    if (!covered && inK < 0.5 && !bonesK) corner.drawOut(scene, camera, (1 - inK * 2) * lerp(1, 0.55, nt), towers.reduce((n, t, i) => n + t.hh * (i + 1), h * 7) + (podium.group?.visible ? 1000 : 0), gap);
+    { const lensK = lens && rich.on.lens && walk && !covered && w > 0.6 && !hopTo ? smooth(clamp((w - 0.6) / 0.39)) * (1 - realK) : 0; rich.busy.lens = lensK > 0.02; lens?.draw(camera, corner.depth, lensK, life.movers(pod ? (yard === plaza ? "plaza" : "deck") : "", camera.position), dt); }
+    if (!covered) rich.after(camera, { inside: roomIn ? inK : pod || !p ? 0 : inK, nt, dusk, near: p ? 1 : 0, k: (1 - realK) });
+    if (seen?.want && !seen.shot) {   // the next floor is ready: this picture of the old one is held, and fades off it
+      const k = Math.min(1, 1600 / canvas.width); veil.width = Math.round(canvas.width * k); veil.height = Math.round(canvas.height * k); veilInk.drawImage(canvas, 0, 0, veil.width, veil.height);
+      veilK = 1; veilNew = true; veil.style.opacity = 1; veil.style.transform = "none"; veil.style.transformOrigin = "50% 50%"; seen.shot = true; hopTo = null;
+    }
     // the pressed spot, once its picture is here (or after three seconds without it: the picture then fades in over the model)
     if (hopTo && walk && p && w > 0.9985 && (hopTo.s.tex || hopTo.s.plain || now - hopTo.at > 3000)) {
       const s = hopTo.s, k = Math.min(1, 1600 / canvas.width); hopTo = null;
@@ -2043,11 +2239,11 @@ export function createSection(canvas, shade) {
   // the realistic rooms of the home walked in: a visitor who stops near a spot glides on to it and the picture fades in;
   // any step away fades it out, and that spot is offered again only once they have been well clear of it
   function realStep(p, dt, moving, out) {   // out: on the podium, where the spots are placed round the garden
-    const at = yard === plaza ? "plaza" : "deck", key = out ? at : p.tower + ":" + p.type;
-    if (realKey !== key) {
-      realKey = key; realAt = realLeft = hopTo = null; realIdle = 0; spotHome = key;
+    const at = yard === plaza ? "plaza" : "deck", T0 = towers[p.tower], key = out ? at : p.tower + ":" + p.type + (T0.key === "base" ? "" : ":" + T0.key);
+    if (realKey !== key || (!out && realSpots !== spotsOf(T0))) {
+      realKey = key; realAt = realLeft = hopTo = null; realIdle = 0;
       const o = out ? yard.at : focus, c = Math.cos(o.rot), sn = Math.sin(o.rot);
-      realSpots = realOf(out ? at : p.tower).map((s) => { const dx = s.pos[0] - o.x, dz = s.pos[1] - o.z; return { ...s, lx: dx * c - dz * sn, lz: dx * sn + dz * c, tex: null, asked: !!s.plain }; }); ringSpots = [];
+      realSpots = !out ? spotsOf(T0) : realOf(at).map((s) => { const dx = s.pos[0] - o.x, dz = s.pos[1] - o.z; return { ...s, lx: dx * c - dz * sn, lz: dx * sn + dz * c, tex: null, asked: !!s.plain }; }); ringSpots = []; if (out) spotHome = key; else if (!realSpots.some((s) => s.home === spotHome) || walkedIn) spotHome = firstSpot(T0, p.type)?.home || key; walkedIn = false;
     }
     if (!realSpots.length) return;
     // the pictures are fetched one after another while the visitor looks round, always the nearest one next
@@ -2065,7 +2261,11 @@ export function createSection(canvas, shade) {
     if (out) spotHome = podium.rooms.some((r) => r.indoors(wx + yard.at.x, wz + yard.at.z) && r.yard === at) ? at + ":" + podium.rooms.find((r) => r.yard === at && r.indoors(wx + yard.at.x, wz + yard.at.z)).name : at;   // the signs shown are those of the garden, or of the rooms the visitor is in
     let near = null, nd = Infinity;
     for (const s of realSpots) if (!s.plain) { const d = Math.hypot(s.lx - wx, s.lz - wz); if (d < nd) { nd = d; near = s; } }
-    if (!near) return;
+    if (!near) {   // no pictures: only which home's signs to show, for a visitor who walks over into the neighbour's
+      const s = out ? null : realSpots.reduce((b, q) => { const d = Math.hypot(q.lx - wx, q.lz - wz); return d < b[0] ? [d, q] : b; }, [3, null])[1];
+      if (s && s.home !== spotHome && towers[p.tower]?.field.sees(wx, wz, s.lx, s.lz)) spotHome = s.home;
+      return;
+    }
     if (!out && near.home !== spotHome && (realAt || (nd < 3 && towers[p.tower]?.field.sees(wx, wz, near.lx, near.lz)))) spotHome = near.home;   // walked over into a neighbour's home
     const off = realAt ? Math.hypot(realAt.lx - wx, realAt.lz - wz) : 0; if (deepOn(realAt) && off < STEP) moving = false;   // a step about in a picture that has its depth
     if (off > (deepOn(realAt) ? STEP : 0.3)) moving = true;   // stood elsewhere (a new floor plan, a jump)
@@ -2076,12 +2276,17 @@ export function createSection(canvas, shade) {
     else if (nd < 0.9 && realIdle > 0.35 && !goal && (out || towers[p.tower].field.sees(wx, wz, near.lx, near.lz))) goal = { x: near.lx, z: near.lz, stuck: 0, real: near };
   }
 
-  return Object.assign(api, { set, resize, setText, floorAt, prepare, has: (i, type) => towers[i].L.units.some((u) => u.type === type), city: () => panoState === 2, steer: (f, turn) => { steerF = f; steerT = turn; },
+  return Object.assign(api, { set, resize, setText, floorAt, prepare,
+    // which homes a tower has, on one floor or on any; the nearest floor that has a type; the home of that type now on show
+    has: (i, type, floor) => (floor ? typesAt(i, floor).includes(type) : api.near(i, type, 18) > 0),
+    near: (i, type, floor) => { let best = 0; for (let k = i ? 7 : 6; k <= TOWERS[i].floors; k++) if (typesAt(i, k).includes(type) && (!best || Math.abs(k - floor) < Math.abs(best - floor))) best = k; return best; },
+    unit: (i, type) => towers[i].stand[type]?.unit, plan: (i, floor) => planAt(i, floor), made: (i) => towers[i].key, city: () => panoState === 2, steer: (f, turn) => { steerF = f; steerT = turn; },
     // back to the first realistic spot of the home walked in
     first: () => { if (walking && !ride && realSpots.length) walkKey = ""; },
     // for checking a room and for filming: stand the visitor at a spot on the open floor's plan (metres), facing a
     yard: () => ({ ...yard, off: towerOff, garden: yard.at }),
     zoom: (f) => zoomBy(f),
+    lens: (step = 0) => { const at = lensOn || lensOwn(); if (step) { lensOn = LENS[clamp(LENS.indexOf(at) + step, 0, LENS.length - 1)]; zoomGoal = 1; } return lensOn || lensOwn(); },   // 1: the next longer one, -1: the next wider; gives the one that is on
     warp: (x, z, a = wa) => { wx = x; wz = z; wa = a; goal = null; },
     // the spots one press away: those of the home (or the garden) the visitor is in, the one on the way to, and where the signs of those in view float
     landAt: (id) => { landing = id; walkKey = ""; },   // the shared place the visitor will be put down at
@@ -2091,6 +2296,6 @@ export function createSection(canvas, shade) {
     real: () => ({ has: walking && !strolling && realSpots.length > 0, out: strolling, k: realK, room: realShown?.name || "", on: realAt?.id || "", at: [wx, wz] }),
     // the lift: whether the visitor stands in a car, whether it is on its way, and a ride: `go` is called once the doors have shut
     lift: () => liftAt >= 0, riding: () => !!ride,
-    ride: (go, there) => { if (liftAt < 0 || ride) return false; ride = { T: liftT, car: liftAt, go, there, stage: 0, t: 0 }; liftT.fit.hold(liftAt, true); return true; },
+    ride: (go, there) => { if (liftAt < 0 || ride) return false; ride = { T: liftT, car: liftAt, go, there, stage: 0, t: 0 }; liftT.fit.hold(liftAt, true); if (liftT === towers[0]) podium.lobby.lift.hold(liftAt, true); return true; },
     corner, fx: rich });
 }

@@ -1,21 +1,29 @@
 // The ground floor's lobby between the two towers, "Lobby Reception & Lobby Cafe Area, 355.8 m2" on DD-DR-A-GAP-100-GF (1:200):
 // the porch on the street, the reception, the four curved sofas, the cafe with its counter, round tables and hexagon tables, the
-// glass front to the court under the overhang, and the corridor to the lifts of the 31-storey tower. Walls, columns, doors and
+// glass front to the court under the overhang, the corridor, and at its end the core of the 31-storey tower with its lift lobby
+// (TB-GF-107 and TB-GF-101) and the two lifts, which stand right under the same lifts of the homes above. Walls, columns, doors and
 // furniture stand where the sheet draws them (read to about 3 cm). The look is that of the project's own picture of the lobby.
 // Indicative: heights, colours, lamps, trees and rug, and the way north, which is shut by doors here (it runs on to the other tower).
 import * as THREE from "./vendor/three.module.min.js";
-import { Decals } from "./decal.js?v=1";
-import { fine, boxed } from "./finish.js?v=1";
-import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=2";
+import { Decals } from "./decal.js?v=3";
+import { fine, boxed } from "./finish.js?v=3";
+import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=4";
 import { polished, translucent } from "./optics.js?v=1";
 
 const P = (x, y) => [x * 0.019739 - 37.429, y * 0.019728 - 8.523], m = 0.01973, PI = Math.PI;   // a point of the sheet, in metres of the site
 const HIGH = 6.4, LOW = 3.3, EAVE = 4.4, GATE = 3.6;                                                   // the reception's ceiling, the cafe's, the overhang outside, the porch
 
 const TRACED = { box: [-37, 0.02, -9.5, 36, 6.36, 30], n: [90, 15, 75], top: [0.567, 0.209] };   // as the tracer gave them
+// a point of the whole ground floor sheet (GF.pdf, in its own points), in metres of the site
+const Q = (x, y) => [x * 0.0705556 - 52.565, y * 0.0705556 - 58.44];
 export const LOBBY_SPOTS = [
-  { id: "lobby-desk", name: "rLobby", at: P(905, 610), a: -1.62 }, { id: "lobby-cafe", name: "rCafe", at: P(1455, 700), a: 0.35 },
+  { id: "lobby-desk", name: "rLobby", at: P(905, 610), a: -1.62 }, { id: "lobby-cafe", name: "rCafe", at: P(1455, 700), a: 0.35 }, { id: "lobby-lift", name: "rLift", at: Q(526, 1192), a: -PI / 2 },
 ];
+// the core and the lift lobby: the inside faces of the walls, the two shafts and their doors, off that sheet
+const IN = [506.4, 522.1], CORE = [462.7, 1112.9, 529.9, 1173], HALL = [496.7, 1176.6, 531.4, 1272.1], LIFTS = [{ y: [1176.6, 1206.3], door: [1183.6, 1199] }, { y: [1209.9, 1239.6], door: [1217, 1232.4] }], SHAFT = [457.7, 493.1], HEAD = 2.12, FLAT = 2.9;
+const EXT = [[IN[1], 1105.7], [IN[1], CORE[1]], [CORE[2], CORE[1]], [CORE[2], CORE[3]], [IN[1], CORE[3]], [IN[1], HALL[1]], [HALL[2], HALL[1]], [HALL[2], HALL[3]], [HALL[0], HALL[3]],
+  ...[...LIFTS].reverse().flatMap(({ y, door }) => [[HALL[0], door[1]], [SHAFT[1], door[1]], [SHAFT[1], y[1]], [SHAFT[0], y[1]], [SHAFT[0], y[0]], [SHAFT[1], y[0]], [SHAFT[1], door[0]], [HALL[0], door[0]]]),
+  [HALL[0], HALL[1]], [IN[0], HALL[1]], [IN[0], CORE[3]], [498.1, CORE[3]], [498.1, 1136.1], [CORE[0], 1136.1], [CORE[0], CORE[1]], [IN[0], CORE[1]], [IN[0], 1105.7]].map((p) => Q(...p));
 export const FRONT_DOOR = P(1780, 761);                      // the pair of doors to the court
 
 // a line of points with its corners rounded: [x, y, r]
@@ -25,7 +33,7 @@ const bend = (pts) => pts.flatMap(([x, y, r], i) => {
 });
 
 export function buildLobby({ planes, glows, small, leaf, floor, wet }) {
-  const group = new THREE.Group(), x0 = -37, z0 = -9.5, W = 36, D = 30, k = new Kit((x, z) => [(x - x0) / W, 1 - (z - z0) / D]), line = (pts) => pts.map(([x, y]) => P(x, y));
+  const group = new THREE.Group(), x0 = -37, z0 = -9.5, W = 36, D = 42, k = new Kit((x, z) => [(x - x0) / W, 1 - (z - z0) / D]), line = (pts) => pts.map(([x, y]) => P(x, y));
   // ---- the walls ----
   const NORTH = bend([[250, 18], [985, 358, 60], [1162, 20]]), EAST = bend([[1350, 104], [1210, 415, 48], [1262, 456, 8], [1780, 500]]), SOUTH = bend([[83, 816], [975, 816, 62], [975, 1425]]), CAFE = [[1190, 953], [1640, 1031], [1780, 1031]];
   const hall = [[1147, 1108], [1212, 1108]], WAY = [[1162, 20], [1350, 104]];
@@ -34,9 +42,10 @@ export function buildLobby({ planes, glows, small, leaf, floor, wet }) {
   for (const [x, y] of rings) lamps.push([...P(x, y), 4.2, 0.6]); for (const x of [440, 540, 640, 740]) lamps.push([...P(x, 745), 2.6, 0.5]);
   const pend = [[1320, 562], [1490, 572], [1675, 606], [1514, 896], [1612, 896], [1717, 896], [1250, 850], [1360, 850]], downs = [[1090, 480], [1090, 640], [1090, 780], [1240, 680], [1400, 690], [1560, 700], [1700, 690], [1060, 960], [1060, 1120], [1060, 1290], [1150, 250], [1230, 90], [1300, 925], [250, 90], [200, 740], [330, 745], [850, 745], [900, 560], [390, 470]];
   for (const [x, y] of pend) lamps.push([...P(x, y), 2.6, 0.5]); for (const [x, y] of downs) lamps.push([...P(x, y), 2.4, 0.42]);
+  for (const [x, y, q, w] of [[514, 1124, 3.2, 0.62], [514, 1154, 3.2, 0.62], [480, 1124, 2.6, 0.4], [514, 1190, 3.2, 0.66], [514, 1217, 3.2, 0.66], [514, 1246, 3.2, 0.6], ...LIFTS.map((l) => [475, (l.y[0] + l.y[1]) / 2, 2.2, 0.75])]) lamps.push([...Q(x, y), q, w]);
   const segs = [NORTH, EAST, SOUTH, CAFE].flatMap((l) => line(l).slice(1).map((b, i) => [...line(l)[i], ...b]));
   const light = lightPlan([x0, z0, W, D], { glass: [[...P(1780, 505), ...P(1780, 1026)], [...P(320, 275), ...P(265, 630)], [...P(245, 5), ...P(155, 195)]], lamps, walls: segs, base: 0.2, px: small ? 256 : 512 });
-  const traced = tracedLight("lobby", TRACED, { glows, day: [3, 2.2], eve: [0.04, 3.4] });
+  const traced = tracedLight("lobby", { ...TRACED, till: [8, 12.5, -14.5] }, { glows, day: [3, 2.2], eve: [0.04, 3.4] });
   const { tex, std, speck, mats: basic } = dress({ light, planes, glows, small, eve: 3.4, traced }); traced.shade = basic.shade;
   const mats = { ...basic,
     // terracotta tiles 60 cm square; travertine; the bronze panels; the carved white wall; timber slats; a cowhide
@@ -58,14 +67,52 @@ export function buildLobby({ planes, glows, small, leaf, floor, wet }) {
   boxed(mats.plaster, "plaster", { relief: 0.7, tint: 0.5, near: 6, far: 26 }); boxed(mats.cloth, "fabric", { tint: 0.7, near: 3, far: 14 });
   mats.leaf = std({ vertexColors: true, roughness: 0.9 }); mats.leaves = translucent(std({ map: leaf, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1 }));
 
-  k.level("terra", [P(83, 380), P(150, 185), P(245, -10), P(1190, -10), P(1400, 60), P(1230, 470), P(1780, 505), P(1780, 1031), P(1640, 1036), P(1215, 965), P(1215, 1240), P(1155, 1240), P(1155, 1425), P(970, 1425), P(970, 816), P(83, 816)], 0.006 + 0.012, 2.4);
+  const cars = [], leafBox = new THREE.BoxGeometry(1, 1, 1), leafMat = new THREE.MeshStandardMaterial({ color: "#a98867", roughness: 0.4, metalness: 0.5, envMapIntensity: 0.6, emissive: "#5a4330", emissiveIntensity: 0.55, clippingPlanes: planes });
+  k.level("terra", [P(83, 380), P(150, 185), P(245, -10), P(1190, -10), P(1400, 60), P(1230, 470), P(1780, 505), P(1780, 1031), P(1640, 1036), P(1215, 965), P(1215, 1240), P(1155, 1240), P(1155, 1425), P(970, 1425), P(964, 890), P(900, 824), P(83, 816)], 0.006 + 0.012, 2.4);
   const wall = (pts, y1, o = {}) => k.ribbon("stone", line(pts), o.t || 0.2, o.y0 || 0, y1, "#ffffff", { bay: 2.4, ...o });
   wall(NORTH.slice(0, 11), HIGH); wall(NORTH.slice(9), HIGH); wall(EAST, HIGH); wall(SOUTH, HIGH); wall(CAFE, HIGH);
   wall([[172, 194], [363, 276]], HIGH, { t: 0.5 }); wall([[80, 647], [300, 647]], HIGH, { t: 0.5 }); wall([[84, 647], [84, 816]], HIGH); wall([[245, 5], [262, 24]], HIGH);
-  wall(WAY, LOW + 0.1); wall([[975, 1425], [1157, 1425]], LOW + 0.1); wall([[1152, 1235], [1152, 1425]], LOW + 0.1); wall([[1152, 1235], [1212, 1235]], LOW + 0.1); wall([[1211, 1113], [1211, 1235]], LOW + 0.1); wall(hall, LOW + 0.1); wall([[1211, 1040], [1211, 1108]], LOW + 0.1);
+  wall(WAY, LOW + 0.1); wall([[975, 1425], [1043, 1425]], LOW + 0.1); wall([[1100, 1425], [1157, 1425]], LOW + 0.1); wall([[1152, 1235], [1152, 1425]], LOW + 0.1); wall([[1152, 1235], [1212, 1235]], LOW + 0.1); wall([[1211, 1113], [1211, 1235]], LOW + 0.1); wall(hall, LOW + 0.1); wall([[1211, 1040], [1211, 1108]], LOW + 0.1);
   // doors, shut: to the other tower, to the lifts, and the two by the corridor
-  const door = (a, b, two, col = "#6b5242") => { const [A, B] = [P(...a), P(...b)], l = Math.hypot(B[0] - A[0], B[1] - A[1]); k.at((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, Math.atan2(-(B[1] - A[1]), B[0] - A[0]), () => { k.box(0, 0, 0, l + 0.14, 2.36, 0.27, "#3a251a"); for (const e of two ? [-1, 1] : [0]) k.box((e * l) / 4, 0.02, 0, (two ? l / 2 : l) - 0.02, 2.24, 0.31, col, { m: "satin" }); for (const e of two ? [-1, 1] : [1]) for (const f of [-1, 1]) k.bar([two ? e * 0.09 : l / 2 - 0.12, 0.8, f * 0.2], [two ? e * 0.09 : l / 2 - 0.12, 1.35, f * 0.2], 0.013, "#b98a5a"); }); };
-  door([1205, 39], [1308, 85], true); door([1043, 1425], [1100, 1425]); door([1211, 1048], [1211, 1103]); door([1211, 1118], [1211, 1170]);
+  const door = (a, b, two, col) => doorAt(P(...a), P(...b), two, col), doorAt = (A, B, two, col = "#6b5242") => { const l = Math.hypot(B[0] - A[0], B[1] - A[1]); k.at((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, Math.atan2(-(B[1] - A[1]), B[0] - A[0]), () => { k.box(0, 0, 0, l + 0.14, 2.36, 0.27, "#3a251a"); for (const e of two ? [-1, 1] : [0]) k.box((e * l) / 4, 0.02, 0, (two ? l / 2 : l) - 0.02, 2.24, 0.31, col, { m: "satin" }); for (const e of two ? [-1, 1] : [1]) for (const f of [-1, 1]) k.bar([two ? e * 0.09 : l / 2 - 0.12, 0.8, f * 0.2], [two ? e * 0.09 : l / 2 - 0.12, 1.35, f * 0.2], 0.013, "#b98a5a"); }); };
+  door([1205, 39], [1308, 85], true); door([1211, 1048], [1211, 1103]); door([1211, 1118], [1211, 1170]);
+  // ---- the core and the lift lobby of the 31-storey tower ----  (indicative: heights, stone, lamps, the sign and what is in the cars)
+  k.level("terra", [[IN[0], 1105.7], [IN[1], 1105.7], [IN[1], CORE[1]], [CORE[2], CORE[1]], [CORE[2], CORE[3]], [IN[1], CORE[3]], [IN[1], HALL[1]], [HALL[2], HALL[1]], [HALL[2], HALL[3]], [HALL[0], HALL[3]], [HALL[0], HALL[1]], [IN[0], HALL[1]], [IN[0], CORE[3]], [498.1, CORE[3]], [498.1, 1136.1], [CORE[0], 1136.1], [CORE[0], CORE[1]], [IN[0], CORE[1]]].map((p) => Q(...p)), 0.018, 2.4);
+  k.level("plaster", [Q(CORE[0], CORE[1]), Q(CORE[2], CORE[1]), Q(CORE[2], CORE[3]), Q(CORE[0], CORE[3])], FLAT, 1, false); k.level("plaster", [Q(HALL[0], HALL[1]), Q(HALL[2], HALL[1]), Q(HALL[2], HALL[3]), Q(HALL[0], HALL[3])], FLAT, 1, false);
+  { const face = (a, b, y0 = 0, m = "stone", solid = true) => { const A = Q(...a), B = Q(...b), l = Math.hypot(B[0] - A[0], B[1] - A[1]); k.wall(m, A, B, y0, FLAT, 2.4, 2.4); if (solid) k.block((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, l, 0.1, Math.atan2(-(B[1] - A[1]), B[0] - A[0])); };
+    const run = (pts) => pts.slice(1).forEach((p, i) => face(pts[i], p));
+    run([[IN[1], 1105.7], [IN[1], CORE[1]], [CORE[2], CORE[1]], [CORE[2], CORE[3]], [IN[1], CORE[3]], [IN[1], HALL[1]], [HALL[2], HALL[1]], [HALL[2], HALL[3]], [HALL[0], HALL[3]], [HALL[0], LIFTS[1].door[1]]]);
+    run([[HALL[0], LIFTS[1].door[0]], [HALL[0], LIFTS[0].door[1]]]); run([[HALL[0], LIFTS[0].door[0]], [HALL[0], HALL[1]], [IN[0], HALL[1]], [IN[0], CORE[3]], [498.1, CORE[3]], [498.1, 1136.1], [CORE[0], 1136.1], [CORE[0], CORE[1]], [IN[0], CORE[1]], [IN[0], 1105.7]]);
+    // the two doors on the way stand open, as their arcs are drawn: over each its head, and its leaf turned back
+    for (const [y0, y1, top] of [[1104.2, CORE[1], LOW + 0.1], [CORE[3], HALL[1], FLAT]]) { const [a, z0] = Q(IN[0], y0), [b, z1] = Q(IN[1], y1); k.box((a + b) / 2, 2.24, (z0 + z1) / 2, b - a, top - 2.24, z1 - z0 + 0.02, "#cfc4b3"); k.box((a + b) / 2, 2.2, (z0 + z1) / 2, b - a, 0.05, z1 - z0 + 0.06, "#3a251a");
+      for (const x of [a + 0.02, b - 0.02]) k.box(x, 0, (z0 + z1) / 2, 0.05, 2.24, z1 - z0 + 0.06, "#3a251a"); k.box(a + 0.03, 0.02, z0 - 0.55, 0.05, 2.18, 1.05, "#6b5242", { m: "satin" }); for (const s of [-1, 1]) k.bar([a + 0.03 + s * 0.06, 0.95, z0 - 0.92], [a + 0.03 + s * 0.06, 1.15, z0 - 0.92], 0.012, "#c4c7c9"); k.block(a + 0.03, z0 - 0.55, 0.06, 1.05); }
+    // doors that stay shut: the tower's own rooms and stairs
+    doorAt(Q(464, CORE[1]), Q(484, CORE[1]), true); doorAt(Q(CORE[2], 1121.7), Q(CORE[2], 1136)); doorAt(Q(498.1, 1155.3), Q(498.1, 1171)); doorAt(Q(HALL[0], 1245), Q(HALL[0], 1259.6)); doorAt(Q(HALL[2], 1253.7), Q(HALL[2], 1269.4));
+doorAt(Q(CORE[2], 1150.3), Q(CORE[2], 1168.3), true); { const [x, z] = Q(CORE[2], 1159.3), c = Object.assign(document.createElement("canvas"), { width: 256, height: 48 }), g = c.getContext("2d"); g.fillStyle = "#2b1d14"; g.fillRect(0, 0, 256, 48); g.fillStyle = "#e8d9c0"; g.font = '500 24px "Segoe UI", sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SERVICE ONLY", 128, 25); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const q = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.12), new THREE.MeshBasicMaterial({ map: tx, clippingPlanes: planes })); q.position.set(x - 0.09, 2.36, z); q.rotation.y = -PI / 2; group.add(q); }   // the service lift's door
+    // bronze panels round the lifts, their frames, the cars: a floor, bronze sides, a pale panel, a rail, buttons and a lit ceiling
+    k.wall("bronze", Q(HALL[0] + 0.25, 1239.6), Q(HALL[0] + 0.25, LIFTS[1].door[1]), 0, FLAT, 3.2); k.wall("bronze", Q(HALL[0] + 0.25, LIFTS[1].door[0]), Q(HALL[0] + 0.25, LIFTS[0].door[1]), 0, FLAT, 3.2); k.wall("bronze", Q(HALL[0] + 0.25, LIFTS[0].door[0]), Q(HALL[0] + 0.25, HALL[1]), 0, FLAT, 3.2);
+    for (const { y, door: d } of LIFTS) {
+      const [x, za] = Q(HALL[0], d[0]), zb = Q(0, d[1])[1], z = (za + zb) / 2, w = zb - za, [sx0, sz0] = Q(SHAFT[0], y[0]), [sx1, sz1] = Q(SHAFT[1], y[1]), a = sx0 + 0.14, b = sx1 - 0.06, c = sz0 + 0.14, e = sz1 - 0.14, cx = (a + b) / 2, cz = (c + e) / 2, B = "#8a6a4e", M = { m: "metal" };
+      k.wall("bronze", [x + 0.018, zb], [x + 0.018, za], HEAD, FLAT, 3.2); k.box((x + sx1) / 2, HEAD, z, x - sx1, 0.06, w, "#a98867", M);
+      for (const q of [za, zb]) k.box(x - 0.03, 0, q, 0.12, HEAD + 0.08, 0.08, "#a98867", M); k.box(x - 0.03, HEAD, z, 0.12, 0.08, w + 0.16, "#a98867", M); k.box((x + sx1) / 2, 0, z, x - sx1 + 0.14, 0.02, w, "#3d3a37", M);
+      for (const [q, s] of [[za, -1], [zb, 1]]) { k.box((x + sx1 + 0.075) / 2, 0, q + s * 0.05, x - sx1 - 0.075, HEAD + 0.06, 0.1, "#a98867", M); k.box((b + sx1 + 0.02) / 2, 0, q + s * 0.05, sx1 + 0.02 - b, HEAD + 0.06, 0.1, "#8a6a4e", M); }   // the sides of the opening; the leaves slide in between them
+      k.box(x + 0.03, HEAD + 0.16, z, 0.03, 0.14, 0.36, "#1d1a18", { m: "satin" }); k.box(x + 0.047, HEAD + 0.19, z, 0.004, 0.08, 0.05, "#ffd9a0", { m: "glow" });
+      k.box(x + 0.03, 0.95, zb + 0.26, 0.02, 0.24, 0.1, "#b4b7b8", M); k.box(x + 0.043, 1.08, zb + 0.26, 0.004, 0.035, 0.035, "#ffd9a0", { m: "glow" });
+      k.box(cx, 0, cz, b - a, 0.02, e - c, "#4a443e", { m: "satin" }); k.box(a + 0.015, 0.02, cz, 0.03, 2.3, e - c, B, M); for (const [q, s] of [[c, 1], [e, -1]]) { k.box(cx, 0.02, q + s * 0.015, b - a, 2.3, 0.03, B, M); k.box(cx, 0.9, q + s * 0.08, b - a - 0.3, 0.035, 0.035, "#c9a66a", M); }
+      k.box(a + 0.036, 0.98, cz, 0.008, 1.2, e - c - 0.3, "#b9a58c", { m: "satin" }); k.box(a + 0.09, 0.9, cz, 0.035, 0.035, e - c - 0.24, "#c9a66a", M);
+      for (const [q0, q1] of [[c, za], [zb, e]]) if (q1 - q0 > 0.03) { k.box(b - 0.015, 0.02, (q0 + q1) / 2, 0.03, 2.3, q1 - q0, "#a98867", M); k.block(b - 0.015, (q0 + q1) / 2, 0.06, q1 - q0); } k.box(b - 0.015, HEAD, z, 0.03, 2.32 - HEAD, w, "#a98867", M);
+      k.box(cx, 2.32, cz, b - a, 0.03, e - c, "#cfc4b3"); k.box(cx, 2.305, cz, (b - a) * 0.6, 0.02, (e - c) * 0.6, "#fff0da", { m: "glow" });
+      { const q = zb + 0.12; k.box(b - 0.038, 0.95, q, 0.012, 0.52, 0.14, "#b4b7b8", M); for (let i = 0; i < 33; i++) k.box(b - 0.046, 1.0 + Math.floor(i / 3) * 0.04, q + ((i % 3) - 1) * 0.036, 0.006, 0.02, 0.02, "#ffe6bf", { m: "glow" }); }
+      for (const [p, q, u, v] of [[a, cz, 0.06, e - c], [cx, c, b - a, 0.06], [cx, e, b - a, 0.06]]) k.block(p, q, u, v);
+      const pair = [-1, 1].map((s) => { const g = new THREE.Mesh(leafBox, leafMat); g.scale.set(0.04, HEAD, w / 2); g.position.set(sx1 + 0.05, HEAD / 2, z + s * w / 4); g.receiveShadow = true; group.add(g); return { g, s, at: z }; });
+      cars.push({ pair, w, open: 0, held: false, door: [x, z], box: [a, c, b, e] });
+    }
+    for (const [x, y] of [[514, 1124], [514, 1154], [480, 1124], [514, 1190], [514, 1217], [514, 1246]]) { const [p, q] = Q(x, y); k.cyl(p, FLAT - 0.012, q, 0.09, 0.014, "#2b211b", { seg: 16, m: "metal" }); k.cyl(p, FLAT - 0.016, q, 0.068, 0.006, "#fff1dc", { seg: 16, m: "glow" }); }
+    // the way to the lifts: a lit sign over the corridor's end, and one hung where the corridor begins
+    const pic = new THREE.CanvasTexture(Object.assign(document.createElement("canvas"), { width: 512, height: 128 })), draw = () => { const g = pic.image.getContext("2d"); g.fillStyle = "#2b1d14"; g.fillRect(0, 0, 512, 128); g.fillStyle = "#fff0d6"; g.font = '500 66px Jost, "Segoe UI", sans-serif'; if ("letterSpacing" in g) g.letterSpacing = "10px"; g.textBaseline = "middle"; g.fillText("LIFTS", 190, 68); g.lineWidth = 5; g.strokeStyle = "#fff0d6"; g.strokeRect(52, 26, 76, 76); for (const [x, s] of [[74, -1], [106, 1]]) { g.beginPath(); g.moveTo(x - 11, 64 - s * 11); g.lineTo(x + 11, 64 - s * 11); g.lineTo(x, 64 + s * 13); g.fill(); } pic.needsUpdate = true; };
+    pic.colorSpace = THREE.SRGBColorSpace; draw(); document.fonts?.ready.then(draw); const signMat = new THREE.MeshBasicMaterial({ map: pic, clippingPlanes: planes });
+    for (const [[x, z], y] of [[P(1071.5, 1417.5), 2.62], [P(1075, 880), 2.72]]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), signMat); g.position.set(x, y, z - 0.035); g.rotation.y = PI; group.add(g); k.box(x, y - 0.17, z, 1.26, 0.34, 0.06, "#2b1d14"); }
+    { const [x, z] = P(1075, 880); for (const s of [-0.5, 0.5]) k.bar([x + s, 2.88, z], [x + s, LOW, z], 0.008, "#2b211b"); } }
   // columns: round ones 0.8 m across, and square
   for (const [x, y, r = 20] of [[273, 70], [471, 160], [113, 801], [368, 801], [1265, 421, 21], [1723, 470]]) { const [a, b] = P(x, y); k.cyl(a, 0, b, r * m, x > 1000 ? LOW : HIGH, "#cfc4b3", { seg: 28 }); k.cyl(a, 0, b, r * m + 0.02, 0.1, "#3a251a", { seg: 28 }); k.block(a, b, r * m * 1.8, r * m * 1.8); }
   for (const [x, y, w, d, q] of [[892, 346, 38, 48, -0.42], [868, 292, 32, 32, -0.42], [510, 127, 30, 30, -0.42], [1173, 933, 36, 50, 0], [1171, 1007, 46, 77, 0], [1623, 1008, 36, 50, -0.17]]) { const [a, b] = P(x, y); k.box(a, 0, b, w * m, HIGH, d * m, "#cfc4b3", { rot: q }); k.block(a, b, w * m, d * m, q); }
@@ -134,8 +181,17 @@ export function buildLobby({ planes, glows, small, leaf, floor, wet }) {
   // from far off the glass is plain dark glass and nothing of the rooms is drawn
   const far = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: "#2f3a40", roughness: 0.1, envMapIntensity: 0.9, side: THREE.DoubleSide, clippingPlanes: planes }); far.userData.unseen = true;
   for (const [a, b, h] of [[P(1780, 505), P(1780, 1026), LOW], [P(322, 275), P(268, 630), GATE], [P(243, 2), P(158, 188), HIGH]]) { const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a[0], 0, a[1]), new THREE.Vector3(b[0], 0, b[1]), new THREE.Vector3(b[0], h, b[1]), new THREE.Vector3(a[0], h, a[1])]); g.setIndex([0, 1, 2, 0, 2, 3]); g.computeVertexNormals(); far.add(new THREE.Mesh(g, dark)); }
-  const ring = [P(83, 380), P(150, 185), P(245, -10), P(940, 337), P(1000, 340), P(1190, -10), P(1400, 60), P(1230, 440), P(1780, 500), P(1780, 1031), P(1640, 1036), P(1215, 965), P(1215, 1240), P(1155, 1240), P(1155, 1425), P(970, 1425), P(970, 830), P(920, 820), P(83, 816)];
+  const ring = [P(83, 380), P(150, 185), P(245, -10), P(940, 337), P(1000, 340), P(1190, -10), P(1400, 60), P(1230, 440), P(1780, 500), P(1780, 1031), P(1640, 1036), P(1215, 965), P(1215, 1240), P(1155, 1240), P(1155, 1425), ...EXT, P(970, 1425), P(970, 830), P(920, 820), P(83, 816)];
   const inside = (x, z) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (ring[i][1] > z !== ring[j][1] > z && x < ((ring[j][0] - ring[i][0]) * (z - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) c = !c; return c; };
   const porch = (x, z) => x > FRONT_DOOR[0] - 0.4 && x < FRONT_DOOR[0] + 3 && Math.abs(z - FRONT_DOOR[1]) < 1.15;
-  return { group, far, shiny, load: traced.load, level: floor + 0.018, middle: new THREE.Vector3(-18, 2, 6), room: { name: "lobby", yard: "plaza", has: (x, z) => inside(x, z) || porch(x, z), indoors: inside, into: (x, z) => [x, z], blocks: k.blocks }, size: [...k.lists].map(([a, L]) => [a, L.i.length / 3]) };
+  // the two lifts a visitor can ride. They are numbers 1 and 2 of the tower's own three (fitout.js), so a car is the same car upstairs
+  const lift = {
+    car: (x, z) => { const i = cars.findIndex(({ box: [a, b, c, d] }) => x > a + 0.05 && x < c - 0.1 && z > b + 0.05 && z < d - 0.05); return i < 0 ? -1 : i + 1; },
+    hold(i, on) { if (cars[i - 1]) cars[i - 1].held = on; }, shut: (i) => !cars[i - 1] || cars[i - 1].open < 0.03,
+    update(dt, x, z, walking) {   // the doors part when a visitor comes into the lift lobby, or stands in the car
+      let moved = false; for (const c of cars) { const [a, b, e, d] = c.box, near = walking && !c.held && (Math.hypot(x - c.door[0], z - c.door[1]) < 3.2 || (x > a && x < e + 0.4 && z > b && z < d)), to = near ? 1 : 0; if (c.open === to) continue;
+        c.open = Math.abs(to - c.open) < 0.01 ? to : c.open + (to - c.open) * Math.min(1, dt * 3.2); moved = true; for (const { g, s, at } of c.pair) g.position.z = at + s * (c.w / 4 + c.open * c.w * 0.48); }
+      return moved; },
+  };
+  return { group, far, shiny, ring, lift, load: traced.load, level: floor + 0.018, middle: new THREE.Vector3(-18, 2, 6), room: { name: "lobby", yard: "plaza", has: (x, z) => inside(x, z) || porch(x, z), indoors: inside, into: (x, z) => [x, z], blocks: k.blocks }, size: [...k.lists].map(([a, L]) => [a, L.i.length / 3]) };
 }
