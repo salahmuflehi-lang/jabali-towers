@@ -5,10 +5,10 @@
 // furniture stand where the sheet draws them (read to about 3 cm). The look is that of the project's own picture of the lobby.
 // Indicative: heights, colours, lamps, trees and rug, and the way north, which is shut by doors here (it runs on to the other tower).
 import * as THREE from "./vendor/three.module.min.js";
-import { Decals } from "./decal.js?v=3";
-import { fine, boxed } from "./finish.js?v=3";
-import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=4";
-import { polished, translucent } from "./optics.js?v=1";
+import { Decals } from "./decal.js?v=5";
+import { fine, boxed } from "./finish.js?v=5";
+import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=6";
+import { polished, translucent } from "./optics.js?v=2";
 
 const P = (x, y) => [x * 0.019739 - 37.429, y * 0.019728 - 8.523], m = 0.01973, PI = Math.PI;   // a point of the sheet, in metres of the site
 const HIGH = 6.4, LOW = 3.3, EAVE = 4.4, GATE = 3.6;                                                   // the reception's ceiling, the cafe's, the overhang outside, the porch
@@ -62,9 +62,13 @@ export function buildLobby({ planes, glows, small, leaf, floor, wet }) {
     hide: tex(512, 512, (g, r) => { g.fillStyle = "#ece5da"; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 34; i++) { const X = r() * 512, Y = r() * 512, R = 14 + r() * 44; g.fillStyle = r() < 0.75 ? "#1c1713" : "#3b2a20"; g.beginPath(); for (let a = 0; a <= 12; a++) { const t = (a / 12) * 2 * PI, q = R * (0.65 + r() * 0.5); g.lineTo(X + Math.cos(t) * q, Y + Math.sin(t) * q * 0.7); } g.fill(); } }, { roughness: 1 }),
     threads: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: planes, map: null, vertexColors: true }),
   };
+  for (const n in mats) mats[n].name ||= "lobby:" + n;
   const shiny = { value: 0 }; polished(mats.terra, wet, shiny);   // the tiles are polished: the room stands in them upside down
   for (const [n, name, per] of [["terra", "terra", 2.4], ["stone", "travertine", 2.4], ["bronze", "bronze", 3.2]]) fine(mats[n], name, { per, near: 7, far: 30 });
   boxed(mats.plaster, "plaster", { relief: 0.7, tint: 0.5, near: 6, far: 26 }); boxed(mats.cloth, "fabric", { tint: 0.7, near: 3, far: 14 });
+  // joinery, painted walls, pads and bare concrete each have their own surface
+  fine(mats.timber, "veneer", { per: 1, near: 4, far: 20 }); boxed(mats.vinyl, "leather", { tint: 0.6, near: 3, far: 14 }); boxed(mats.frame, "powder", { tint: 0.6, near: 3, far: 14 });
+  boxed(mats.hide, "hide", { tint: 0.8, near: 3, far: 14 }); boxed(mats.relief, "plaster", { relief: 0.7, tint: 0.5, near: 5, far: 20 }); boxed(mats.slats, "veneer", { tint: 0.7, relief: 0.8, near: 5, far: 20 });
   mats.leaf = std({ vertexColors: true, roughness: 0.9 }); mats.leaves = translucent(std({ map: leaf, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1 }));
 
   const cars = [], leafBox = new THREE.BoxGeometry(1, 1, 1), leafMat = new THREE.MeshStandardMaterial({ color: "#a98867", roughness: 0.4, metalness: 0.5, envMapIntensity: 0.6, emissive: "#5a4330", emissiveIntensity: 0.55, clippingPlanes: planes });
@@ -84,8 +88,8 @@ export function buildLobby({ planes, glows, small, leaf, floor, wet }) {
     run([[IN[1], 1105.7], [IN[1], CORE[1]], [CORE[2], CORE[1]], [CORE[2], CORE[3]], [IN[1], CORE[3]], [IN[1], HALL[1]], [HALL[2], HALL[1]], [HALL[2], HALL[3]], [HALL[0], HALL[3]], [HALL[0], LIFTS[1].door[1]]]);
     run([[HALL[0], LIFTS[1].door[0]], [HALL[0], LIFTS[0].door[1]]]); run([[HALL[0], LIFTS[0].door[0]], [HALL[0], HALL[1]], [IN[0], HALL[1]], [IN[0], CORE[3]], [498.1, CORE[3]], [498.1, 1136.1], [CORE[0], 1136.1], [CORE[0], CORE[1]], [IN[0], CORE[1]], [IN[0], 1105.7]]);
     // the two doors on the way stand open, as their arcs are drawn: over each its head, and its leaf turned back
-    for (const [y0, y1, top] of [[1104.2, CORE[1], LOW + 0.1], [CORE[3], HALL[1], FLAT]]) { const [a, z0] = Q(IN[0], y0), [b, z1] = Q(IN[1], y1); k.box((a + b) / 2, 2.24, (z0 + z1) / 2, b - a, top - 2.24, z1 - z0 + 0.02, "#cfc4b3"); k.box((a + b) / 2, 2.2, (z0 + z1) / 2, b - a, 0.05, z1 - z0 + 0.06, "#3a251a");
-      for (const x of [a + 0.02, b - 0.02]) k.box(x, 0, (z0 + z1) / 2, 0.05, 2.24, z1 - z0 + 0.06, "#3a251a"); k.box(a + 0.03, 0.02, z0 - 0.55, 0.05, 2.18, 1.05, "#6b5242", { m: "satin" }); for (const s of [-1, 1]) k.bar([a + 0.03 + s * 0.06, 0.95, z0 - 0.92], [a + 0.03 + s * 0.06, 1.15, z0 - 0.92], 0.012, "#c4c7c9"); k.block(a + 0.03, z0 - 0.55, 0.06, 1.05); }
+    for (const [y0, y1, top] of [[1104.2, CORE[1], LOW + 0.1], [CORE[3], HALL[1], FLAT]]) { const [a, z0] = Q(IN[0], y0), [b, z1] = Q(IN[1], y1); k.box((a + b) / 2, 2.24, (z0 + z1) / 2, b - a, top - 2.24, z1 - z0 + 0.02, "#cfc4b3", { m: "plaster" }); k.box((a + b) / 2, 2.2, (z0 + z1) / 2, b - a, 0.05, z1 - z0 + 0.06, "#3a251a");
+      for (const x of [a + 0.02, b - 0.02]) k.box(x, 0, (z0 + z1) / 2, 0.05, 2.24, z1 - z0 + 0.06, "#3a251a"); k.box(a + 0.03, 0.02, z0 - 0.55, 0.05, 2.18, 1.05, "#6b5242", { m: "timber" }); for (const s of [-1, 1]) k.bar([a + 0.03 + s * 0.06, 0.95, z0 - 0.92], [a + 0.03 + s * 0.06, 1.15, z0 - 0.92], 0.012, "#c4c7c9"); k.block(a + 0.03, z0 - 0.55, 0.06, 1.05); }
     // doors that stay shut: the tower's own rooms and stairs
     doorAt(Q(464, CORE[1]), Q(484, CORE[1]), true); doorAt(Q(CORE[2], 1121.7), Q(CORE[2], 1136)); doorAt(Q(498.1, 1155.3), Q(498.1, 1171)); doorAt(Q(HALL[0], 1245), Q(HALL[0], 1259.6)); doorAt(Q(HALL[2], 1253.7), Q(HALL[2], 1269.4));
 doorAt(Q(CORE[2], 1150.3), Q(CORE[2], 1168.3), true); { const [x, z] = Q(CORE[2], 1159.3), c = Object.assign(document.createElement("canvas"), { width: 256, height: 48 }), g = c.getContext("2d"); g.fillStyle = "#2b1d14"; g.fillRect(0, 0, 256, 48); g.fillStyle = "#e8d9c0"; g.font = '500 24px "Segoe UI", sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("SERVICE ONLY", 128, 25); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const q = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.12), new THREE.MeshBasicMaterial({ map: tx, clippingPlanes: planes })); q.position.set(x - 0.09, 2.36, z); q.rotation.y = -PI / 2; group.add(q); }   // the service lift's door
@@ -101,7 +105,7 @@ doorAt(Q(CORE[2], 1150.3), Q(CORE[2], 1168.3), true); { const [x, z] = Q(CORE[2]
       k.box(cx, 0, cz, b - a, 0.02, e - c, "#4a443e", { m: "satin" }); k.box(a + 0.015, 0.02, cz, 0.03, 2.3, e - c, B, M); for (const [q, s] of [[c, 1], [e, -1]]) { k.box(cx, 0.02, q + s * 0.015, b - a, 2.3, 0.03, B, M); k.box(cx, 0.9, q + s * 0.08, b - a - 0.3, 0.035, 0.035, "#c9a66a", M); }
       k.box(a + 0.036, 0.98, cz, 0.008, 1.2, e - c - 0.3, "#b9a58c", { m: "satin" }); k.box(a + 0.09, 0.9, cz, 0.035, 0.035, e - c - 0.24, "#c9a66a", M);
       for (const [q0, q1] of [[c, za], [zb, e]]) if (q1 - q0 > 0.03) { k.box(b - 0.015, 0.02, (q0 + q1) / 2, 0.03, 2.3, q1 - q0, "#a98867", M); k.block(b - 0.015, (q0 + q1) / 2, 0.06, q1 - q0); } k.box(b - 0.015, HEAD, z, 0.03, 2.32 - HEAD, w, "#a98867", M);
-      k.box(cx, 2.32, cz, b - a, 0.03, e - c, "#cfc4b3"); k.box(cx, 2.305, cz, (b - a) * 0.6, 0.02, (e - c) * 0.6, "#fff0da", { m: "glow" });
+      k.box(cx, 2.32, cz, b - a, 0.03, e - c, "#cfc4b3", { m: "plaster" }); k.box(cx, 2.305, cz, (b - a) * 0.6, 0.02, (e - c) * 0.6, "#fff0da", { m: "glow" });
       { const q = zb + 0.12; k.box(b - 0.038, 0.95, q, 0.012, 0.52, 0.14, "#b4b7b8", M); for (let i = 0; i < 33; i++) k.box(b - 0.046, 1.0 + Math.floor(i / 3) * 0.04, q + ((i % 3) - 1) * 0.036, 0.006, 0.02, 0.02, "#ffe6bf", { m: "glow" }); }
       for (const [p, q, u, v] of [[a, cz, 0.06, e - c], [cx, c, b - a, 0.06], [cx, e, b - a, 0.06]]) k.block(p, q, u, v);
       const pair = [-1, 1].map((s) => { const g = new THREE.Mesh(leafBox, leafMat); g.scale.set(0.04, HEAD, w / 2); g.position.set(sx1 + 0.05, HEAD / 2, z + s * w / 4); g.receiveShadow = true; group.add(g); return { g, s, at: z }; });
@@ -114,8 +118,8 @@ doorAt(Q(CORE[2], 1150.3), Q(CORE[2], 1168.3), true); { const [x, z] = Q(CORE[2]
     for (const [[x, z], y] of [[P(1071.5, 1417.5), 2.62], [P(1075, 880), 2.72]]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), signMat); g.position.set(x, y, z - 0.035); g.rotation.y = PI; group.add(g); k.box(x, y - 0.17, z, 1.26, 0.34, 0.06, "#2b1d14"); }
     { const [x, z] = P(1075, 880); for (const s of [-0.5, 0.5]) k.bar([x + s, 2.88, z], [x + s, LOW, z], 0.008, "#2b211b"); } }
   // columns: round ones 0.8 m across, and square
-  for (const [x, y, r = 20] of [[273, 70], [471, 160], [113, 801], [368, 801], [1265, 421, 21], [1723, 470]]) { const [a, b] = P(x, y); k.cyl(a, 0, b, r * m, x > 1000 ? LOW : HIGH, "#cfc4b3", { seg: 28 }); k.cyl(a, 0, b, r * m + 0.02, 0.1, "#3a251a", { seg: 28 }); k.block(a, b, r * m * 1.8, r * m * 1.8); }
-  for (const [x, y, w, d, q] of [[892, 346, 38, 48, -0.42], [868, 292, 32, 32, -0.42], [510, 127, 30, 30, -0.42], [1173, 933, 36, 50, 0], [1171, 1007, 46, 77, 0], [1623, 1008, 36, 50, -0.17]]) { const [a, b] = P(x, y); k.box(a, 0, b, w * m, HIGH, d * m, "#cfc4b3", { rot: q }); k.block(a, b, w * m, d * m, q); }
+  for (const [x, y, r = 20] of [[273, 70], [471, 160], [113, 801], [368, 801], [1265, 421, 21], [1723, 470]]) { const [a, b] = P(x, y); k.cyl(a, 0, b, r * m, x > 1000 ? LOW : HIGH, "#cfc4b3", { seg: 28, m: "plaster" }); k.cyl(a, 0, b, r * m + 0.02, 0.1, "#3a251a", { seg: 28 }); k.block(a, b, r * m * 1.8, r * m * 1.8); }
+  for (const [x, y, w, d, q] of [[892, 346, 38, 48, -0.42], [868, 292, 32, 32, -0.42], [510, 127, 30, 30, -0.42], [1173, 933, 36, 50, 0], [1171, 1007, 46, 77, 0], [1623, 1008, 36, 50, -0.17]]) { const [a, b] = P(x, y); k.box(a, 0, b, w * m, HIGH, d * m, "#cfc4b3", { rot: q, m: "plaster" }); k.block(a, b, w * m, d * m, q); }
 
   // ---- ceilings: high over the reception with a round lit recess, low and slatted over the cafe; the carved wall between them ----
   const LINE = [[985, 354], [975, 816]], EDGE = [[985, 345], [980, 830]];
@@ -134,7 +138,7 @@ doorAt(Q(CORE[2], 1150.3), Q(CORE[2], 1168.3), true); { const [x, z] = Q(CORE[2]
     const T = (text, font, w, h, y, gap) => { const t = new THREE.CanvasTexture(Object.assign(document.createElement("canvas"), { width: 1024, height: 256 })), draw = () => { const g = t.image.getContext("2d"); g.clearRect(0, 0, 1024, 256); g.font = font; if ("letterSpacing" in g) g.letterSpacing = gap; g.textAlign = "center"; g.textBaseline = "middle"; for (const [blur, c] of [[34, "#ffb35e"], [14, "#ffd9a0"], [0, "#fff0d6"]]) { g.shadowColor = "#ff9d3c"; g.shadowBlur = blur; g.fillStyle = c; g.fillText(text, 512, 132); } t.needsUpdate = true; }; t.colorSpace = THREE.SRGBColorSpace; draw(); document.fonts?.load(font, text).then(draw, () => {}); const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateY(PI), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, clippingPlanes: planes })); q.position.set((a + c) / 2, y, b - 0.05); q.userData.unseen = true; group.add(q); };
     T("JABALI", "168px Marcellus, Georgia, serif", 2.9, 0.725, 2.72, "4px"); T("TOWERS", '500 118px Jost, "Segoe UI", sans-serif', 2.1, 0.525, 2.26, "26px"); }
   { const desk = line(bend([[402, 711], [402, 669, 30], [520, 669], [600, 669, 12], [628, 656, 12], [645, 667, 8], [672, 652, 16], [695, 666, 10], [716, 655, 14], [738, 669, 14], [755, 678, 10], [755, 711]]));
-    k.ribbon("bronze", desk, 0.08, 0.1, 1.06, "#ffffff", { bay: 6 }); k.ribbon("glow", desk, 0.05, 0.02, 0.07, "#ffb35e", { block: false }); const [a, b] = P(402, 675), [c, d] = P(755, 712); k.box((a + c) / 2, 1.05, (b + d) / 2 - 0.16, c - a, 0.05, 0.42, "#2a1c14", { m: "satin" }); k.box((a + c) / 2, 0.72, (b + d) / 2 + 0.1, c - a, 0.05, d - b - 0.1, "#6b5242", { m: "satin" }); k.block((a + c) / 2, (b + d) / 2, c - a, d - b); k.shade((a + c) / 2, (b + d) / 2, c - a + 0.8, d - b + 1, 0.6);
+    k.ribbon("bronze", desk, 0.08, 0.1, 1.06, "#ffffff", { bay: 6 }); k.ribbon("glow", desk, 0.05, 0.02, 0.07, "#ffb35e", { block: false }); const [a, b] = P(402, 675), [c, d] = P(755, 712); k.box((a + c) / 2, 1.05, (b + d) / 2 - 0.16, c - a, 0.05, 0.42, "#2a1c14", { m: "satin" }); k.box((a + c) / 2, 0.72, (b + d) / 2 + 0.1, c - a, 0.05, d - b - 0.1, "#6b5242", { m: "timber" }); k.block((a + c) / 2, (b + d) / 2, c - a, d - b); k.shade((a + c) / 2, (b + d) / 2, c - a + 0.8, d - b + 1, 0.6);
     for (const x of [507, 620]) { k.at(...P(x, 744), PI, () => F.stool(k, 0.66, "#c9a24a")); k.at(...P(x, 700), 0, () => { k.box(0, 0, 0, 0.2, 0.012, 0.15, "#1d1e20", { m: "metal" }); k.box(0, 0, 0, 0.03, 0.2, 0.03, "#1d1e20", { m: "metal" }); k.box(0, 0.14, 0.02, 0.5, 0.3, 0.025, "#1d1e20", { m: "satin" }); k.box(0, 0.152, 0.034, 0.47, 0.276, 0.004, "#4e6f7f", { m: "glow" }); }, 0.75); } }
   { let v = 9; const r = () => ((v = (v * 1664525 + 1013904223) >>> 0) / 4294967296); for (let i = 0, c = small ? 22 : 40; i < c; i++) { const t = r(), [x, z] = P(430 + t * 320, 690 + r() * 40), y = 3.15 + Math.sin(t * 9) * 0.16 + r() * 0.3, R = 0.07 + r() * 0.09; k.ball(x, y, z, R, "#d9a24e", { m: "bubble", flat: 0.8, seg: 12 }); k.ball(x, y, z, 0.022, "#fff0cc", { m: "glow", seg: 6 }); k.bar([x, y + R * 0.8, z], [x, HIGH, z], 0.0035, "#2b211b", { seg: 4 }); } }
   mats.bubble = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.2, transparent: true, opacity: 0.5, depthWrite: false, emissive: "#c07a28", emissiveIntensity: 0.35, clippingPlanes: planes });

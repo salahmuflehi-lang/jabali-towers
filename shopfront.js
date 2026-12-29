@@ -3,7 +3,7 @@
 // indicative. `yard` is the court and the plaza as seen from their middle, drawn once from the model itself (section.js): the glass
 // round them shows the trees, the court and the shops across.
 import * as THREE from "./vendor/three.module.min.js";
-import { mirrored } from "./facade.js?v=4";
+import { mirrored } from "./facade.js?v=6";
 
 export const yard = { map: { value: null }, on: { value: 0 }, at: { value: new THREE.Vector4(20, 2.4, 27, 24) } };   // x, y, z of the middle, and how far off its walls are
 

@@ -48,6 +48,11 @@ export const sound = {
     on = !on; if (on) ctx.resume(); to(out.gain, on && !document.hidden ? 0.8 : 0, 0.35);
     return on;
   },
+  // something falls into the pool: a short rush of bubbles, deeper the bigger it is. p: 0.1 to 1.6
+  splash(p) {
+    if (!on || ctx.state !== "running") return; const t = ctx.currentTime, n = ctx.sampleRate * 0.7, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    for (const [f, q, l, len] of [[1500 - 500 * Math.min(1.4, p), 0.8, 0.10, 0.28 + 0.2 * p], [420, 1.4, 0.13, 0.16 + 0.12 * p]]) { const s = ctx.createBufferSource(), k = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; k.type = "bandpass"; k.Q.value = q; k.frequency.setValueAtTime(f * 1.5, t); k.frequency.exponentialRampToValueAtTime(f * 0.6, t + len); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(l * Math.min(1.3, 0.25 + p), t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(k).connect(g).connect(hush); s.start(t); s.stop(t + len + 0.02); }
+  },
   // out: in the open air; night 0 to 1; pool: metres to the pool, if it is near; high: over the site rather than in it; lift: whether a ride is on
   update({ out: open, night, pool, high, lift }) {
     if (rode && !lift && on) chime();

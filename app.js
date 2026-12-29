@@ -1,11 +1,11 @@
 // Jabali Towers: page logic. Scroll position drives the film: the photoreal one in photo.js, or the 3D model in scene.js.
 import { createScene, TOWERS } from "./scene.js?v=2";
 import { createPhoto } from "./photo.js?v=2";
-import { createSection } from "./section.js?v=112";
+import { createSection } from "./section.js?v=117";
 import { LANGS, FONTS, MORE } from "./lang.js?v=22";
 import { REAL } from "./real360.js?v=39";
-import { PLAN_INDEX } from "./plan-index.js?v=1";
-import { sound } from "./sound.js?v=2";
+import { PLAN_INDEX } from "./plan-index.js?v=2";
+import { sound } from "./sound.js?v=3";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -483,6 +483,7 @@ catch (err) { console.warn("Section model unavailable, using the photographs onl
 fitHome(true);
 // A double press on a level of a tower goes straight inside that level; on an open floor, or beside the towers, it steps into the floor already chosen.
 if (sect) sect.onFloor = (f) => goFloor(f);   // up or down the stairs of a duplex
+if (sect) sect.onSplash = (p) => sound.splash(p);
 if (sect) sect.onDouble = (hit) => {
   if (!$("#finder").classList.contains("on")) return;
   if (hit && !opened) {

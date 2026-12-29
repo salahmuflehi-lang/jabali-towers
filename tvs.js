@@ -1,4 +1,4 @@
-import { showPieces } from "./showhome.js?v=2";
+import { showPieces } from "./showhome.js?v=4";
 // What the reading of the architect's sheets got wrong about the furniture, and the TVs for the rooms the plans draw without one (at the client's wish: every furnished living room and
 // bedroom the walk opens has a TV on a wall). Indicative, like the rest of the furniture. They are kept apart from
 // plans.js, which is made from the PDF sheets and is not edited by hand.

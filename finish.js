@@ -3,7 +3,7 @@
 // visitor comes near: first a small one, then the large one. A worker unpacks them and packs them again in the form graphics
 // cards read directly (BC7 and BC5), a quarter of the memory, so nothing stutters. Until then the drawn pictures serve.
 import * as THREE from "./vendor/three.module.min.js";
-import { SETS } from "./finish-data.js?v=1";
+import { SETS } from "./finish-data.js?v=3";
 
 const V = 1, flat2 = (r, g, b, srgb) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
 const WHITE = flat2(255, 255, 255, true), LEVEL = flat2(128, 128, 255), EVEN = flat2(255, 255, 255), GREY = flat2(128, 128, 128);
@@ -117,7 +117,7 @@ const frame = (f) => (laid = laid.then(() => new Promise((ok) => requestAnimatio
 async function next() {
   if (!idle.length || !queue.length) return; const now = performance.now();
   for (let i = queue.length; i--;) if (queue[i].want > 1 && now - queue[i].seen > 5000) { queue[i].busy = false; queue.splice(i, 1); } if (!queue.length) return;
-  queue.sort((a, b) => a.want - b.want || a.dist - b.dist); const s = queue.shift(), k = idle.pop(), big = s.want > 1, f = (q) => `${base}${s.name}-${q}.webp?v=${V}`;
+  queue.sort((a, b) => a.want - b.want || a.dist - b.dist); const s = queue.shift(), k = idle.pop(), big = s.want > 1, f = (q) => `${base}${s.name}-${q}.webp?v=${s.v || V}`;
   const r = await ask({ colour: f(big ? "c" : "s"), size: big && caps.big < 4096 ? caps.big : 0, relief: f(big ? "r" : "t"), deep: s.d / 1000, m: s.m, pack: caps.pack }, k); idle.push(k); next();
   if (!r.bad) {
     caps.ms = Math.round(r.ms); const old = s.tex, tex = { colour: packed(r.colour, THREE.RGBA_BPTC_Format, 0, true), normal: packed(r.normal, THREE.RED_GREEN_RGTC2_Format), sheen: packed(r.sheen, THREE.RED_GREEN_RGTC2_Format) };

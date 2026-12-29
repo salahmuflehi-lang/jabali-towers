@@ -7,23 +7,24 @@
 // homes, furniture, doors and lifts, from the general arrangement plans (the 3D pieces themselves are modelled in fitout.js). plans.js holds levels 13-19 of the
 // 31-storey tower and 8-16 of the other; every other level has its own plan in plans-levels.js (plan-index.js says which), made ready when a visitor comes to it.
 import * as THREE from "./vendor/three.module.min.js";
-import { finishInit, finishStats, fine, boxed, stack } from "./finish.js?v=3";
+import { finishInit, finishStats, fine, boxed, stack } from "./finish.js?v=5";
 import { buildFrame } from "./frame.js?v=1";
 import { TOWERS as FILM, FH, shell, canvasTex } from "./scene.js?v=2";
 import { PLANS } from "./plans.js";
-import { PLAN_INDEX } from "./plan-index.js?v=1";
-import { withTVs, realDoors, showersOf } from "./tvs.js?v=10";
-import { fitOutSteps, wetRooms } from "./fitout.js?v=26";
-import { skin, windows, mirrored } from "./facade.js?v=4";
-import { yard as mirrorYard } from "./shopfront.js?v=1";
-import { daylightField, daylightSteps, daylit, cornerShade, underSlabs } from "./light.js?v=13";
-import { softSun, spreadOf, realSky, buildFx, grit, buildWiden } from "./fx.js?v=4";
-import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=40";
-import { buildRings, buildLens, translucent } from "./optics.js?v=1";
+import { PLAN_INDEX } from "./plan-index.js?v=2";
+import { withTVs, realDoors, showersOf } from "./tvs.js?v=12";
+import { fitOutSteps, wetRooms } from "./fitout.js?v=29";
+import { skin, windows, mirrored } from "./facade.js?v=6";
+import { yard as mirrorYard } from "./shopfront.js?v=3";
+import { daylightField, daylightSteps, daylit, cornerShade, underSlabs } from "./light.js?v=14";
+import { softSun, spreadOf, realSky, buildFx, grit, buildWiden } from "./fx.js?v=6";
+import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=44";
+import { buildLens, translucent } from "./optics.js?v=2";
+import { buildWater } from "./water.js?v=1";
 import { Herd, growTree } from "./grow.js?v=1";
-import { buildClub, CLUB_SPOTS } from "./club.js?v=7";
-import { LOBBY_SPOTS } from "./lobby.js?v=7";
-import { buildLife } from "./life.js?v=16";
+import { buildClub, CLUB_SPOTS } from "./club.js?v=10";
+import { LOBBY_SPOTS } from "./lobby.js?v=11";
+import { buildLife } from "./life.js?v=17";
 import { floorSigns, outdoorSigns } from "./signs.js?v=1";
 import { REAL, RENDERS, realOf, realPic, realDrop, realGlow } from "./real360.js?v=39";
 import { LEVELS } from "./levels.js?v=2";
@@ -131,7 +132,8 @@ function levelLayout(t, id, all) {
 const FIXES = {
   tb: {
     clear: [[-2.05, -6.65, -1.45, -5.45], [-1.6, -6.74, -1.05, -6.4], [3.55, -7.65, 3.76, -7.43], [-2.85, 6.98, -2.64, 7.2], [-3.65, 7.75, -3.42, 8.16],
-      [3.22, 7.8, 3.45, 8.1], [3.22, 6.88, 4.3, 7.12], [3.22, 4.9, 3.5, 5.1], [3.22, 5.75, 4.4, 6.15]],
+      [3.22, 7.8, 3.45, 8.1], [3.22, 6.88, 4.3, 7.12], [3.22, 4.9, 3.5, 5.1], [3.22, 5.75, 4.4, 6.15],
+      [2.53, -8.05, 2.6, -7.53], [2.6, -8.0, 2.65, -7.53], [-2.95, -6.85, -2.93, -6.7], [-2.93, -6.82, -2.9, -6.7], [-2.9, -6.8, -1.15, -6.75], [-2.9, -6.75, -1.6, -6.65], [4.15, 6.72, 6.2, 6.75], [3.32, 6.75, 4.2, 6.87], [-3.65, 8.15, -2.75, 8.25], [-3.7, 8.2, -3.65, 8.25], [-3.58, 8.25, -3.38, 8.28], [-3.15, 8.25, -2.95, 8.28]],   // the electrics signs by the front doors (plan-tools/realwall.py)
     drop: [[-5.35, -9.42], [-6.55, -8.97], [7.3, -10.3], [9.12, -7.95], [8.3, -13.1], [12.75, -3.9], [-5.5, 7.25], [3.6, 6.7], [3.65, 7], [3.7, 6], [3.62, 8.62], [-6.72, 10.52],
       [-7.9, 11.2], [-12.07, 8.85], [12.75, 8.85]],
     doors: [
@@ -594,7 +596,7 @@ export function createSection(canvas, shade) {
   // glass, and its shadows are drawn finely for that one floor.
   // The day starts with a morning sun in the east, on the side of the pool, the garden and the courts, so the towers throw their
   // shade away from them; as evening comes it crosses over to the west, where the glow of the sunset is.
-  const sunWay = new THREE.Vector3();
+  const sunWay = new THREE.Vector3(), sunLine = new THREE.Vector3();
   const sunFrom = (high, east) => sunWay.set(lerp(-204, 190, east), high + 60 * Math.sin(Math.PI * east), lerp(84, 95, east));
   let sunFor = "";
   function aimSun(place, x, y, z) {
@@ -866,7 +868,7 @@ export function createSection(canvas, shade) {
   const podium = buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, poche: POCHE, small, holes, wet: rich.wet });
   scene.add(podium.group, podium.caps);
   // rings on the pools, and the camera's own softness and trails (optics.js)
-  const ripples = buildRings(renderer, { ...podium.water, still: noMotion }), lens = small ? null : buildLens(renderer, small); rich.ripples = ripples; rich.Herd = Herd;
+  const ripples = buildWater(renderer, { ...podium.water, still: noMotion, small, noise: (p) => api.onSplash?.(p) }), lens = small ? null : buildLens(renderer, small); rich.ripples = ripples; rich.Herd = Herd; podium.group.add(ripples.spray);
   // where a shared room lies on the site, drawn as the towers' plans are: the light in the air shines only within it
   const roomPlan = (r) => r.plan ||= (() => {
     let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let x = -80; x < 80; x++) for (let z = -80; z < 80; z++) if (r.indoors(x, z)) { a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); }
@@ -1203,7 +1205,7 @@ export function createSection(canvas, shade) {
       return solidsAt.get(k);
     };
     // the roof: pavers out to the crown, with the lift and stair core rising through it and plant beside it
-    const roof = lit(new THREE.Mesh(plate(roofRing), clipped({ color: "#a39484", roughness: 1 })));
+    const roofM = clipped({ color: "#a39484", roughness: 1 }); if (!small) boxed(roofM, "stucco", { tint: 0.6, near: 5, far: 22 }); const roof = lit(new THREE.Mesh(plate(roofRing), roofM));
     roof.position.y = H + 0.02; g.add(roof);
     const roofBox = (x, z, w, hh, d, mat) => { const m = lit(new THREE.Mesh(box, mat)); m.position.set(x, H + hh / 2, z); m.scale.set(w, hh, d); g.add(m); };
     roofBox((L.core[0] + L.core[2]) / 2, (L.core[1] + L.core[3]) / 2, L.core[2] - L.core[0], 3.3, L.core[3] - L.core[1], stone);
@@ -1242,7 +1244,7 @@ export function createSection(canvas, shade) {
       const corners = [[0, 0], [capW, 0], [capW, capH], [0, capH]];
       corners.forEach((A, f) => { const B = corners[(f + 1) % 4], m = cap.length / 3; crownFoot.forEach((p, i) => { cap.push(...edge(p, ...A), ...edge(p, ...B)); const k = m + i * 2, l = m + ((i + 1) % cN) * 2; capIdx.push(k, k + 1, l, k + 1, l + 1, l); }); });   // each face has its own points, so its edges are crisp
       const capGeo = new THREE.BufferGeometry(); capGeo.setAttribute("position", new THREE.Float32BufferAttribute(cap, 3)); capGeo.setIndex(capIdx); capGeo.computeVertexNormals();
-      g.add(lit(new THREE.Mesh(capGeo, own(clipped({ color: "#8a6040", roughness: 0.45, metalness: 0.3 })))));
+      const capM = own(clipped({ color: "#8a6040", roughness: 0.45, metalness: 0.3 })); if (!small) boxed(capM, "powder", { near: 4, far: 18 }); g.add(lit(new THREE.Mesh(capGeo, capM)));
     }
     { // the posts behind the screen and the standing seam on its face, every 2.2 m (FD-522, level 32 plan)
       const P = Array.from({ length: Math.round(crownFoot.long / 2.2) }, (_, i, a) => { const s = (i * crownFoot.long) / Math.round(crownFoot.long / 2.2); return crownFoot.reduce((b, p) => (Math.abs(p.s - s) < Math.abs(b.s - s) ? p : b)); });
@@ -1378,7 +1380,7 @@ export function createSection(canvas, shade) {
     pane.visible = false; pane.onBeforeRender = paneIs(1); pane.onAfterRender = paneIs(2); level.add(pane);
 
     if (L.under) {   // the upper floor of the duplexes: the edge of the slab round what is open, and the balustrades along it
-      const lining = clipped({ color: "#f1ebe1", roughness: 0.95, side: THREE.DoubleSide }), rail = clipped({ color: "#1b1b1d", roughness: 0.5, metalness: 0.35 }), clear = clipped({ color: "#dfe8e8", roughness: 0.05, metalness: 0.2, envMapIntensity: 1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
+      const lining = boxed(clipped({ color: "#f1ebe1", roughness: 0.95, side: THREE.DoubleSide }), "plaster", { relief: 0.7, tint: 0.4, near: 4, far: 22 }), rail = clipped({ color: "#1b1b1d", roughness: 0.5, metalness: 0.35 }), clear = clipped({ color: "#dfe8e8", roughness: 0.05, metalness: 0.2, envMapIntensity: 1, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide });
       const drop = ys[25 + 5] - ys[24 + 5] - WH + 0.05; level.add(lit(new THREE.Mesh(mergeAll(L.under.map(([a, b, c, d]) => shell([[a, b], [c, b], [c, d], [a, d]], -drop, 0.03))), lining)));
       const bar = (x0, z0, x1, z1, y, h, w, mat) => { const m = lit(new THREE.Mesh(box, mat)); m.position.set((x0 + x1) / 2, y + h / 2, (z0 + z1) / 2); m.scale.set(Math.max(w, x1 - x0), h, Math.max(w, z1 - z0)); m.castShadow = mat === rail; level.add(m); };
       for (const [x0, z0, x1, z1] of L.fences) { bar(x0, z0, x1, z1, 0.03, 1.05, 0.014, clear); bar(x0, z0, x1, z1, 1.08, 0.035, 0.05, rail); }
@@ -1398,7 +1400,7 @@ export function createSection(canvas, shade) {
   // Made just before it is needed, a few milliseconds in each frame, and kept while there is room; the oldest is thrown away.
   let planData = null, planAsked = false, job = null, names = {}, wantKey = "", wantAt = 0;
   const KEEP = SMALL ? 2 : 5, used = [];
-  const loadPlans = () => { if (planAsked) return; planAsked = true; import("./plans-levels.js?v=1").then((m) => (planData = m.LEVEL_PLANS)).catch(() => (planData = {})); };
+  const loadPlans = () => { if (planAsked) return; planAsked = true; import("./plans-levels.js?v=3").then((m) => (planData = m.LEVEL_PLANS)).catch(() => (planData = {})); };
   function dropPlan(T, key) {
     const b = T.plans.get(key), mats = new Set(); T.plans.delete(key);
     const shared = (g) => g === T.floorM.geometry || g === T.ceil.geometry || g === b.floorM.geometry || g === b.ceil.geometry;
@@ -1518,7 +1520,7 @@ export function createSection(canvas, shade) {
     return best;
   }
   const keys = {}, KEYS = { ArrowUp: "f", KeyW: "f", ArrowDown: "b", KeyS: "b", ArrowLeft: "tl", ArrowRight: "tr", KeyA: "sl", KeyD: "sr" };
-  const api = { onDouble: null };
+  const api = { onDouble: null, onSplash: null };
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const aimRay = (x, y) => { ndc.set((x / W) * 2 - 1, 1 - (y / Hh) * 2); ray.setFromCamera(ndc, camera); return ray.ray; };
   // which tower and floor is under a point on the screen
@@ -1592,9 +1594,10 @@ export function createSection(canvas, shade) {
       const r = aimRay(e.clientX, e.clientY), y0 = camera.position.y - 1.57;
       if (r.direction.y > -0.04) return;
       if (strolling) {   // the deck has several heights: the first floor the press meets
-        for (const y of yard === deck ? [podium.pools.big, podium.pools.small] : []) {   // a press on the water sends rings over it
+        if (yard === deck && !noMotion) { const far = ripples.meets(r); if (far > 0 && far < 40) { ripples.hit(r.direction.x, r.direction.z); return; } }   // a press on the ball sends it off
+        for (const y of yard === deck ? [podium.pools.big, podium.pools.small] : []) {   // a press on the water splashes, and the visitor wades there
           const k = (y - r.origin.y) / r.direction.y, X = r.origin.x + r.direction.x * k, Z = r.origin.z + r.direction.z * k;
-          if (k > 0 && k < 40 && ripples.wet(X, Z) === (y === podium.pools.big ? 2 : 1)) { ripples.drop(X, Z, 0.26, 0.11); return; }
+          if (k > 0 && k < 40 && ripples.wet(X, Z) === (y === podium.pools.big ? 2 : 1)) { if (!noMotion) ripples.splash(X, Z, 0.75); goal = { x: X - yard.at.x, z: Z - yard.at.z, stuck: 0 }; return; }
         }
         for (const y of yard.levels) {
           const k = (y - r.origin.y) / r.direction.y, X = r.origin.x + r.direction.x * k, Z = r.origin.z + r.direction.z * k, at = k > 0 && k < 60 ? yard.heightAt(X, Z) : null;
@@ -2018,9 +2021,11 @@ export function createSection(canvas, shade) {
         walkKey = yk; const s = arrive < 0 && (landing && [yk, ...podium.rooms.map((r) => yk + ":" + r.name)].flatMap((k) => REAL[k] || []).find((q) => q.id === landing) || REAL[yk]?.[0]), st = s ? { x: s.pos[0], z: s.pos[1], a: Math.PI - s.yaw } : arrive >= 0 ? yard.doors[arrive] : yard.start; arrive = -1; realLeft = null; landing = "";   // at the place asked for, else by the pool, on its realistic spot, or outside the lift that was taken
         wx = st.x - yard.at.x; wz = st.z - yard.at.z; wa = st.a; wp = -0.04; goal = null; outY = yard.heightAt(st.x, st.z) + 1.62;
       }
-      const [mx, mz, moved] = stride(dt, ride ? 0 : 1, (x, z, X, Z) => yard.free(x + yard.at.x, z + yard.at.z, yard.heightAt(X + yard.at.x, Z + yard.at.z), towerOff));
+      // the way from one dry place to another goes round the pools; the way to a place in the water, or out of it, goes straight over their edge
+      const wadeAt = (x, z) => yard.wade?.(x + yard.at.x, z + yard.at.z) || 0, inPool = wadeAt(wx, wz), dry = goal && !inPool && !wadeAt(goal.x, goal.z);
+      const [ax, az, moved] = stride(dt, ride ? 0 : 1, (x, z, X, Z) => !(dry && wadeAt(x, z)) && yard.free(x + yard.at.x, z + yard.at.z, wadeAt(x, z) || wadeAt(X, Z) ? null : yard.heightAt(X + yard.at.x, Z + yard.at.z), towerOff)), slow = 1 - 0.5 * clamp(inPool / 1.1), mx = ax * slow, mz = az * slow;   // the deeper, the slower
       if (mx || mz) {
-        const [x, z] = goal?.sure ? [wx + mx + yard.at.x, wz + mz + yard.at.z] : yard.step(wx + yard.at.x, wz + yard.at.z, mx, mz, towerOff), X = x - yard.at.x, Z = z - yard.at.z;
+        const [x, z] = goal?.sure ? [wx + mx + yard.at.x, wz + mz + yard.at.z] : yard.step(wx + yard.at.x, wz + yard.at.z, mx, mz, towerOff, !dry), X = x - yard.at.x, Z = z - yard.at.z;
         if (goal) goal.stuck = Math.hypot(X - wx, Z - wz) < Math.hypot(mx, mz) * 0.25 ? goal.stuck + dt : 0;
         wx = X; wz = Z;
       }
@@ -2203,7 +2208,7 @@ export function createSection(canvas, shade) {
     const pools = podium.pools, toBig = Math.hypot(camera.position.x - pools.bigAt[0], camera.position.z - pools.bigAt[1]), toSmall = Math.hypot(camera.position.x - pools.at[0], camera.position.z - pools.at[1]);
     const nearWater = near2 && camera.position.y > pools.big ? 1 - smooth(clamp((Math.min(toBig, toSmall) - 38) / 14)) : 0;
     if (!handed) { handed = true; warm(); }   // before the first picture: all the graphics programs are handed over at once, so the computer prepares them side by side and not one by one
-    ripples.tick(dt, nearWater, null);
+    ripples.sun(sunLine.copy(sun.position).sub(sun.target.position)); ripples.night(nt); ripples.tick(dt, nearWater, near0 && yard === deck ? [camera.position.x, camera.position.z, deck.wade(camera.position.x, camera.position.z), camera.position.y] : null, podium.wetTime.value, ripples.pools[toSmall < toBig ? 0 : 1]); rich.busy.ball = ripples.ballGoes(camera.position);
     if (hall) { rich.mirror(camera, podium.lobby.level, 1, [rich.dust, ground, ...(area ? [water, area.group] : []), realG]); podium.lobby.shiny.value = rich.wet.mK.value; }
     else rich.mirror(camera, toSmall < toBig ? pools.small : pools.big, nearWater, [rich.dust, ground, ...podium.group.children.filter((o) => o.userData.sheet), ...(area ? [water, area.group] : []), realG]);
     rich.air(camera, (!pod && p && !covered) || roomIn ? w : 0, nt, dusk, roomIn ? roomPlan(roomIn) : p && !pod ? T.air || indoors[p.tower] : null); rich.keepUp(gap, !(covered || stirred || (walk && w < 0.9985)), ratio < 0.62);

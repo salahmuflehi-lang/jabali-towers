@@ -3,7 +3,7 @@
 // is indicative, except the drains of the showers, which follow the plans.
 import * as THREE from "./vendor/three.module.min.js";
 import { DECALS } from "./decal-data.js?v=2";
-import { decalSheet, near } from "./finish.js?v=3";
+import { decalSheet, near } from "./finish.js?v=5";
 
 const LIFT = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexColors: true };
 export class Decals {

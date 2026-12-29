@@ -49,7 +49,7 @@ export const showMaterials = ({ wood, cloth, two, relief, T }) => ({
   mole: { color: "#b8ada2", roughness: 1, map: T.fabric, ...relief(T.fabric, 0.8) }, oat: { color: "#d8c7ae", roughness: 1, map: T.boucle, ...relief(T.boucle, 2.5) }, knit: { color: "#cdb8a2", roughness: 1, map: T.boucle, ...relief(T.boucle, 3) },
   flax: cloth("#dccbb6"), coral: { color: "#a2483f", roughness: 0.4, envMapIntensity: 0.5 }, chalk: { color: "#ece7da", roughness: 0.55 }, ebony: { color: "#1d1917", roughness: 0.5, envMapIntensity: 0.4 },
   walnuts: wood("#7a5a47"), rasp: { color: "#8e2740", roughness: 0.18, envMapIntensity: 0.8 }, smoke: { color: "#17181a", roughness: 0.05, metalness: 0.2, envMapIntensity: 1.1, transparent: true, opacity: 0.72, depthWrite: false },
-  fridge: { color: "#1b1c1e", roughness: 0.28, metalness: 0.55, envMapIntensity: 0.8 }, stripe: { color: "#ffffff", roughness: 1, map: T.stripes, own: true }, oxblood: { color: "#47291f", roughness: 0.42, envMapIntensity: 0.5 },
+  fridge: { color: "#1b1c1e", roughness: 0.28, metalness: 0.55, envMapIntensity: 0.8 }, stripe: { color: "#ffffff", roughness: 1, map: T.stripes }, oxblood: { color: "#47291f", roughness: 0.42, envMapIntensity: 0.5 },
   concrete: { color: "#cfc8bc", roughness: 0.9, map: T.cloud }, gilt: { color: "#b98a4a", roughness: 0.28, metalness: 0.85, envMapIntensity: 0.9 }, green: { color: "#6d8a63", roughness: 0.4 }, caned: { color: "#7a5038", roughness: 0.7, map: T.fabric, ...relief(T.fabric, 4) },
   showA: { color: "#ffffff", roughness: 0.9, map: T.showA, own: true }, showB: { color: "#ffffff", roughness: 0.9, map: T.showB, own: true }, lit: { color: "#fff3df", emissive: "#ffc987", emissiveIntensity: 0.95, roughness: 1 },
 });
@@ -76,13 +76,13 @@ export const showTextures = (drawn, rnd) => ({
 });
 
 // The pieces, built with the helpers of fitout.js: each faces +z with its back at z = -D/2. `m` is -1 in a mirrored home.
-export function showHome({ put, b, s, c, disc, rod, rrect, cone, ball, box, round32, soft, pillow, cover, vase, books, blade, WH, CUT_AT }) {
+export function showHome({ onTV, put, b, s, c, disc, rod, rrect, cone, ball, box, round32, soft, pillow, cover, vase, books, blade, WH, CUT_AT }) {
   const M = (extra) => (extra && extra.endsWith("~") ? -1 : 1);
   const frame = (x, y, z, w, h, art, key) => { put(key, box, x, y, z + 0.016, w, h, 0.032); put(art, box, x, y, z + 0.02, w - 0.03, h - 0.03, 0.032); };
   const candle = (x, y, z, h) => { c("gilt", x, y, z, 0.045, 0.012); c("gilt", x, y, z, 0.008, h); put("gilt", ball, x, y + h * 0.5, z, 0.02, 0.016, 0.02); c("gilt", x, y + h, z, 0.036, 0.01); c("chalk", x, y + h + 0.01, z, 0.012, 0.05); };
   const tray = (x, y, z, r) => { c("ebony", x, y, z, r, 0.012); put("ebony", cone(1, 0.96), x, y + 0.014, z, r * 1.02, 0.026, r * 1.02); c("smoke", x + r * 0.3, y + 0.012, z, r * 0.28, 0.07); c("chalk", x - r * 0.35, y + 0.012, z + r * 0.2, r * 0.22, 0.05); };
   const mushroom = (x, y, z, key, k = 1) => { c(key, x, y, z, 0.05 * k, 0.21 * k); put(key, ball, x, y + 0.25 * k, z, 0.115 * k, 0.085 * k, 0.115 * k); c("lit", x, y + 0.222 * k, z, 0.1 * k, 0.006); };
-  const tv = (y, z, sw) => { put("black", box, 0, y, z + 0.03, sw, sw * 0.5625, 0.03); };
+  const tv = (y, z, sw) => { put("black", box, 0, y, z + 0.03, sw, sw * 0.5625, 0.03); onTV(y - sw * 0.28125, z + 0.045, sw); };
   const hung = (W, D, y, h) => { const r = D / 2 - 0.01; b("walnuts", 0, y, -0.0, W - 2 * r, h, D - 0.02); for (const k of [-1, 1]) c("walnuts", k * (W / 2 - r), y, 0, r, h); b("dark", 0, y + h * 0.5, D / 2 - 0.012, W - 2 * r, 0.006, 0.006); for (const k of [-0.25, 0, 0.25]) b("dark", k * W, y + 0.01, D / 2 - 0.012, 0.005, h - 0.02, 0.006); };
   return {
     lounge(W, D, extra) {
@@ -205,7 +205,7 @@ export function showHome({ put, b, s, c, disc, rod, rrect, cone, ball, box, roun
       s("linen", 0, 0.28, 0.05, W - 0.09, 0.215, D - 0.2, 0.07);
       const dz = -D * 0.14; put("flax", cover(W + 0.01, dz, D / 2 + 0.012, 0.27, 0.27, seed, 0.032, 0.028), 0, top + 0.036, 0, 1, 1, 1); s("flax", 0, top + 0.008, dz + 0.1, W + 0.04, 0.07, 0.3, 0.034);
       put("knit", cover(W + 0.01, dz, D / 2 + 0.012, 0.27, 0.27, seed, 0.032, 0.028, { from: D * 0.12, to: D * 0.4, side: 0.3, lift: 0.026 }), 0, top + 0.036, 0, 1, 1, 1);
-      for (const k of [-1, 1]) { const x = k * W * 0.25; put("flax", pillow(), x, top + 0.24, z0 + 0.2, W * 0.47, 0.15, 0.46, 0, 1.25); put("white", pillow(), x, top + 0.15, z0 + 0.38, W * 0.46, 0.17, 0.44, k * 0.05, 0.75); }
+      for (const k of [-1, 1]) { const x = k * W * 0.25; put("flax", pillow(), x, top + 0.24, z0 + 0.2, W * 0.47, 0.15, 0.46, 0, 1.25); put("linenw", pillow(), x, top + 0.15, z0 + 0.38, W * 0.46, 0.17, 0.44, k * 0.05, 0.75); }
       if (wall) frame(wall.c, 1.78, z0 - wall.gap + 0.012, 1.15, 0.62, "showB", "gilt");
     },
   };

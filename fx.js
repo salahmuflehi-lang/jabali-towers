@@ -116,8 +116,9 @@ export function grit(size = 256) {
 // as one walks. Where a lawn is comes from a plan (`mask`); anywhere else a tuft has no height.
 export function lawnBlades({ clipped, small, lawns, plot, time, rise }) {
   const N = small ? 3000 : 9000, R = small ? 5.5 : 8, xs = plot.map((p) => p[0]), zs = plot.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), w = Math.max(...xs) - x0, d = Math.max(...zs) - z0;
-  const mask = (polys) => { const S = 1024, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, S, S); g.fillStyle = "#fff"; for (const p of polys) { g.beginPath(); p.forEach(([x, z], i) => g[i ? "lineTo" : "moveTo"](((x - x0) / w) * S, ((z - z0) / d) * S)); g.fill(); } const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
-  const masks = lawns.map((l) => mask(l.polys)), pos = [], col = [], nor = [], blades = small ? 5 : 7;
+  const mask = (polys, bare = []) => { const S = 1024, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, S, S); const draw = (p) => { g.beginPath(); p.forEach(([x, z], i) => g[i ? "lineTo" : "moveTo"](((x - x0) / w) * S, ((z - z0) / d) * S)); g.fill(); }; g.fillStyle = "#fff"; polys.forEach(draw); g.fillStyle = "#000"; bare.forEach(draw);   // a path over the grass has none
+    const t = new THREE.CanvasTexture(c); t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+  const masks = lawns.map((l) => mask(l.polys, l.bare)), pos = [], col = [], nor = [], blades = small ? 5 : 7;
   for (let b = 0; b < blades; b++) {
     const a = b * 2.4, r = 0.012 + 0.05 * Math.sqrt(b / blades), cx = Math.cos(a) * r, cz = Math.sin(a) * r, h = 0.045 + 0.035 * ((b * 0.37) % 1), t = a + 1.2, ux = Math.cos(t) * 0.0046, uz = Math.sin(t) * 0.0046, lx = Math.cos(a) * h * 0.35, lz = Math.sin(a) * h * 0.35;
     const P = (s, y, k) => [cx + ux * s + lx * y * y, h * y, cz + uz * s + lz * y * y, k], q = [P(-1, 0, 0.5), P(1, 0, 0.5), P(0.8, 0.55, 0.85), P(-0.8, 0.55, 0.85), P(0, 1, 1.25)];
@@ -188,7 +189,7 @@ export function buildFx({ renderer, scene, sun, corner, small, still }) {
     wet.mK.value = on.mirror && mir ? Math.min(k, 1) : 0; busy.mirror = k > 0;
     if (!on.mirror || k <= 0 || camera.position.y <= level + 0.05) { wet.mK.value = 0; return; }
     size(); let same = !!mir; const A = camera.matrixWorld.elements, B = camera.projectionMatrix.elements; for (let i = 0; i < 32; i++) { const v = i < 16 ? A[i] : B[i - 16]; if (Math.abs(v - last[i]) > 1e-4) same = false; last[i] = v; }
-    if (mir && ++age < (same ? 20 : 4)) return; age = 0;   // still water, still view: the same mirror picture will do for a while; on the move every fourth is enough, as each is laid where it was seen from
+    if (mir && ++age < (same ? (busy.ball ? 5 : 20) : 4)) return; age = 0;   // still water, still view: the same mirror picture will do for a while; on the move every fourth is enough, as each is laid where it was seen from
     const w = Math.round(gw * 0.34), h = Math.round(gh * 0.34); if (!mir) { mir = new THREE.FramebufferTexture(w, h); mir.minFilter = mir.magFilter = THREE.LinearFilter; mir.generateMipmaps = false; wet.mTex.value = mir; }
     const at = a.setFromMatrixPosition(camera.matrixWorld), surface = b.set(0, level, 0); rot.extractRotation(camera.matrixWorld);
     vc.position.set(at.x, 2 * level - at.y, at.z); c.set(0, 0, -1).applyMatrix4(rot).add(at); c.y = 2 * level - c.y; vc.up.set(0, 1, 0).applyMatrix4(rot).reflect(n); vc.lookAt(c); vc.far = camera.far; vc.near = camera.near; vc.updateMatrixWorld(); vc.projectionMatrix.copy(camera.projectionMatrix);

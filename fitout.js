@@ -20,9 +20,10 @@
 // wardrobes are the timber ones, the curtains and ceiling lights, the lifts and lobbies, and the things added to make
 // the rooms feel lived in (pictures on the walls, plants, the printed cloth, and what lies on the tables).
 import * as THREE from "./vendor/three.module.min.js";
-import { fine, boxed } from "./finish.js?v=3";
-import { Decals } from "./decal.js?v=3";
-import { showHome, showMaterials, showTextures, pleats, wovenShade } from "./showhome.js?v=2";
+import { fine, boxed } from "./finish.js?v=5";
+import { pane, tvLook } from "./tvpic.js?v=1";
+import { Decals } from "./decal.js?v=5";
+import { showHome, showMaterials, showTextures, pleats, wovenShade } from "./showhome.js?v=4";
 
 const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 18), lamp = new THREE.CylinderGeometry(1, 1, 1, 10), ball = new THREE.SphereGeometry(1, 16, 10);
 cyl.userData.round = lamp.userData.round = true;
@@ -389,12 +390,18 @@ const _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _v = new THREE.Vector3
 // Which finish each material wears close to (finish.js), at true size: [finish, options]
 const FINE = (() => {
   const t = {}, put = (names, ...v) => names.split(" ").forEach((n) => (t[n] = v)), true_ = { own: true };
-  put("oakv larch wal xilo walnutd wpanel bedpanel walnut ashblk greywood walnuts dark oakd frame ebony dove bedframe", "veneer"); put("stone", "slab", true_); put("quartz midnight", "slab", { relief: 0.4 }); put("nero", "nero", true_);
+  put("oakv larch wal xilo walnutd wpanel bedpanel walnut ashblk greywood walnuts dark oakd ebony bedframe", "veneer"); put("stone", "slab", true_); put("quartz midnight", "slab", { relief: 0.4 }); put("nero", "nero", true_);
   put("mattone", "ct01", true_); put("showerm", "ct03", true_); put("showeri", "ribbed"); put("sarti", "sarti", true_); put("caramel", "caramel", true_);
-  put("plaster plasteri plastero rosew niche bath paintw ipaint rosa skirt", "plaster", { relief: 0.7 }); t.paintw[1] = t.ipaint[1] = t.rosa[1] = t.skirt[1] = { relief: 0.18 }; put("concrete", "concrete");
-  put("linen sand cream weave taupe copper grey umber ivory velvet blanket sage ochre linenwp mole flax drape cap", "fabric"); t.drape[1] = { relief: 0.6 }; delete t.drape; put("rug rug2", "wool", { relief: 1.3 }); put("boucle oat knit towel", "boucle"); put("leather cognac blackl oxblood", "leather");
-  put("steel liftd bronze", "brushed", { relief: 0.5 }); return t;
+  put("plaster plasteri plastero rosew niche bath", "plaster", { relief: 0.7 }); put("concrete", "concrete");
+  put("linen sand cream weave taupe copper grey umber ivory velvet blanket sage ochre linenwp mole flax linenw", "fabric"); put("rug rug2", "wool", { relief: 1.3 }); put("boucle oat knit towel", "boucle"); put("leather cognac blackl oxblood dove", "leather");
+  put("steel liftd bronze brass fridge", "brushed", { relief: 0.5 });
+  put("frame mblack plate", "powder"); put("pot", "earth"); put("rattan caned", "cane"); put("cloth8", "baize"); put("soil", "soil"); return t;
 })();
+// what already wears a picture of its own (folds, slats, stripes) keeps it, and has the cloth or the wood laid over it
+const OVER = { patt: ["fabric", { tint: 0.5 }], drape: ["fabric", { tint: 0.5, relief: 0.7 }], sheer: ["fabric", { tint: 0.4, relief: 0.4 }], shade: ["fabric", { tint: 0.6, relief: 0.6 }], stripe: ["wool", { tint: 0.7 }], jetslat: ["veneer", { tint: 0.6 }], lattice: ["veneer", { tint: 0.8 }], ...Object.fromEntries(["paintw", "ipaint", "rosa", "skirt"].map((n) => [n, ["powder", { tint: 0, relief: 0.3 }]])), wardw: ["veneer", { tint: 0, relief: 1 }] };   // the wardrobes are flamed veneer painted white (WD03): only the grain shows
+const WOOD = new Set(Object.keys(FINE).filter((k) => FINE[k][0] === "veneer"));
+// a unit box whose uv is in metres once it is drawn w by h by d
+const boardOf = (w, h, d) => { const g = box.clone(), u = g.attributes.uv; for (let i = 0; i < 24; i++) { const f = i >> 2; u.setXY(i, u.getX(i) * (f < 2 ? d : w), u.getY(i) * (f === 2 || f === 3 ? d : h)); } return g; };
 
 // L is one typical floor (see plans.js). clipped(o) makes a material that the tower's cutting plane cuts.
 // built in small steps (a generator), so a level's furniture can be made ready while the page keeps moving; fitOut does it in one go
@@ -408,7 +415,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     larch: wood("#dcbf86", two),     // larch: the panel behind the TV (Minimalistic)
     wal: wood("#6b5342"),            // striped walnut veneer: the vanity (Minimalistic)
     xilo: wood("#3a3231", two),      // black flamed veneer: console and night table (Industrial)
-    paintw: { color: "#f4efe5", roughness: 0.6, ...two },   // joinery, doors and frames painted pure white, RAL 9010
+    paintw: { color: "#f4efe5", roughness: 0.6, ...two }, wardw: { color: "#f4efe5", roughness: 0.6, ...two },   // joinery, doors and frames painted pure white, RAL 9010
     jet: { color: "#1f2022", roughness: 0.5, ...two },      // wardrobe painted jet black, RAL 9005 (Industrial)
     ipaint: { color: "#c5b49f", roughness: 0.6, ...two },   // kitchen fronts in the beige paint of the Industrial schedule
     stone: { color: "#fbfaf7", roughness: 0.22, envMapIntensity: 0.6, map: T.stone },   // white veined porcelain slab: kitchen and vanity tops
@@ -441,7 +448,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     mblack: { color: "#1b1b1d", roughness: 0.5, metalness: 0.35, envMapIntensity: 0.5 }, // taps, sinks, flush plates and handles: matt black
     // loose furniture, in the colour and material of the piece scheduled for the room
     walnut: wood("#7a5540"), ashblk: wood("#352f2c"), greywood: wood("#5c5651"), dark: { color: "#35271f", roughness: 0.7 },
-    linen: cloth("#f8f1e6"), white: { color: "#ffffff", roughness: 0.95 }, sand: cloth("#e0cdb2"), cream: cloth("#e9dfd0"), weave: cloth("#c2af95"), taupe: cloth("#94806b"), copper: { color: "#c27050", roughness: 0.95, map: T.fabric },
+    linen: cloth("#f8f1e6"), linenw: cloth("#ffffff"), white: { color: "#ffffff", roughness: 0.95 }, sand: cloth("#e0cdb2"), cream: cloth("#e9dfd0"), weave: cloth("#c2af95"), taupe: cloth("#94806b"), copper: { color: "#c27050", roughness: 0.95, map: T.fabric },
     grey: cloth("#dedcd7"), umber: cloth("#5e4c46"), ivory: cloth("#ece8df"), dove: { color: "#a69d93", roughness: 0.6 }, leather: { color: "#74432a", roughness: 0.5, envMapIntensity: 0.4 }, cognac: { color: "#a9603a", roughness: 0.55 },
     rug: cloth("#d9ccb8"), rug2: cloth("#a48d75"), pot: { color: "#b9694a", roughness: 0.8 },
     bedframe: { color: "#7d4534", roughness: 0.6 }, blackl: { color: "#1c1b1c", roughness: 0.55 }, velvet: { color: "#b9ab99", roughness: 1, map: T.cloud }, blanket: cloth("#c9a58b"),
@@ -463,9 +470,11 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     light: { color: "#ffffff", emissive: "#fff4e0", emissiveIntensity: 1.8, roughness: 1 }, cap: { color: "#4a2a16", roughness: 1 },
     ...showMaterials({ wood, cloth, two, relief, T }),
   };
+  for (const n in M) M[n].name = "home:" + n;   // so that every surface can be found by name
+  const close = (key, m) => (OVER[key] ? boxed(m, OVER[key][0], { near: 3.2, far: 26, ...OVER[key][1] }) : FINE[key] ? fine(m, FINE[key][0], { near: 3.2, far: 26, ...FINE[key][1] }) : m);
   // Which finish each part of a piece takes in the two schemes. A part not named here is the same in both.
   const MIN = {
-    kfront: "oakv", kwall: "oakv", ktop: "stone", ksplash: "mattone", ward: "paintw", wardo: "oakv", tvpanel: "lattice", console: "oakv", ctop: "oakv", joinery: "oakv", vfront: "wal", vtop: "stone",
+    kfront: "oakv", kwall: "oakv", ktop: "stone", ksplash: "mattone", ward: "wardw", wardo: "oakv", tvpanel: "lattice", console: "oakv", ctop: "oakv", joinery: "oakv", vfront: "wal", vtop: "stone",
     door: "paintw", dframe: "paintw", handle: "mblack", basin: "ceramic", wallp: "plaster", wallb: "bath", showerw: "showerm",
     bedbase: "bedframe", bedleg: "dark", bedhead: "velvet", duvet: "linen", throw: "copper", cush: "sand", sofa: "boucle", seat: "patt", arm: "patt", chair: "dove", cleg: "greywood", ttop: "ashblk", tleg: "ashblk", rtop: "nero", rbase: "walnut",
     ltable: "pot", ctable: "walnut", night: "walnut", lampb: "blush", pend: "pot", plate: "mblack", rocker: "black", bench: "velvet",   // switch and socket plates are matt black in the schedule
@@ -485,6 +494,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
   const lookAt = (x, z) => { for (const u of L.units) { const q = boxOf.get(u); if (x >= q[0] && x <= q[2] && z >= q[1] && z <= q[3] && inside(u.poly, x, z)) return u.type === "studio" ? IND : /^(1br|duplex|penthouse)$/.test(u.type) ? ORG : MIN; } return MIN; };   // as each sheet names the finishes of its homes
   const typeAt = (x, z) => L.units.find((u) => inside(u.poly, x, z))?.type;
   let look = MIN;
+  M.tvpic = tvLook();
   T.arts.forEach((map, i) => (M["art" + i] = { color: "#ffffff", roughness: 0.85, map, own: true }));
   const group = new THREE.Group();
 
@@ -498,6 +508,8 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     _n.getNormalMatrix(_m);
     const b = bins[key] || (bins[key] = { pos: [], nor: [], uv: [], idx: [] }), P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, F = geo.userData.face || N, o = b.pos.length / 3, I = geo.index;
     const own = M[key].own, round = geo.userData.round, girth = round ? Math.PI * (sx + sz) : 0;
+    // wood: boards stand up, but the grain of a long rail, a shelf or a table top runs along it
+    let lx = 0, lz = 0; if (WOOD.has(key) && !round) { if (!geo.boundingBox) geo.computeBoundingBox(); const B = geo.boundingBox, w = (B.max.x - B.min.x) * sx, h = (B.max.y - B.min.y) * sy, d = (B.max.z - B.min.z) * sz, e = _m.elements, k = w > d ? 0 : 8, far = Math.max(w, d), mid = Math.max(Math.min(w, d), h); if (far > mid * 1.15 && (h < 0.08 || mid < 0.22)) { lx = Math.abs(e[k]); lz = Math.abs(e[k + 2]); } }
     for (let i = 0; i < P.count; i++) {
       _v.fromBufferAttribute(P, i).applyMatrix4(_m); b.pos.push(_v.x, _v.y, _v.z);
       const X = _v.x, Y = _v.y, Z = _v.z;
@@ -505,7 +517,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
       if (own) { b.uv.push(U.getX(i), U.getY(i)); continue; }
       _v.fromBufferAttribute(F, i).applyMatrix3(_n).normalize();
       const ax = Math.abs(_v.x), ay = Math.abs(_v.y), az = Math.abs(_v.z);
-      if (ay >= ax && ay >= az) b.uv.push(X, Z); else if (round) b.uv.push(U.getX(i) * girth, Y); else if (ax > az) b.uv.push(Z, Y); else b.uv.push(X, Y);
+      if (ay >= ax && ay >= az) { if (lx > lz) b.uv.push(Z, X); else b.uv.push(X, Z); } else if (round) b.uv.push(U.getX(i) * girth, Y); else if (ax > az) { if (lz > lx) b.uv.push(Y, Z); else b.uv.push(Z, Y); } else if (lx > lz) b.uv.push(Y, X); else b.uv.push(X, Y);
     }
     for (let i = 0; i < I.count; i++) b.idx.push(o + I.getX(i));
   };
@@ -514,6 +526,8 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     put(key, box, x, y + h / 2, z, w, h, d, ry);
     if (y < CUT_AT - 0.05 && y + h > CUT_AT + 0.05 && Math.min(w, d) > 0.2) put("cap", box, x, CUT_AT - 0.012, z, w - 0.004, 0.004, d - 0.004, ry);
   };
+  // the picture on a TV sw wide whose underside is at y and its front at z, inside a thin black edge
+  const onTV = (y, z, sw) => put("tvpic", pane, 0, y + sw * 0.28125, z + 0.003, sw - 0.024, sw * 0.5625 - 0.024, 1);
   const s = (key, x, y, z, w, h, d, r = 0.04, ry = 0, rx = 0) => put(key, soft(w, h, d, r), x, y + h / 2, z, 1, 1, 1, ry, rx);
   const c = (key, x, y, z, r, h, rz = r) => put(key, Math.max(r, rz) >= 0.1 ? round32 : Math.max(r, rz) < 0.02 ? lamp : cyl, x, y + h / 2, z, r, h, rz);   // the wider a round thing, the more sides it is turned with
   // for these three, y is the middle of the part: a round plate standing against a wall, an upright plate with rounded corners, and a bar lying flat along x
@@ -550,7 +564,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
   const pick = (n) => { const [x, z] = world(0, 0); return Math.abs(Math.round(x * 7.3 + z * 3.1)) % n; };
   // a picture: a frame, a white mount and the picture itself, hung on the wall behind a piece
   const picture = (x, y, z, w, h, k) => {
-    put("frame", box, x, y, z + 0.014, w, h, 0.028); put("white", box, x, y, z + 0.016, w - 0.05, h - 0.05, 0.03);
+    put("frame", box, x, y, z + 0.014, w, h, 0.028); put("pages", box, x, y, z + 0.016, w - 0.05, h - 0.05, 0.03);
     put("art" + k, box, x, y, z + 0.018, w - 0.17, h - 0.17, 0.032);
   };
   // a rug, where the floor is clear of walls and of fitted furniture, and inside the glass
@@ -725,8 +739,8 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
       put("throw", cover(W + 0.01, dz, D / 2 + 0.012, 0.25, 0.25, seed, 0.032, 0.018, { from: D * 0.2, to: D * 0.45, side: 0.36, lift: 0.026 }), 0, top + 0.034, 0, 1, 1, 1);
       for (let i = 0; i < n; i++) {
         const px = (i - (n - 1) / 2) * (pw + 0.06);
-        put("white", pillow(), px, top + 0.215, z0 + (ind ? 0.2 : 0.23), pw, 0.15, 0.46, 0, 1.2);
-        put("white", pillow(), px + 0.012, top + 0.125, z0 + 0.43, pw, 0.16, 0.44, 0.04, 0.5);
+        put("linenw", pillow(), px, top + 0.215, z0 + (ind ? 0.2 : 0.23), pw, 0.15, 0.46, 0, 1.2);
+        put("linenw", pillow(), px + 0.012, top + 0.125, z0 + 0.43, pw, 0.16, 0.44, 0.04, 0.5);
         put("cush", pillow(), px * 0.6, top + 0.15, z0 + 0.63, Math.min(0.46, pw * 0.7), 0.13, 0.3, i ? -0.12 : 0.1, 1.0);
       }
       // a bench across the foot, as the designer's bedrooms have, wherever the room leaves a way past it
@@ -915,7 +929,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     tv(W, D, extra) {
       if (extra === "flat") {   // the screen on a thin panel, where there is no room for a console
         const pw = Math.min(W, 1.5), z0 = -D / 2, sw = pw * 0.84;
-        b("niche", 0, 0.6, z0 + 0.012, pw, 1.2, 0.024); b("black", 0, 0.95, z0 + 0.045, sw, sw * 0.5625, 0.03);
+        b("niche", 0, 0.6, z0 + 0.012, pw, 1.2, 0.024); b("black", 0, 0.95, z0 + 0.045, sw, sw * 0.5625, 0.03); onTV(0.95, z0 + 0.06, sw);
         return;
       }
       const z0 = -D / 2, cd = Math.min(0.4, Math.max(0.3, D)), zc = z0 + 0.04 + cd / 2, PH = Math.min(2.4, WH - 0.3), ind = look === IND, niche = extra === "niche" && !ind;
@@ -933,7 +947,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
         if (bay) sw = Math.min(sw, pw - 0.24);
         b("console", 0, 0.42, zc, cwid, 0.19, cd); for (const k of [-1, 1]) b("dark", (k * cwid) / 6, 0.43, zc + cd / 2 - 0.003, 0.006, 0.17, 0.008);
       }
-      b("black", 0, ind || niche ? 0.95 : 1.05, z0 + 0.075, sw, sw * 0.5625, 0.03);
+      b("black", 0, ind || niche ? 0.95 : 1.05, z0 + 0.075, sw, sw * 0.5625, 0.03); onTV(ind || niche ? 0.95 : 1.05, z0 + 0.09, sw);
       if (W >= 1.4) { vase(-cwid / 2 + 0.2, topY, zc); books(cwid / 2 - 0.24, topY, zc, 0.15); }
     },
     vanity(W, D0) {
@@ -1020,7 +1034,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
   });
 
   // the one-bedroom homes, as the show home stands (showhome.js)
-  const org = showHome({ put, b, s, c, disc, rod, rrect, cone, ball, box, round32, soft, pillow, cover, vase, books, blade, WH, CUT_AT });
+  const org = showHome({ onTV, put, b, s, c, disc, rod, rrect, cone, ball, box, round32, soft, pillow, cover, vase, books, blade, WH, CUT_AT });
   for (const k of ["lounge", "chaise", "turnlamp", "trays", "console", "desk", "swivel", "entry", "kitchen", "fridge", "perch", "penin", "redside", "tub"]) make[k] = org[k];
   function orgBed(W, D, wall) {
     const z0 = -D / 2;
@@ -1225,7 +1239,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
       const list = doors.filter((d) => d.set === key);
       if (!list.length) continue;
       const lk = SCHEME[key], mat = (name) => { const { own, ...o } = M[lk[name] || name]; return clipped(o); }, hm = mat("handle");
-      const st = { leaf: new THREE.InstancedMesh(box, mat("door"), list.length), lever: new THREE.InstancedMesh(box, hm, list.length * 2), rose: new THREE.InstancedMesh(cyl, hm, list.length * 2) };
+      const st = { leaf: new THREE.InstancedMesh(boardOf(list.reduce((a, d) => a + d.lf, 0) / list.length, DOOR_H - 0.06, 0.04), close(lk.door || "door", mat("door")), list.length), lever: new THREE.InstancedMesh(box, hm, list.length * 2), rose: new THREE.InstancedMesh(cyl, hm, list.length * 2) };
       for (const m of Object.values(st)) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; group.add(m); }
       doorSets.set(key, st);
       list.forEach((d, i) => { d.i = i; doors.swing(d); });
@@ -1415,7 +1429,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
   });
 
   // ---- lifts: a car standing at this floor behind doors that part when a visitor comes near ----
-  const close = (key, m) => (key === "patt" ? boxed(m, "fabric", { relief: 1, tint: 0.5, near: 3.2, far: 26 }) : FINE[key] ? fine(m, FINE[key][0], { near: 3.2, far: 26, ...FINE[key][1] }) : m), lifts = [], steel = close("steel", clipped(M.steel)), liftd = close("liftd", clipped(M.liftd));
+  const lifts = [], steel = close("steel", clipped(M.steel)), liftd = close("liftd", clipped(M.liftd));
   yield;
   for (const [x0, z0, x1, z1, side, a0, a1, service] of L.lifts) {
     const th = TURN[(side + 2) % 4], along = side % 2 === 0, ow = a1 - a0, mid = (a0 + a1) / 2;
@@ -1451,7 +1465,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     // the two door panels are meshes of their own, because they move
     const pair = new THREE.Group();
     pair.position.set(ox, 0, oz); pair.rotation.y = th;
-    const panels = [-1, 1].map((k) => { const m = new THREE.Mesh(box, liftd); m.scale.set(ow / 2, DOOR_H, 0.04); m.position.set(k * ow / 4, DOOR_H / 2, t / 2 - 0.02); m.castShadow = m.receiveShadow = true; m.userData.k = k; pair.add(m); return m; });
+    const panels = [-1, 1].map((k) => { const m = new THREE.Mesh(boardOf(ow / 2, DOOR_H, 0.04), liftd); m.scale.set(ow / 2, DOOR_H, 0.04); m.position.set(k * ow / 4, DOOR_H / 2, t / 2 - 0.02); m.castShadow = m.receiveShadow = true; m.userData.k = k; pair.add(m); return m; });
     group.add(pair);
     const pad = 0.05, gate = along ? [a0 - pad, Math.min(oz, oz + nz * t) , a1 + pad, Math.max(oz, oz + nz * t)] : [Math.min(ox, ox + nx * t), a0 - pad, Math.max(ox, ox + nx * t), a1 + pad];
     lifts.push({ service: !!service, out: [nx, nz], panels, ow, open: 0, hold: false, gate, door: [ox + nx * t, oz + nz * t], shaft: [x0, z0, x1, z1] });
@@ -1459,7 +1473,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
   at(0, 0);
 
   // skirting is one small box per wall, so it is drawn as instances rather than merged
-  const skirt = new THREE.InstancedMesh(box, clipped(M.skirt), L.walls.length), dummy = new THREE.Object3D();
+  const skirt = new THREE.InstancedMesh(box, close("skirt", clipped(M.skirt)), L.walls.length), dummy = new THREE.Object3D();
   L.walls.forEach(([x0, z0, x1, z1], i) => { dummy.position.set((x0 + x1) / 2, 0.05, (z0 + z1) / 2); dummy.scale.set(x1 - x0 + 0.024, 0.1, z1 - z0 + 0.024); dummy.updateMatrix(); skirt.setMatrixAt(i, dummy.matrix); });
   skirt.receiveShadow = true;
   group.add(skirt);
@@ -1475,7 +1489,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     geo.setIndex(bin.idx);
     const { own, ...look } = M[key];
     const mesh = new THREE.Mesh(geo, key === "steel" ? steel : own ? clipped(look) : close(key, clipped(look)));
-    mesh.castShadow = !/^(glow|light|cap|rug|rug2|ivory|art\d|shade|sheer|screen)$/.test(key); mesh.receiveShadow = true; if (key === "sheer") mesh.userData.cloth = true;
+    mesh.castShadow = !/^(glow|light|cap|rug|rug2|ivory|art\d|shade|sheer|screen|tvpic)$/.test(key); mesh.receiveShadow = true; if (key === "sheer") mesh.userData.cloth = true;
     group.add(mesh);
     tris += bin.idx.length / 3;
   }

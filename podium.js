@@ -5,16 +5,17 @@
 // The look (pale stone, orange frame, ribbed wall, red lattice, terracotta shops) follows the project's own pictures.
 // Window spacing, planting, furniture and the pergolas are indicative.
 import { Herd, growTree, growShrub } from "./grow.js?v=1";
-import { buildLobby, FRONT_DOOR } from "./lobby.js?v=7";
+import { buildLobby, FRONT_DOOR } from "./lobby.js?v=11";
 import * as THREE from "./vendor/three.module.min.js";
 import { canvasTex } from "./scene.js?v=2";
 import { OUT } from "./signs.js?v=1";
-import { waterTop, waterBed } from "./light.js?v=13";
-import { heightOf, relief, finely, hummocks, lawnBlades } from "./fx.js?v=4";
-import { Decals } from "./decal.js?v=3";
-import { fine, boxed } from "./finish.js?v=3";
-import { skin } from "./facade.js?v=4";
-import { panes, roomGlass, clearGlass } from "./shopfront.js?v=1";
+import { waterTop, waterBed } from "./light.js?v=14";
+import { beachBall, BALL } from "./water.js?v=1";
+import { heightOf, relief, finely, hummocks, lawnBlades } from "./fx.js?v=6";
+import { Decals } from "./decal.js?v=5";
+import { fine, boxed } from "./finish.js?v=5";
+import { skin } from "./facade.js?v=6";
+import { panes, roomGlass, clearGlass } from "./shopfront.js?v=3";
 
 // Positions are read off the sheets and turned into metres: x east, z south, with the origin between the towers.
 const K = 0.0705556, OX = 57, OZ = 58;
@@ -266,7 +267,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   // the same wall bent round to the corner of the pool block, its ribs at the same spacing. It starts at the ceiling of the passage: indicative
   { const g = band(POOLB, G7 - 0.02, 17.4, 3.2, BENT), u = g.attributes.uv, E = edges(POOLB); let s = 0; BENT.forEach((i, n) => { for (let q = 0; q < 4; q++) u.setX(n * 4 + q, (u.getX(n * 4 + q) * E[i].len - s) / 3.2); s += E[i].len; }); add(g, ribs); }
   { const g = band(grow(BASE, 0.12), 4.6, 17.2, 4, [4, 5]), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, u.getY(i) * 3); add(g, ivy); }
-  const terrace = dusk(clipped({ map: paper((g) => pavers(g, 28, 18, 68, "#c2b199", 0.9)), roughness: 0.95 }), 0.16);
+  const over = (m, name, o) => (small ? m : boxed(m, name, { near: 4, far: 24, ...o })), terrace = over(dusk(clipped({ map: paper((g) => pavers(g, 28, 18, 68, "#c2b199", 0.9)), roughness: 0.95 }), 0.16), "stucco", { tint: 0.7 });   // over(): a grain laid on what has a drawing of its own
   add(plate(BASE, inPlot), terrace, T2);
   const rail = new THREE.MeshStandardMaterial({ color: "#cfe0e2", roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: ribs.clippingPlanes });
   { const m = new THREE.Mesh(band(grow(BASE, -0.12), T2, T2 + 1.15, 24, street), rail); m.userData.unseen = true; group.add(m); }
@@ -349,12 +350,12 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   fine(roof, "paving", { per: 7.2, height: !small }); fine(grass, "lawn", { per: 3 });
   add(plate(UPPER, by(7.2)), roof, FLAT); add(plate(POOLB, by(7.2)), roof, FLAT);
   for (const p of [[[408, 46], [870, 260], [862, 282], [420, 80]], [[404, 46], [106, 700], [130, 712], [424, 70]], [[225, 780], [330, 800], [430, 826], [560, 842], [660, 890], [640, 990], [520, 985], [380, 955], [230, 930]], [[690, 780], [812, 846], [720, 1010], [690, 960]], [[56, 968], [84, 968], [84, 1528], [56, 1528]], [[84, 1500], [664, 1500], [664, 1530], [84, 1530]], [[634, 1160], [666, 1160], [666, 1500], [634, 1500]], [[842, 808], [1110, 808], [1110, 834], [842, 834]]]) lawn(all(L, p), FLAT + 0.04);
-  const upLawns = lawnsUp.splice(0);
+  const upLawns = lawnsUp.splice(0); let pathUp;
   { // the winding path over the garden, 1.5 m wide
     const p = all(L, [[220, 860], [330, 850], [430, 905], [560, 900], [690, 850]]), c = [], mid = (i) => [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2];
     for (let i = 1; i < p.length - 1; i++) { const a = i === 1 ? p[0] : mid(i - 1), b = i === p.length - 2 ? p[i + 1] : mid(i); for (let k = i === 1 ? 0 : 1; k <= 8; k++) { const t = k / 8, u = 1 - t; c.push([0, 1].map((q) => u * u * a[q] + 2 * u * t * p[i][q] + t * t * b[q])); } }
     const side = (s) => c.map((q, i) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(c.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [q[0] - ((b[1] - a[1]) / l) * s, q[1] + ((b[0] - a[0]) / l) * s]; });
-    add(plate([...side(0.75), ...side(-0.75).reverse()], by(7.2)), roof, FLAT + 0.08);
+    add(plate(pathUp = [...side(0.75), ...side(-0.75).reverse()], by(7.2)), roof, FLAT + 0.08);
   }
   const wood = clipped({ roughness: 0.8, map: wrap(canvasTex(1024, 1024, (g) => {   // 2.4 m of timber squares, their boards laid this way and that, as round the pool in the project's pictures
     const rr = rnd(4); g.fillStyle = "#2e1c12"; g.fillRect(0, 0, 1024, 1024);
@@ -395,8 +396,8 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     for (const s of STEPS) { const e = L(0, s)[1], t = y - 0.2; flat(t, z, e - 0.065); flat(t, e - 0.065, e, STRIPE); rise(e, Math.max(BED, t - 0.2), t); z = e; y = t; }
     flat(BED, z, qz); rise(pz, BED, 17.7); rise(qz, BED, 17.7, -1);
     for (const [x, n] of [[px, 1], [qx, -1]]) quad([x, BED, pz], [x, BED, qz], [x, 17.7, qz], [x, 17.7, pz], [n, 0, 0]);
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); add(g, mosaic).castShadow = false;
-    const w = new THREE.Mesh(finely(plate(POOL), small ? 1.2 : 0.5), top = waterTop(new THREE.MeshStandardMaterial({ color: "#2fb6bd", roughness: 0.05, metalness: 0.25, envMapIntensity: 1.1, transparent: true, opacity: 0.2, depthWrite: false, clippingPlanes: ribs.clippingPlanes }), wetTime, flow, wet)); w.position.y = WATER; w.userData.sheet = true; group.add(w);
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); add(finely(g, small ? 1.1 : 0.55), mosaic).castShadow = false;   // in small pieces, or the bending of light would go wrong for an eye close over the water
+    const w = new THREE.Mesh(finely(plate(POOL), small ? 0.34 : 0.13), top = waterTop(new THREE.MeshStandardMaterial({ color: "#2fb6bd", roughness: 0.05, metalness: 0.25, envMapIntensity: 1.1, transparent: true, opacity: 0.2, depthWrite: false, clippingPlanes: ribs.clippingPlanes }), wetTime, flow, wet)); w.position.y = WATER; w.userData.sheet = true; group.add(w);
     // the timber grille round the water
     for (const [a, b, n, sx, sz] of [[px - 0.1, pz, Math.round((qz - pz) / 0.07), 0, 1], [qx + 0.1, pz, Math.round((qz - pz) / 0.07), 0, 1], [px - 0.2, pz - 0.1, Math.round((qx - px + 0.4) / 0.07), 1, 0], [px - 0.2, qz + 0.1, Math.round((qx - px + 0.4) / 0.07), 1, 0]]) {
       const l = n * 0.07; put("dark", a + (sx * l) / 2, 17.62, b + (sz * l) / 2, sx ? l : 0.2, 0.04, sz ? l : 0.2);
@@ -405,7 +406,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   }
   // the infinity pool: everything under water in the same tiles, as one piece
   const dropNight = { value: 0 };
-  const WATER2 = 17.92, OVER = 17.88, GUTTER = 17.3, [wet2, wet3] = [WATER2, GUTTER].map((y) => { const m = dusk(clipped({ roughness: 0.35, vertexColors: true, side: THREE.DoubleSide, map: mosaic.map }), 0.8, "#9ff5ee"); waterBed(m, wetTime, y); return m; });
+  const WATER2 = 17.92, OVER = 17.88, GUTTER = 17.3, [wet2, wet3] = [WATER2, GUTTER].map((y) => { const m = dusk(clipped({ roughness: 0.35, vertexColors: true, side: THREE.DoubleSide, map: mosaic.map }), 0.8, "#9ff5ee"); waterBed(m, wetTime, y); fine(m, "poolmosaic", { per: 2 }); return m; });
   {
     const piece = () => {
       const pos = [], nor = [], uv = [], idx = [], col = [];
@@ -425,9 +426,9 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
       const w = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[1] - a[1]) / w, -(b[0] - a[0]) / w], rise = (18 - BED) / 8, at = (p, k) => [p[0] + d[0] * k * 0.3, p[1] + d[1] * k * 0.3];
       for (let i = 0; i < 7; i++) { const y = 18 - rise * (i + 1); t.flat([at(a, i), at(b, i), at(b, i + 0.78), at(a, i + 0.78)], y); t.flat([at(a, i + 0.78), at(b, i + 0.78), at(b, i + 1), at(a, i + 1)], y, STRIPE); t.wall(at(a, i + 1), at(b, i + 1), y - rise, y); }
     }
-    add(t.done(), wet2).castShadow = false; add(c.done(), wet3).castShadow = false;
+    add(finely(t.done(), small ? 1.4 : 0.7), wet2).castShadow = false; add(c.done(), wet3).castShadow = false;
     const w = piece(); w.flat([TANK[0], ...over, ...TANK.slice(4)], WATER2); w.flat([...over, ...out.slice().reverse()], GUTTER);
-    const m = new THREE.Mesh(finely(w.done(), small ? 1.2 : 0.5), top); m.userData.sheet = true; group.add(m);
+    const m = new THREE.Mesh(finely(w.done(), small ? 0.6 : 0.24), top); m.userData.sheet = true; group.add(m);
     // drops: where the water goes over the edge and falls into the channel. Each has a path and a time of its own.
     const e = lip(0), f = lip(3.3), n = small ? 160 : 620, at = [], own = []; let s = 9; const rr = () => ((s = (s * 16807) % 2147483647) / 2147483647), lens = [0, 1].map((k) => Math.hypot(e[k + 1][0] - e[k][0], e[k + 1][1] - e[k][1]));
     for (let i = 0; i < n; i++) { const k = rr() * (lens[0] + lens[1]) < lens[0] ? 0 : 1, t = rr(), P = (l) => [0, 1].map((c) => l[k][c] + (l[k + 1][c] - l[k][c]) * t), a = P(f), b = P(e), l = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; at.push(a[0], WATER2 - 0.03, a[1]); own.push((a[0] - b[0]) / l * (0.05 + 0.15 * rr()), (a[1] - b[1]) / l * (0.05 + 0.15 * rr()), rr(), 0.02 + 0.09 * rr()); }
@@ -447,7 +448,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   const boxes = [], posts = [], rims = [];
   const block = (x, z, w, d, rot = 0) => boxes.push([x, z, w / 2, d / 2, Math.sin(rot), Math.cos(rot)]);
   block(OUT.board.x, OUT.board.z, 0.5, 0.3);                                                      // the board that points the way (signs.js)
-  for (const p of [POOL, BOX2]) block((p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2, p[2][0] - p[0][0], p[2][1] - p[0][1]);
+  for (const p of [BOX2]) block((p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2, p[2][0] - p[0][0], p[2][1] - p[0][1]);
   // umbrellas, loungers and two pergolas
   const lounger = (x, y, z, rot) => { const s = Math.sin(rot), c = Math.cos(rot); put("white", x + s * 0.3, y + 0.26, z + c * 0.3, 0.66, 0.13, 1.3, rot); put("white", x - s * 0.6, y + 0.43, z - c * 0.6, 0.66, 0.12, 0.72, rot, 0.6); put("orange", x - s * 0.42, y + 0.4, z - c * 0.42, 0.46, 0.12, 0.28, rot, 0.6); put("blue", x + s * 0.72, y + 0.38, z + c * 0.72, 0.68, 0.025, 0.34, rot); put("timber", x, y + 0.19, z, 0.7, 0.07, 1.9, rot); for (const k of [-0.7, 0.7]) put("timber", x + s * k, y, z + c * k, 0.62, 0.2, 0.07, rot); block(x, z, 0.75, 1.9, rot); };
   const shades = [], reds = [], discs = [];
@@ -538,12 +539,12 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   { const u = grow(UPPER, -0.15), q = grow(POOLB, -0.15); guard(u[1], q[0], FLAT, 0); guard(q[7], u[2], FLAT, 0); }   // where the two roofs meet
   rimOf(UPPER, [0, 6, 7, 8, 13], 1.75); rimOf(UPPER, [2, 3, 4, 5], 0.5); rimOf(POOLB, [0, 3, ...BENT], 1.4);
   for (const e of edges(grow(BARDECK, -0.1))) {
-    if (e.i < 6) rims.push([...e.a, ...e.b, 0.3]);   // the deck runs to the water's edge, with no rail, as on the project's scale model
+    // the deck runs to the water's edge, with no rail, as on the project's scale model: a visitor can go in from anywhere along it
     if ([6, 11, 12, 13, 15].includes(e.i)) guard(e.a, e.b, 18);
     if (e.i === 14) { const k = ((foot8[0] - e.a[0]) * (e.b[0] - e.a[0]) + (foot8[1] - e.a[1]) * (e.b[1] - e.a[1])) / (e.len * e.len), w = 2.6 / e.len; if (k - w > 0) guard(e.a, along(e, k - w), 18); if (k + w < 1) guard(along(e, k + w), e.b, 18); }
   }
   for (const s of [-1, 1]) { const x = foot8[0] + s * 2.55 * down[1], z = foot8[1] - s * 2.55 * down[0]; const t = [x + down[0] * land8, z + down[1] * land8]; guard([x, z], t, 18); handrail(t, down, 7 * 0.351, 18, FLAT, 0.34); }
-  rims.push([...WALLW[0], ...WALLW[1], 0.3]);
+  rims.push([...WALLW[0], ...WALLW[1], 0.3]); for (const e of edges(TANK)) if (e.i < 4) rims.push([...e.a, ...e.b, e.i === 1 || e.i === 2 ? 0.45 : 0.3]);   // in the water: clear of the end walls, and an arm's length from the edge it runs over
   for (const s of [-0.7, 0.7]) handrail([px0, pz0 + s], [-1, 0], 5 * 0.295, 17.7, FLAT, 0.3);
   { const [x0, y0] = L(1114.6, 627), [x1, y1] = L(1290.4, 831.4); guard([x0, y0], [x0, pz0 - 0.75], 17.7); guard([x0, pz0 + 0.75], [x0, y1], 17.7); guard([x0, y1], [x1, y1], 17.7); guard([x1, y1], [x1, L(0, 611)[1]], 17.7); }
   {
@@ -608,7 +609,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     const [x, z] = G(318, 1066); put("redb", x, 2.3, z, 3.4, 0.1, 0.1); for (const i of [-1.65, 1.65]) for (const j of [-0.55, 0.55]) put("redb", x + i, 0, z + j, 0.09, 2.36, 0.09); for (const i of [-1.65, 1.65]) put("redb", x + i, 2.3, z, 0.09, 0.09, 1.2);
     gBlock(x, z, 3.6, 1.4);   // the seats move: they are in life.js
   }
-  const asphalt = dusk(clipped({ roughness: 0.95, map: speckle("#6b665f", "#5b564f", "#7d776e", 1) }), 0.12);
+  const asphalt = fine(dusk(clipped({ roughness: 0.95, map: speckle("#6b665f", "#5b564f", "#7d776e", 1) }), 0.12), "asphalt", { per: 5 });
   { const p = all(G, [[808, 985], [880, 985], [880, 1206], [808, 1206]]), s = all(G, [[878, 916], [1050, 916], [1050, 1036], [980, 1036], [980, 1066], [878, 1066]]); for (const v of [p, s]) add(plate(v, by(5)), asphalt, Y0 + 0.02).castShadow = false; }
   // the long curved benches
   for (const line of [[[610, 795], [690, 800], [684, 860], [684, 900], [610, 905]], [[510, 992], [585, 1030], [580, 1080], [544, 1108]], [[542, 1152], [580, 1190], [572, 1238]], [[232, 1110], [214, 1160], [214, 1208], [262, 1208]], [[995, 487], [1056, 560], [1050, 610], [1020, 640]], [[1000, 735], [1036, 760], [1034, 832]], [[1022, 286], [1040, 320], [1022, 360]], [[950, 1320], [918, 1372], [950, 1395]]]) {
@@ -624,7 +625,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     const m = dusk(clipped({ map: t, transparent: true, alphaTest: 0.35, roughness: 0.3, metalness: 0.5 }), 0.7, "#fff1d6"), [x0, z1] = G(163, 1638), [x1] = G(622, 1638);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.125), m); sign.position.set((x0 + x1) / 2, 5.15, z1 + 0.06); group.add(sign);
   }
-  add(plate(SHOPS, (x, z) => [x / 8, z / 8]), dusk(clipped({ map: speckle("#6f9552", "rgba(84,124,62,.5)", "rgba(134,166,90,.45)", 3), roughness: 1 }), 0.14), 5.95); add(plate(STRIP, inPlot), terrace, 6.3);
+  add(plate(SHOPS, (x, z) => [x / 8, z / 8]), fine(dusk(clipped({ map: speckle("#6f9552", "rgba(84,124,62,.5)", "rgba(134,166,90,.45)", 3), roughness: 1 }), 0.14), "lawn", { per: 8 }), 5.95); add(plate(STRIP, inPlot), terrace, 6.3);
 
   // ---- the corner block (sheets DD-DR-A-FD-501..504): shops at the foot, three office floors and a roof terrace behind a
   // screen of square frames, each holding a glass diamond folded out to a point, with perforated metal in the corners ----
@@ -680,7 +681,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(gpos, 3)); gg.computeVertexNormals();
     const glass = new THREE.Mesh(gg, clipped({ color: "#5f7f8c", roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
     glass.userData.unseen = true; group.add(glass);
-    const fr = lit(new THREE.InstancedMesh(BOX, clipped({ color: "#5a3324", roughness: 0.5, metalness: 0.3 }), segs.length)), o = new THREE.Object3D();
+    const fr = lit(new THREE.InstancedMesh(BOX, over(clipped({ color: "#5a3324", roughness: 0.5, metalness: 0.3 }), "powder"), segs.length)), o = new THREE.Object3D();
     segs.forEach(([a, b, w], q) => { o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.lookAt(b[0], b[1], b[2]); o.scale.set(w, w, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + w); o.updateMatrix(); fr.setMatrixAt(q, o.matrix); });
     group.add(fr);
   }
@@ -726,7 +727,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     for (let y = 0; y < 256; y += 32) for (let x = -((y / 32) % 2) * 64; x < 256; x += 128) { g.fillStyle = `hsl(${25 + rr() * 6},${36 + rr() * 10}%,${40 + rr() * 10}%)`; g.fillRect(x, y, 127, 31); }
     g.fillStyle = "rgba(50,25,12,.4)"; for (let y = 0; y < 256; y += 32) g.fillRect(0, y, 256, 1.5);
   }, 0.2);
-  const ceilM = lined(256, 256, (g) => { g.fillStyle = "#d6c8b2"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#8a5a36"; for (let x = 0; x < 256; x += 32) g.fillRect(x, 0, 13, 256); }, 0.25);
+  const ceilM = lined(256, 256, (g) => { g.fillStyle = "#d6c8b2"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#8a5a36"; for (let x = 0; x < 256; x += 32) g.fillRect(x, 0, 13, 256); }, 0.25); if (!small) boxed(ceilM, "veneer", { tint: 0.5, relief: 0.6, near: 4, far: 18 });
   const P = 460 / 3.6, Yw = (m) => (3.6 - m) * P;
   const wallM = lined(384, 460, (g) => {   // 3 m of plaster over oak panelling, with a wall light
     g.fillStyle = "#e4d4bd"; g.fillRect(0, 0, 384, 460);
@@ -946,7 +947,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     for (let y = 0; y < 256; y += 128) for (let x = 0; x < 256; x += 128) { g.fillStyle = `hsl(36,${14 + rr() * 6}%,${84 + rr() * 5}%)`; g.fillRect(x + 1.5, y + 1.5, 125, 125); }
   }, 0.22);
   if (!small) fine(stone, "lobbytile", { per: 1.2, near: 4, far: 18 });
-  const shopCeil = lined(256, 256, (g) => { g.fillStyle = "#eeeae3"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#fffaf0"; g.fillRect(112, 0, 32, 256); g.fillStyle = "rgba(0,0,0,.07)"; g.fillRect(110, 0, 2, 256); g.fillRect(144, 0, 2, 256); }, 0.65);
+  const shopCeil = lined(256, 256, (g) => { g.fillStyle = "#eeeae3"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#fffaf0"; g.fillRect(112, 0, 32, 256); g.fillStyle = "rgba(0,0,0,.07)"; g.fillRect(110, 0, 2, 256); g.fillRect(144, 0, 2, 256); }, 0.65); if (!small) boxed(shopCeil, "plaster", { tint: 0.4, relief: 0.6, near: 4, far: 18 });
   const shopWall = lined(256, 400, (g) => { g.fillStyle = "#f1ede6"; g.fillRect(0, 0, 256, 400); g.fillStyle = "#cbc2b4"; g.fillRect(0, 388, 256, 12); }, 0.35); if (!small) boxed(shopWall, "plaster", { tint: 0.7, near: 4, far: 18 });
   const putIn = (k, ...v) => put(k + "/in", ...v);   // under a ceiling: no sun on them, so they cast no shadow
   const goods = ["p1", "p2", "p3", "p4", "p5"];
@@ -1034,12 +1035,12 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   const MAT = { mazeras: ["#e6cdb2", 0.85], bronze: ["#9a6c42", 0.5], orange: ["#cf7a3c", 0.7], timber: ["#7d5a40", 0.62], pale: ["#e2d8c7", 0.85], white: ["#f7f2ea", 0.8], grey: ["#8f8a82", 0.85], redb: ["#b92725", 0.6], bed: ["#4f7a3d", 1], dark: ["#2b211b", 0.9], mahog: ["#4b2c21", 0.65], linen: ["#e3d5be", 0.95], blue: ["#3d5f86", 0.95], steel: ["#c4c7c9", 0.4], p1: ["#b5523f", 0.8], p2: ["#e3b76a", 0.8], p3: ["#4f6f8f", 0.8], p4: ["#71905e", 0.85], p5: ["#ece5d8", 0.8] };
   const each = (geo, mat, list, set) => { const im = lit(new THREE.InstancedMesh(geo, mat, list.length)); list.forEach((v, i) => { dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); set(v, i); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); group.add(im); return im; };
   // stone, plaster and metal get their grain and their softened edges (facade.js); wood, cloth and planting stay as they are
-  const FINISH = { mazeras: { bump: 0.0016, size: 0.7, deep: 0.003, tone: 0.06, rough: 0.09, bevel: 0.012 }, pale: { bump: 0.0012, tone: 0.03, bevel: 0.01 }, white: { bump: 0.0008, tone: 0.02, bevel: 0.008 }, grey: { bump: 0.0012, tone: 0.04, bevel: 0.01 }, bronze: { bump: 0.00025, size: 0.12, tone: 0.03, bevel: 0.004 } }, GRAIN = { timber: ["veneer", { tint: 0.9, long: true }], mazeras: ["travertine", { tint: 0.7 }], pale: ["stucco", { tint: 0.9 }], white: ["stucco", { tint: 0.6 }], grey: ["concrete", { tint: 0.55 }], bronze: ["bronze", { tint: 0.7 }], mahog: ["veneer", { tint: 0.8, long: true }], dark: ["brushed", { tint: 0.5 }] },
+  const FINISH = { mazeras: { bump: 0.0016, size: 0.7, deep: 0.003, tone: 0.06, rough: 0.09, bevel: 0.012 }, pale: { bump: 0.0012, tone: 0.03, bevel: 0.01 }, white: { bump: 0.0008, tone: 0.02, bevel: 0.008 }, grey: { bump: 0.0012, tone: 0.04, bevel: 0.01 }, bronze: { bump: 0.00025, size: 0.12, tone: 0.03, bevel: 0.004 } }, GRAIN = { timber: ["veneer", { tint: 0.9, long: true }], mazeras: ["travertine", { tint: 0.7 }], pale: ["stucco", { tint: 0.9 }], white: ["stucco", { tint: 0.6 }], grey: ["concrete", { tint: 0.55 }], bronze: ["bronze", { tint: 0.7 }], mahog: ["veneer", { tint: 0.8, long: true }], dark: ["powder", { tint: 0.5 }], steel: ["brushed", { tint: 0.6, relief: 0.5 }], linen: ["fabric", { tint: 0.7 }], bed: ["lawn", { tint: 0.8 }] },
     finish = (m, k) => { if (FINISH[k]) skin(m, { ...FINISH[k], small }); return GRAIN[k] && !small ? boxed(m, GRAIN[k][0], { near: 4, far: 24, ...GRAIN[k][1] }) : m; };
-  for (const [key, list] of lists) { const [k, inside] = key.split("/"), im = each(BOX, finish(clipped({ color: MAT[k][0], roughness: MAT[k][1], side: THREE.DoubleSide }), k), list, ([x, y, z, w, h, d, rot, tilt, roll]) => { dummy.position.set(x, y + h / 2, z); dummy.rotation.set(tilt, rot, roll, "YXZ"); dummy.scale.set(w, h, d); }); if (inside) im.castShadow = false; }
+  for (const [key, list] of lists) { const [k, inside] = key.split("/"), im = each(BOX, finish(clipped({ name: "podium:" + k, color: MAT[k][0], roughness: MAT[k][1], side: THREE.DoubleSide }), k), list, ([x, y, z, w, h, d, rot, tilt, roll]) => { dummy.position.set(x, y + h / 2, z); dummy.rotation.set(tilt, rot, roll, "YXZ"); dummy.scale.set(w, h, d); }); if (inside) im.castShadow = false; }
   each(BOX, glass, leaves, ([x, z, rot]) => { dummy.position.set(x, Y0 + 1.33, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(1.02, 2.6, 0.025); });   // the doors' leaves, slid open
-  each(new THREE.ConeGeometry(1.7, 0.6, 8, 1, true).translate(0, 2.6, 0), clipped({ color: "#e0a878", roughness: 0.9, side: THREE.DoubleSide }), shades, ([x, z, y], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, i, 0); });
-  each(new THREE.CylinderGeometry(0.04, 0.05, 2.7, 6).translate(0, 1.35, 0), clipped({ color: "#4a3a2e", roughness: 0.7, side: THREE.DoubleSide }), shades, ([x, z, y]) => dummy.position.set(x, y, z));
+  each(new THREE.ConeGeometry(1.7, 0.6, 8, 1, true).translate(0, 2.6, 0), over(clipped({ color: "#e0a878", roughness: 0.9, side: THREE.DoubleSide }), "fabric", { tint: 0.8 }), shades, ([x, z, y], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, i, 0); });
+  each(new THREE.CylinderGeometry(0.04, 0.05, 2.7, 6).translate(0, 1.35, 0), over(clipped({ color: "#4a3a2e", roughness: 0.7, side: THREE.DoubleSide }), "powder"), shades, ([x, z, y]) => dummy.position.set(x, y, z));
   { // the red loungers: one sheet of moulded plastic, curved from the feet up over the knees and up the back
     const c = new THREE.CatmullRomCurve3([[-0.78, 1], [-0.6, 0.62], [-0.38, 0.28], [-0.14, 0.15], [0.16, 0.27], [0.46, 0.14], [0.86, 0.02]].map(([u, v]) => new THREE.Vector3(0, v, u))), N = 28, M = 6, g = new THREE.PlaneGeometry(1, 1, M, N), p = g.attributes.position;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= M; i++) { const q = c.getPoint(j / N), v = (i / M) * 2 - 1, up = Math.max(0, 1 - j / N / 0.35); p.setXYZ(j * (M + 1) + i, v * (0.4 - 0.03 * up), q.y + v * v * (0.03 + 0.12 * up), q.z); }
@@ -1050,15 +1051,15 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   // lamp posts in the plaza, and low lights along the terraces
   const lamps = [];
   for (const [x, y] of [[270, 820], [500, 830], [640, 845], [530, 1290], [150, 1290], [960, 1240], [960, 1440], [830, 1330], [960, 700], [960, 520], [880, 240], [700, 1000], [230, 1290], [430, 620], [300, 330]]) { const [a, b] = G(x, y); lamps.push([a, 3.6, b, 0.16]); gPosts.push([a, b, 0.08]); }
-  each(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 8).translate(0, -1.8, 0), clipped({ color: "#4a4038", roughness: 0.6, side: THREE.DoubleSide }), [...lamps], ([x, y, z]) => dummy.position.set(x, y, z));
+  each(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 8).translate(0, -1.8, 0), over(clipped({ color: "#4a4038", roughness: 0.6, side: THREE.DoubleSide }), "powder"), [...lamps], ([x, y, z]) => dummy.position.set(x, y, z));
   for (const [ring, sides, y] of [[BASE, street, T2 + 0.25], [UPPER, [0, 6, 7, 8, 13], DECK + 0.35], [POOLB, [0, 1, 2, 3], DECK + 0.35], [OFFICE, [0, 1, 2, 3], ORF + 0.3], [BARDECK, [6, 11, 12, 13, 14, 15], 18.15]]) for (const e of edges(grow(ring, -0.4))) if (sides.includes(e.i)) for (let i = 0, n = Math.max(1, Math.round(e.len / 5)); i < n; i++) { const [x, z] = along(e, (i + 0.5) / n); if (ring === BARDECK || !inside(SHELL, x, z)) lamps.push([x, y, z, 0.1]); }
   lamps.push(...pend);   // the restaurants' pendants
   const bulb = clipped({ color: "#fff3dc", roughness: 0.5, emissive: "#ffcf8a", emissiveIntensity: 0.25, side: THREE.DoubleSide }); for (const g of glows) if (g[0] === bulb) g[2] = 3;
   each(new THREE.SphereGeometry(1, 10, 8), bulb, lamps, ([x, y, z, s]) => { dummy.position.set(x, y, z); dummy.scale.setScalar(s); }).castShadow = false;
   // the round planters of the plaza
   const round = [[917, 1518, 2.95], [891, 1288, 1.05], [812, 1432, 1]], setRound = (k) => ([x, y, s]) => { const [a, b] = G(x, y); dummy.position.set(a, 0, b); dummy.scale.set(s * k, 1, s * k); }; for (const [x, y, s] of round) gPosts.push([...G(x, y), s]);
-  each(new THREE.CylinderGeometry(1, 1.06, 0.6, 40).translate(0, 0.3, 0), clipped({ color: "#a36c3e", roughness: 0.8, side: THREE.DoubleSide }), round, setRound(1));
-  each(new THREE.CylinderGeometry(1, 1, 0.1, 40).translate(0, 0.62, 0), clipped({ color: "#5d8348", roughness: 1, side: THREE.DoubleSide }), round, setRound(0.82));
+  each(new THREE.CylinderGeometry(1, 1.06, 0.6, 40).translate(0, 0.3, 0), over(clipped({ color: "#a36c3e", roughness: 0.8, side: THREE.DoubleSide }), "earth"), round, setRound(1));
+  each(new THREE.CylinderGeometry(1, 1, 0.1, 40).translate(0, 0.62, 0), over(clipped({ color: "#5d8348", roughness: 1, side: THREE.DoubleSide }), "lawn", { tint: 0.8 }), round, setRound(0.82));
 
   // shrubs: the rows and beds of the ground floor sheet, and the planting along the terraces
   const shrubs = [], bush = ([x, z], y, s) => { if (y < DECK - 0.2 || !inside(SHELL, x, z)) shrubs.push([x, y, z, s]); };
@@ -1099,8 +1100,20 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   const capHatch = new THREE.MeshBasicMaterial({ map: hatch, toneMapped: false }), capEdge = new THREE.MeshBasicMaterial({ color: poche, toneMapped: false });
   // ---- walking on level 1 ----
   const bar = grow(BARDECK, 0.02), pool = grow(POOLDECK, 0.09);
+  // the floor under the water, or null outside the pools: the small pool's five steps, and the infinity pool's two flights and its ledges
+  const down5 = STEPS.map((s) => L(0, s)[1]), flights8 = [[BARDECK[0], BEDS[0][0]], [BEDS[1][2], BARDECK[6]]].map(([a, b]) => { const w = Math.hypot(b[0] - a[0], b[1] - a[1]); return { a, w, u: [(b[0] - a[0]) / w, (b[1] - a[1]) / w] }; });
+  function bedAt(x, z) {
+    if (x > px && x < qx && z > pz && z < qz) { const k = down5.findIndex((e) => z < e); return k < 0 ? BED : WATER - 0.2 * (k + 1); }
+    if (!inside(TANK, x, z)) return null;
+    for (let i = 0; i < 2; i++) if (inside(BEDS[i], x, z)) return [17.79, 17.72][i];
+    for (const { a, w, u } of flights8) { const dx = x - a[0], dz = z - a[1], s = dx * u[0] + dz * u[1], v = dx * u[1] - dz * u[0]; if (s > 0 && s < w && v >= 0 && v < 2.1) return 18 - ((18 - BED) / 8) * (Math.floor(v / 0.3) + 1); }
+    return BED;
+  }
+  // how deep the water is where a visitor stands: 0 on dry floor
+  const wade = (x, z) => { const y = bedAt(x, z); return y === null ? 0 : (x > px && x < qx && z > pz && z < qz ? WATER : WATER2) - y; };
   // the height of the floor at a point, or null where there is none to stand on
   function heightAt(x, z) {
+    const bed = bedAt(x, z); if (bed !== null) return bed;
     for (const f of flights) {
       const dx = x - f.at[0], dz = z - f.at[1], v = dx * f.dir[0] + dz * f.dir[1];
       if (v > 0 && v < f.land + f.run && Math.abs(dx * f.dir[1] - dz * f.dir[0]) < f.half) return f.top - (f.top - FLAT) * Math.max(0, (v - f.land) / f.run);
@@ -1111,7 +1124,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   const BODY = 0.26;
   // `open`: where a tower overhead does not stop a visitor (rooms under it). `rooms`: floors built elsewhere (club.js, lobby.js), each
   // with a plan of its own: into() turns a point of the site into one of it, blocks are what stands there
-  const rooms = [], walker = ({ heightAt, posts, boxes, rims, open, yard }) => {
+  const rooms = [], walker = ({ heightAt, posts, boxes, rims, open, yard, wade }) => {
   function free(x, z, from, tower) {
     const y = heightAt(x, z);
     if (y === null || (from !== null && Math.abs(y - from) > 0.34) || (tower(x, z) < 0.4 && !(open && open(x, z)))) return false;
@@ -1125,20 +1138,22 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     return true;
   }
   // one step from a point: straight on if that is clear, else along whatever is in the way
-  function step(x, z, dx, dz, tower) {
+  function step(x, z, dx, dz, tower, swim) {   // swim: they may go into the water
     const from = heightAt(x, z);
     if (from === null || !free(x, z, null, tower)) return heightAt(x + dx, z + dz) === null ? [x, z] : [x + dx, z + dz];   // never held fast where they already stand
+    // straight at the water's edge: in with a splash, or up and out again, wherever they are
+    if (wade && swim && (wade(x, z) > 0 || wade(x + dx, z + dz) > 0) && free(x + dx, z + dz, null, tower)) return [x + dx, z + dz];
     for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.35, -1.35]) {
       const k = Math.cos(a), s = Math.sin(a), X = x + (dx * k - dz * s) * k, Z = z + (dx * s + dz * k) * k;
       if (free(X, Z, from, tower)) return [X, Z];
     }
     return [x, z];
   }
-  return { heightAt, free, step };
+  return { heightAt, free, step, wade };
   };
   const face = ([x, z], [X, Z]) => ({ x, z, a: Math.atan2(X - x, Z - z) });
   const deck = {
-    ...walker({ heightAt, posts, boxes, rims, yard: "deck", open: (x, z) => rooms.some((r) => r.yard === "deck" && r.has(x, z)) }), at: { x: 4, z: -4, rot: 0 }, y: DECK, rails: glassRun.concat(cncRun),
+    ...walker({ heightAt, wade, posts, boxes, rims, yard: "deck", open: (x, z) => rooms.some((r) => r.yard === "deck" && r.has(x, z)) }), at: { x: 4, z: -4, rot: 0 }, y: DECK, rails: glassRun.concat(cncRun),
     levels: [18, 17.7, FLAT],
     rim: all(L, [[404, 37], [878, 250], [1062, 336], [1300, 339], [1300, 840], [838, 840], [815, 845], [800, 862], [702, 1048], [690, 1080], [669, 1150], [669, 1534], [52, 1534], [52, 958], [66, 840], [104, 712], [100, 706]]),
     start: face(L(1270, 643), L(560, 760)),                                                      // by the pool, with both towers in view
@@ -1183,8 +1198,9 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     ground: Y0, level: FLAT, wall: { x: bx, y: FLAT + 0.92, z: bz + 0.03, n: [0, 1] }, food: { x: fx - 0.01, y: 1.62, z: fz, n: [-1, 0] },
     wc: [-0.065, 0.065].map((k) => { const c = Math.cos(SITE[1].rot), s = Math.sin(SITE[1].rot); return { x: SITE[1].x + 15.46 * c + (k - 2.12) * s, y: DECK + 1.5, z: SITE[1].z - 15.46 * s + (k - 2.12) * c, n: [c, -s] }; }),
   };
-  const blades = lawnBlades({ clipped, small, plot: PLOT, time: wetTime, rise: RISE, lawns: [{ polys: upLawns, y: FLAT + 0.04 }, { polys: greens, y: Y0 + 0.05 }] }); group.add(blades.mesh);
-  return { wetTime, dropNight, water: { box: flow.box, basins: [POOL, [TANK[0], ...lip(3.26), ...TANK.slice(4)], [...lip(3.26), ...lip(11.76).slice().reverse()]] }, pools: { small: WATER, big: WATER2, at: [(px + qx) / 2, (pz + qz) / 2], bigAt: [0, 1].map((k) => TANK.reduce((s, p) => s + p[k], 0) / TANK.length) }, blades: (at, camera) => blades.tick(at, camera, grass.emissiveIntensity),
+  const ball = beachBall((map) => dusk(clipped({ map, roughness: 0.32, metalness: 0, envMapIntensity: 1.15 }), 0.09, "#cfeeee")); group.add(ball);
+  const blades = lawnBlades({ clipped, small, plot: PLOT, time: wetTime, rise: RISE, lawns: [{ polys: upLawns, bare: [pathUp], y: FLAT + 0.04 }, { polys: greens, y: Y0 + 0.05 }] }); group.add(blades.mesh);
+  return { wetTime, dropNight, water: { pools: [{ poly: POOL, level: WATER, deep: WATER - BED }, { poly: [TANK[0], ...lip(3.26), ...TANK.slice(4)], level: WATER2, deep: WATER2 - BED, spill: lip(3.26) }], ball: { mesh: ball, at: [px + (qx - px) * 0.42, pz + (qz - pz) * 0.62] }, clip: ribs.clippingPlanes }, pools: { small: WATER, big: WATER2, at: [(px + qx) / 2, (pz + qz) / 2], bigAt: [0, 1].map((k) => TANK.reduce((s, p) => s + p[k], 0) / TANK.length) }, blades: (at, camera) => blades.tick(at, camera, grass.emissiveIntensity),
     group, caps, deck, plaza, signs, rooms, lobby,
     cutAt(h, nt = 0) { for (const c of caps.children) { c.visible = h > c.userData.a + 0.02 && h < c.userData.b; if (c.visible && c.userData.plan) { plan(); planMat.color.set(planMat.map ? "#ffffff" : "#e9decb").multiplyScalar(1 - 0.72 * nt); } } caps.position.y = h - 0.03; },
   };

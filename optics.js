@@ -1,4 +1,4 @@
-// Jabali Towers: the second set of effects. Rings run over the pools where something touches the water, polished floors mirror the
+// Jabali Towers: the second set of effects (the pools' water is in water.js). Polished floors mirror the
 // room, leaves glow with the sun behind them, car paint has metal flakes under a clear coat, joints throw shade into themselves,
 // and the picture is taken as a camera would take it: what lies far before or behind the point looked at is a little soft (a
 // six-bladed diaphragm), and what moves is drawn along its way for as long as the shutter is open.
@@ -8,54 +8,6 @@ import * as THREE from "./vendor/three.module.min.js";
 const flat = { depthTest: false, depthWrite: false, toneMapped: false, vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }" };
 const painter = (renderer) => { const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), stage = new THREE.Scene(), sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); sheet.frustumCulled = false; stage.add(sheet);
   return (m, to) => { const c = renderer.autoClear; sheet.material = m; if (!to) renderer.autoClear = false; renderer.setRenderTarget(to); renderer.render(stage, cam); renderer.autoClear = c; }; };
-
-// ---- Rings on the water ----
-// The height of the water is kept in a picture that covers both pools, about 12 cm to a point, and every sixtieth of a second each
-// point is drawn towards its neighbours: the wave equation. At the basin's walls a ring is thrown back.
-// box: [x0, z0, 1 / width, 1 / depth] of the picture; basins: the outlines of the water.
-export const RINGS = { rTex: { value: null }, rBox: { value: new THREE.Vector4() }, rK: { value: 0 } };
-export function buildRings(renderer, { box, basins, still }) {
-  const N = 384, W = 1 / box.z, D = 1 / box.w, o = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-  const c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, N, N); g.fillStyle = "#fff";
-  for (const p of basins) { g.beginPath(); p.forEach(([x, z]) => g.lineTo(((x - box.x) / W) * N, ((z - box.y) / D) * N)); g.fill(); }
-  const mask = new THREE.CanvasTexture(c); mask.flipY = false; mask.generateMipmaps = false; mask.minFilter = mask.magFilter = THREE.NearestFilter;
-  const draw = painter(renderer), M = 6, drops = Array.from({ length: M }, () => new THREE.Vector4(0, 0, 1, 0));
-  const step = new THREE.ShaderMaterial({ ...flat, uniforms: { t: { value: null }, mask: { value: mask }, size: { value: new THREE.Vector2(W, D) }, drop: { value: drops } },
-    fragmentShader: `uniform sampler2D t, mask; uniform vec2 size; uniform vec4 drop[ ${M} ]; varying vec2 vUv;
-      float near( vec2 u, float h ) { return mix( h, texture2D( t, u ).r, step( 0.5, texture2D( mask, u ).r ) ); }
-      void main() {
-        vec2 q = texture2D( t, vUv ).rg; float in1 = step( 0.5, texture2D( mask, vUv ).r ), e = 1.0 / ${N}.0; vec2 k = size / max( size.x, size.y ); k = 1.0 / ( k * k ); k /= max( k.x, k.y );
-        float pull = k.x * ( near( vUv + vec2( e, 0.0 ), q.r ) + near( vUv - vec2( e, 0.0 ), q.r ) - 2.0 * q.r ) + k.y * ( near( vUv + vec2( 0.0, e ), q.r ) + near( vUv - vec2( 0.0, e ), q.r ) - 2.0 * q.r );
-        q.g = ( q.g + 0.21 * pull ) * 0.988; q.r = ( q.r + q.g ) * 0.9985;
-        for ( int i = 0; i < ${M}; i ++ ) { float l = length( ( vUv - drop[ i ].xy ) * size ) / drop[ i ].z; q.r += drop[ i ].w * ( 1.0 - 1.6 * l * l ) * exp( - 2.0 * l * l ); }
-        gl_FragColor = vec4( clamp( q * in1, -0.3, 0.3 ), 0.0, 1.0 );
-      }` });
-  let a = null, b = null, at = 0, own = 0, on = false; const wait = [];
-  RINGS.rBox.value.copy(box);
-  const wet = (x, z) => 1 + basins.findIndex((p) => { let k = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) k = !k; return k; });
-  const drop = (x, z, r = 0.22, k = 0.05) => { if (wait.length < 24) wait.push([(x - box.x) / W, (z - box.y) / D, r, k]); };
-  let lx = 0, lz = 0;
-  return { wet, drop, get texture() { return a?.texture; },
-    // k: how near the visitor is, 0 to 1. foot: where they stand, if it is in the water
-    tick(dt, k, foot) {
-      RINGS.rK.value = still ? 0 : k; if (still || k <= 0) { on = false; return; }
-      if (!a) { a = new THREE.WebGLRenderTarget(N, N, o); b = new THREE.WebGLRenderTarget(N, N, o); for (const t of [a, b]) { renderer.setRenderTarget(t); renderer.clear(); } renderer.setRenderTarget(null); }
-      if (!on) { on = true; at = 0; }
-      if ((own -= dt) < 0) { own = 0.35 + Math.random() * 0.9; for (let i = 0; i < 8; i++) { const x = box.x + Math.random() * W, z = box.y + Math.random() * D; if (wet(x, z)) { drop(x, z, 0.16 + Math.random() * 0.12, 0.012 + Math.random() * 0.02); break; } } }   // a leaf, an insect, a breath of wind
-      if (foot) { const go = Math.hypot(foot[0] - lx, foot[1] - lz); if (go > 0.16) { drop(foot[0], foot[1], 0.3, Math.min(0.07, go * 0.16)); lx = foot[0]; lz = foot[1]; } }
-      at = Math.min(at + dt, 3 / 60);
-      while (at >= 1 / 60) { at -= 1 / 60; for (let i = 0; i < M; i++) { const d = wait.shift(); d ? drops[i].set(...d) : drops[i].set(0, 0, 1, 0); } step.uniforms.t.value = a.texture; draw(step, b); [a, b] = [b, a]; }
-      renderer.setRenderTarget(null); RINGS.rTex.value = a.texture;
-    } };
-}
-// for the water's own shaders (light.js): how the surface leans, and how the rings gather light on the floor below
-export const RING_GLSL = `
-  uniform sampler2D rTex; uniform vec4 rBox; uniform float rK;
-  vec3 rLean( vec2 p ) {
-    if ( rK <= 0.0 ) return vec3( 0.0 ); vec2 u = ( p - rBox.xy ) * rBox.zw, e = vec2( 1.0 / 384.0, 0.0 );
-    float a = textureLod( rTex, u + e.xy, 0.0 ).r, b = textureLod( rTex, u - e.xy, 0.0 ).r, c = textureLod( rTex, u + e.yx, 0.0 ).r, d = textureLod( rTex, u - e.yx, 0.0 ).r, h = textureLod( rTex, u, 0.0 ).r;
-    return rK * vec3( ( a - b ) * rBox.z * 192.0, ( c - d ) * rBox.w * 192.0, ( 4.0 * h - a - b - c - d ) );
-  }`;
 
 // ---- A polished floor ----
 // Mirrors the room by the same picture the pools use (fx.js), laid on softly: the more so, the flatter one looks along it.
