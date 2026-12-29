@@ -7,7 +7,8 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { Decals } from "./decal.js?v=5";
 import { fine, boxed } from "./finish.js?v=5";
-import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=6";
+import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=7";
+import { readModels, gather, dressModels, gymFile } from "./gymkit.js?v=2";
 
 // points read on the sheet's two halves, in metres from the middle of the tower's plan
 const N = (x, y) => [x * 0.012708 - 13.677, y * 0.012708 - 16.421], S = (x, y) => [x * 0.012061 - 13.677, y * 0.012061 + 3.478], n = 0.012708, s = 0.012061;
@@ -142,12 +143,21 @@ export function buildClub({ ring, cut, glows, small, leaf }) {
   // ---- the gym ----
   const put = (f, x, y, rot, make) => k.at(...f(x, y), rot, make);
   for (const [a, b, y] of [[58, 491, 0.08], [579, 1182, 0.08], [491, 579, DOOR + 0.01]]) k.wall("wood", S(a, 165.6), S(b, 165.6), y, TOP - 0.02, 2.4, 2.4);   // timber panels on the north wall
-  for (const x of [345, 459, 573, 685, 840]) put(S, x, x === 840 ? 805 : 895 - (x - 345) * 0.185, 0, () => F.treadmill(k));
-  for (const y of [543, 621]) put(S, 155, y, -PI / 2, () => F.bike(k)); for (const y of [712, 790]) put(S, 162, y, -PI / 2, () => F.cross(k));
-  for (const x of [611, 710]) put(S, x, 240, 0, () => F.bench(k));
-  for (const y of [308, 448]) put(S, 913, y, PI / 2, () => F.press(k));
-  for (const y of [256, 324, 390]) put(S, 1153, y, -PI / 2, () => F.stand(k)); for (const y of [510, 647]) put(S, 1152, y, -PI / 2, () => F.rack(k, 1.4));
-  put(S, 978, 650, 0, () => F.rig(k, 1.29, 1.9));
+  // The machines stand here twice: drawn simply (in `far`), for the view from afar and until the models have come, and as real
+  // models (`near`, gymkit.js), one line each: name, where on the sheet, the turn, then its place, size and turn within that.
+  const far = new Kit(k.map), near = [], ONE = [1, 1, 1], stands = (x, y, rot, make, parts) => { const [X, Z] = S(x, y), s = Math.sin(rot), c = Math.cos(rot); far.at(X, Z, rot, make); for (const [name, a = 0, h = 0, b = 0, r = 0, size = ONE, tilt = 0] of parts) near.push([name, X + a * c + b * s, h + 0.013, Z - a * s + b * c, rot + r, size, tilt]); };
+  const plates = (y, z, l) => [-1, 1].flatMap((e) => l.map(([x, d, t]) => ["plate", e * x, y, z, 0, [t, d, d]]));
+  for (const x of [345, 459, 573, 685, 840]) stands(x, x === 840 ? 805 : 895 - (x - 345) * 0.185, 0, () => F.treadmill(far), [["treadmill"]]);
+  for (const y of [543, 621]) stands(155, y, -PI / 2, () => F.bike(far), [["bike"]]); for (const y of [712, 790]) stands(162, y, -PI / 2, () => F.cross(far), [["cross"]]);
+  for (const x of [611, 710]) stands(x, 240, 0, () => F.bench(far), [["bench"]]);
+  // a bench press: a cage round the flat bench, its bar on the hooks above the head; two sizes of plate at each end
+  for (const y of [308, 448]) stands(913, y, PI / 2, () => { F.press(far); far.block(0, 0.5, 1.2, 1.3); }, [["cage", 0, 0, 0.51, PI], ["benchflat", 0, 0, 0.72], ["bar", 0, 1.014, 0.07], ...plates(1.014, 0.07, [[0.628, 0.45, 0.048], [0.678, 0.45, 0.048], [0.72, 0.32, 0.034]])]);
+  for (const y of [256, 390]) stands(1153, y, -PI / 2, () => F.stand(far), [["tree"], ...plates(0.32, 0, [0.075, 0.123, 0.171].map((x) => [x, 0.42, 0.044])), ...plates(0.74, 0, [0.075, 0.123, 0.171].map((x) => [x, 0.3, 0.044]))]);
+  stands(1153, 324, -PI / 2, () => F.stand(far), [["shelf"], ["kettle", -0.11, 0.15, 0, 0.5], ["kettle", 0.1, 0.15, 0.02, -0.4, [0.92, 0.92, 0.92]], ["ball", -0.1, 0.51, 0, 0.7, [0.88, 0.88, 0.88]], ["ball", 0.12, 0.51, 0.02, 2.2, [0.62, 0.62, 0.62]], ["towel", 0, 0.84, 0, 0, [0.95, 0.8, 0.9]]]);
+  for (const y of [510, 647]) stands(1152, y, -PI / 2, () => F.rack(far, 1.4), [["rack", 0, 0, 0.02]]);
+  // two towers of cables where the sheet draws the multi-gym, open to the floor
+  stands(978, 650, 0, () => { const n = far.blocks.length; F.rig(far, 1.29, 1.9); far.blocks.length = n; far.block(0, 0, 0.85, 1.92); }, [["cable", 0, 0, 0, -PI / 2]]);
+  { const [x, z] = rect(S, [285, 292, 402, 329]); near.push(["towel", x, 1.13, z, 0.08, [1, 0.8, 1], 0]); }   // on the desk's ledge
   { // the desk by the door: an L of timber with a stone front
     const [a, b, c, d] = rect(S, [249, 254, 402, 329]), [e, f, , h] = rect(S, [361, 190, 402, 254]); for (const r of [[a, b, c, d], [e, f, c, h]]) blockOf(r);
     k.box((a + c) / 2, 0, d - 0.06, c - a, 1.08, 0.12, "#83634b", { m: "timber" }); k.box((a + c) / 2, 0.16, d + 0.005, c - a - 0.5, 0.78, 0.02, "#b9b6b0", { m: "satin" }); k.box((a + c) / 2, 1.08, d - 0.16, c - a + 0.06, 0.05, 0.36, "#4b2c21", { m: "satin" }); k.box((a + c) / 2, 0.7, (b + d) / 2, c - a, 0.05, d - b, "#83634b", { m: "timber" }); k.box((e + c) / 2, 0.7, (f + h) / 2, c - e, 0.05, h - f, "#83634b", { m: "timber" }); k.box(c - 0.03, 0, (f + d) / 2, 0.06, 0.7, d - f, "#83634b", { m: "timber" }); k.box(a + 0.03, 0, (b + d) / 2, 0.06, 0.7, d - b, "#83634b", { m: "timber" }); k.shade((a + c) / 2, (b + d) / 2, c - a + 0.5, d - b + 0.6, 0.6);
@@ -156,7 +166,12 @@ export function buildClub({ ring, cut, glows, small, leaf }) {
     const r = rnd(77); for (const v of [WS.k[2], WS.k[3]]) { const [a, b, c, d] = rect(S, v), cx = (a + c) / 2, cz = (b + d) / 2; for (let i = 0, m = small ? 150 : 330; i < m; i++) { const e = i % 4, u = r() - 0.5, x = e < 2 ? cx + u * (c - a) : e === 2 ? a - 0.05 : c + 0.05, z = e < 2 ? (e ? d + 0.05 : b - 0.05) : cz + u * (d - b); k.card("leaves", x, 0.25 + r() * (TOP - 0.4), z, 0.19 + r() * 0.13, e < 2 ? (e ? 0 : PI) + (r() - 0.5) : (e === 2 ? -PI / 2 : PI / 2) + (r() - 0.5), -0.5 + r() * 0.5, ["#6f8f4a", "#4f7538", "#839c58", "#40602f"][i % 4], [[0, 0.5, 0.5], [0.5, 0.5, 0.5], [0, 0, 0.5]][i % 3]); } } }
   // mats, kettlebells and rollers on the open floor
   for (const [x, y, c] of [[560, 470, "#77707e"], [500, 560, "#5c6d7a"]]) { const [a, b] = S(x, y); k.soft(a, 0.013, b, 0.62, 0.018, 1.8, c, { r: 0.008, rot: PI / 2 }); }
-  for (const [x, y, r] of [[612, 520, 0.11], [630, 545, 0.09]]) { const [a, b] = S(x, y); k.ball(a, r + 0.012, b, r, "#2a2c2f", { m: "satin" }); k.hoop(a, r * 2.1, b, r * 0.55, 0.014, "#c4c7c9", { tilt: PI / 2, seg: 16 }); }
+  for (const [x, y, r] of [[612, 520, 0.11], [630, 545, 0.09]]) { const [a, b] = S(x, y), q = r / 0.11; far.ball(a, r + 0.012, b, r, "#2a2c2f", { m: "satin" }); far.hoop(a, r * 2.1, b, r * 0.55, 0.014, "#2a2c2f", { tilt: PI / 2, seg: 16 }); near.push(["kettle", a, 0.012, b, x, [q, q, q], 0]); }
+  // the same for the club's other rooms; a laptop stands at a height h, a and b metres along and across from the point given
+  const real = (x, y, rot, make, parts) => { const [X, Z] = N(x, y), s = Math.sin(rot), c = Math.cos(rot); far.at(X, Z, rot, make); for (const [name, a = 0, h = 0, b = 0, r = 0, size = ONE] of parts) near.push([name, X + a * c + b * s, h + 0.006, Z - a * s + b * c, rot + r, size, 0]); };
+  const laptop = (x, y, rot, h, a = 0, b = 0) => real(x, y, rot, () => far.at(a, b, 0, () => F.laptop(far), h), [["laptop", a, h - 0.006, b]]);
+  const lockers = (x, y, rot, w, n, d, bays) => real(x, y, rot, () => F.lockers(far, w, n, d), Array.from({ length: bays }, (_, i) => ["locker", -w / 2 + ((i + 0.5) * w) / bays, 0, 0, 0, [w / bays / 1.14, 1.08, d / 0.515]]));
+  for (const [x, y, r] of [[436, 470, 0.06], [455, 476, -0.05]]) { const [a, b] = S(x, y); near.push(["mat", a, 0.012, b, PI / 2 + r, ONE, 0]); }
 
   // ---- the playground: the round seat in four parts, on a soft floor (the painted wall and the cushions are indicative) ----
   put(S, 1857, 365, 0, () => { const g = [0.38, 1.84, 3.53, 4.98]; g.forEach((a, i) => F.curved(k, 0.83, 1.34, a + 0.05, (g[i + 1] ?? g[0] + 2 * PI) - 0.05, ["#efdcae", "#e9cf94", "#efdcae", "#e9cf94"][i], { back: 0 })); k.shade(0, 0, 3.4, 3.4, 0.35); for (const [x, z, c] of [[0.25, 0.1, "#b9432c"], [-0.3, 0.25, "#4f7f94"], [0.02, -0.35, "#7f9a55"]]) k.soft(x, 0.014, z, 0.42, 0.14, 0.42, c, { r: 0.06, rot: x * 3 }); });
@@ -166,15 +181,15 @@ export function buildClub({ ring, cut, glows, small, leaf }) {
   const RUST = "#a06a50", SAND = "#c9bfae", MOSS = "#7c7f68";
   for (const [x, y, c] of [[847, 163, RUST], [1043, 163, MOSS], [1235, 161, RUST]]) { put(N, x, 143, 0, () => F.curved(k, 0.76, 1.17, PI / 2 + 0.02, PI * 1.5 - 0.02, c, { back: 0.72 })); put(N, x, y, 0, () => F.round(k, 0.4, 0.72)); }
   for (const [x, y, t] of [[790, 222, 847], [880, 222, 847], [994, 222, 1043], [1083, 222, 1043], [1198, 215, 1235], [1292, 215, 1235]]) put(N, x, y, PI + (x < t ? -0.55 : 0.55), () => F.armchair(k, SAND));
-  for (const x of [850.5, 1089]) { put(N, x, 499, PI / 2, () => F.table(k, 3.4, 1.05)); for (const y of [397, 464, 535, 597]) for (const e of [-1, 1]) put(N, x + e * 52, y, -e * PI / 2, () => F.task(k)); [430, 565].forEach((y, i) => put(N, x + (i ? 18 : -18), y, i ? PI / 2 : -PI / 2, () => k.at(0, 0, PI, () => F.laptop(k), 0.745))); }
-  { const [a, b, c, d] = rect(N, [1395, 61, 2048, 107]); k.box((a + c) / 2, 0.98, (b + d) / 2, c - a, 0.06, d - b, "#83634b", { m: "timber" }); for (let i = 0; i <= 5; i++) k.box(a + 0.1 + ((c - a - 0.2) * i) / 5, 0, (b + d) / 2, 0.05, 0.98, d - b - 0.12, "#2b211b", { m: "metal" }); blockOf([a, b, c, d]); k.shade((a + c) / 2, (b + d) / 2, c - a, 1, 0.4); [1470, 1625, 1805, 1960].forEach((x) => put(N, x, 84, PI, () => F.laptop(k))); }   // the counter along the north glass
+  for (const x of [850.5, 1089]) { put(N, x, 499, PI / 2, () => F.table(k, 3.4, 1.05)); for (const y of [397, 464, 535, 597]) for (const e of [-1, 1]) put(N, x + e * 52, y, -e * PI / 2, () => F.task(k)); [430, 565].forEach((y, i) => laptop(x + (i ? 18 : -18), y, i ? PI / 2 : -PI / 2, 0.745)); }
+  { const [a, b, c, d] = rect(N, [1395, 61, 2048, 107]); k.box((a + c) / 2, 0.98, (b + d) / 2, c - a, 0.06, d - b, "#83634b", { m: "timber" }); for (let i = 0; i <= 5; i++) k.box(a + 0.1 + ((c - a - 0.2) * i) / 5, 0, (b + d) / 2, 0.05, 0.98, d - b - 0.12, "#2b211b", { m: "metal" }); blockOf([a, b, c, d]); k.shade((a + c) / 2, (b + d) / 2, c - a, 1, 0.4); [1470, 1625, 1805, 1960].forEach((x) => laptop(x, 84, 0, 1.04)); }   // the counter along the north glass
   { const list = [1431, 1492, 1565, 1625, 1691, 1746, 1805, 1863, 1937, 1998]; for (const x of list) put(N, x, 138, PI, () => { F.stool(k, 0.72, RUST); k.soft(0, 0.76, -0.16, 0.36, 0.22, 0.04, RUST, { r: 0.018 }); }); }
   for (const [x, y, a0] of [[1471, 403, 0.75], [1729, 340, 0.45]]) put(N, x, y, a0, () => { F.round(k, 0.4, 0.42); F.curved(k, 0.6, 1.0, 0.5 + PI / 2 - 0.35, 0.5 + PI * 1.5 - 0.95, MOSS); F.curved(k, 0.6, 1.0, 0.5 + PI * 1.5 - 0.35, 0.5 + PI * 2.5 - 0.95, SAND); });
   for (const [x, y, r] of [[1912, 268, PI / 2 + 0.3], [1896, 453, PI / 2 - 0.2], [1700, 612, PI - 0.5], [1808, 612, PI + 0.5]]) put(N, x, y, r, () => F.armchair(k, RUST));
   for (const [x, y] of [[1997, 286], [2012, 491], [1934, 531], [1753, 569]]) put(N, x, y, 0, () => F.round(k, 0.25, 0.42));
   for (const y of [262, 477]) put(N, 2073, y, -PI / 2, () => F.sofa(k, 1.8, SAND)); put(N, 1971, 587, PI, () => F.sofa(k, 1.8, SAND));
   { const [a, b] = N(1659, 652), [c] = N(2040, 652); for (let x = a + 0.05; x < c; x += 0.255) k.box(x, 0, b - 0.045, 0.1, TOP - 0.1, 0.08, "#7d5f49", { m: "timber" }); }   // the upright timbers drawn on the wall of the games room
-  put(N, 295, 260, 0, () => { F.table(k, 1.7, 1.08); k.at(0.2, 0.1, 0, () => F.laptop(k), 0.745); }); for (const [x, y, r] of [[267, 205, 0], [326, 205, 0], [267, 315, PI], [326, 315, PI], [216, 260, PI / 2], [377, 260, -PI / 2]]) put(N, x, y, r, () => F.chair(k));
+  put(N, 295, 260, 0, () => { F.table(k, 1.7, 1.08); }); laptop(295, 260, 0, 0.745, 0.2, 0.1); for (const [x, y, r] of [[267, 205, 0], [326, 205, 0], [267, 315, PI], [326, 315, PI], [216, 260, PI / 2], [377, 260, -PI / 2]]) put(N, x, y, r, () => F.chair(k));
   put(N, 533, 188, PI / 2, () => F.table(k, 1.7, 1.08)); for (const [x, y, r] of [[533, 107, 0], [533, 269, PI], [476, 157, PI / 2], [476, 216, PI / 2], [590, 157, -PI / 2], [590, 216, -PI / 2]]) put(N, x, y, r, () => F.chair(k));
   for (const [x, y, r] of [[192, 418, 0.35], [305, 437, -0.4], [415, 425, 0.3], [535, 434, -0.35]]) put(N, x, y, r, () => F.armchair(k, RUST)); for (const x of [253, 466]) put(N, x, 519, 0, () => F.round(k, 0.4, 0.42));
   put(N, 221, 598, PI, () => F.sofa(k, 2.4, SAND, { d: 0.68, arm: 0 })); put(N, 154, 548, PI / 2, () => F.sofa(k, 1.1, SAND, { d: 0.68, arm: 0, pillows: [RUST] })); put(N, 491, 598, PI, () => F.sofa(k, 3.35, SAND, { d: 0.68, arm: 0 })); put(N, 596, 548, -PI / 2, () => F.sofa(k, 1.1, SAND, { d: 0.68, arm: 0, pillows: [MOSS] }));
@@ -191,7 +206,7 @@ export function buildClub({ ring, cut, glows, small, leaf }) {
   // ---- changing rooms and WCs ----
   for (const y of [1080, 1175]) put(N, 296, y, -PI / 2, () => F.shower(k)); put(N, 126, 1034, 0, () => F.shower(k)); put(N, 265, 1034, 0, () => F.shower(k)); for (const x of [462, 532, 603]) put(N, x, 1034, 0, () => F.shower(k));
   put(N, 262, 1274, -PI / 2, () => F.wc(k)); put(N, 462, 1239, PI / 2, () => F.wc(k)); for (const x of [205, 265]) put(N, x, 1345, 0, () => F.basin(k)); for (const x of [457, 509]) put(N, x, 1311, 0, () => F.basin(k));
-  put(N, 532, 1563, PI, () => F.lockers(k, 2.7, 8)); put(N, 281, 1599, -PI / 2, () => F.lockers(k, 2.7, 8)); put(N, 100, 1660, PI / 2, () => F.lockers(k, 1.1, 4, 0.4));
+  lockers(532, 1563, PI, 2.7, 8, 0.45, 3); lockers(281, 1599, -PI / 2, 2.7, 8, 0.45, 3); lockers(100, 1660, PI / 2, 1.1, 4, 0.4, 1);
   { const [a, b] = N(200, 1590); k.at(a, b, PI / 2, () => { k.box(0, 0.4, 0, 1.5, 0.05, 0.36, "#83634b", { m: "timber" }); for (const e of [-0.6, 0.6]) k.box(e, 0, 0, 0.06, 0.4, 0.3, "#2b211b", { m: "metal" }); k.block(0, 0, 1.5, 0.36); }); }
   for (const y of [1293, 1361]) put(N, 1695, y, PI / 2, () => F.basin(k, 0.8)); for (const x of [1712, 1784, 1874, 2010, 2084]) put(N, x, 1576, PI, () => F.wc(k)); for (const x of [2009, 2077]) put(N, x, 1292, 0, () => F.basin(k, 0.8)); put(N, 1942, 1467, -PI / 2, () => F.basin(k, 0.5));
   for (const x of [1748, 2047]) { const [a, b] = N(x, 1562); k.box(a, 0.15, b, 0.03, 1.95, 1.15, "#83634b", { m: "timber" }); k.block(a, b, 0.05, 1.15); }
@@ -199,7 +214,7 @@ export function buildClub({ ring, cut, glows, small, leaf }) {
   // ---- the games room: the long low unit round two walls, the screen on the east side (the seats and games are indicative) ----
   { const [a, b, c, d] = rect(N, [1927, 683, 2093, 711]), [e, , f, h] = rect(N, [2060, 711, 2093, 1099]); for (const r of [[a, b, c, d], [e, d, f, h]]) { blockOf(r); k.box((r[0] + r[2]) / 2, 0.08, (r[1] + r[3]) / 2, r[2] - r[0], 0.4, r[3] - r[1], "#6f5542", { m: "timber" }); k.box((r[0] + r[2]) / 2, 0.48, (r[1] + r[3]) / 2, r[2] - r[0] + 0.03, 0.035, r[3] - r[1] + 0.03, "#2b211b", { m: "satin" }); k.box((r[0] + r[2]) / 2, 0.05, (r[1] + r[3]) / 2, r[2] - r[0] - 0.05, 0.02, r[3] - r[1] - 0.05, "#ffb869", { m: "glow" }); } }
   put(N, 2106, 1017, -PI / 2, () => F.tv(k, 1.5, 0.6)); { const [a, b] = N(2077, 1017); k.box(a, 0.515, b, 0.2, 0.06, 0.3, "#1d1e20", { m: "satin" }); k.box(a + 0.1, 0.515, b + 0.6, 0.12, 0.3, 0.16, "#1d1e20", { m: "satin" }); }
-  for (const [x, y, c, r] of [[1955, 985, RUST, 1.4], [1965, 1062, "#5c6d7a", 1.75]]) put(N, x, y, r, () => { k.soft(0, 0.01, 0, 0.86, 0.34, 0.86, c, { r: 0.16 }); k.soft(0, 0.18, -0.3, 0.74, 0.5, 0.34, c, { r: 0.16, tilt: -0.35 }); k.block(0, 0, 0.8, 0.8); k.shade(0, 0, 1.15, 1.15, 0.6); });
+  for (const [x, y, c, r] of [[1955, 985, RUST, 1.4], [1965, 1062, "#5c6d7a", 1.75]]) real(x, y, r, () => { far.soft(0, 0.01, 0, 0.86, 0.34, 0.86, c, { r: 0.16 }); far.soft(0, 0.18, -0.3, 0.74, 0.5, 0.34, c, { r: 0.16, tilt: -0.35 }); far.block(0, 0, 0.8, 0.8); far.shade(0, 0, 1.15, 1.15, 0.6); }, [["beanbag", 0, 0.004, 0, 0, [0.92, 0.92, 0.92]]]);
   k.wall("wood", N(1832.6, 1098), N(1832.6, 787), 0.08, LOW, 2.4, 2.4);
 
   // ---- lined walls ----
@@ -220,11 +235,22 @@ export function buildClub({ ring, cut, glows, small, leaf }) {
     put("gully", N(262, 985), 0.02, {}); put("gully", N(258, 770), 0.024, {}); put("splashA", N(190, 985), 0.021, { rot: 0.8, k: 0.62 }); put("splashB", N(262, 935), 0.021, { rot: 2, k: 0.5 }); put("feet", N(330, 960), 0.021, { rot: -1.45, a: 0.9 }); put("ring", N(528, 806), 0.026, { rot: 1 });
     for (const { m, n } of outs) { const w = Math.atan2(-n[0], -n[1]); s.add("exit", m[0] - n[0] * 0.09, 2.6, m[1] - n[1] * 0.09, { way: w }); }
     s.build(std, group, { map: k.map }); }
+  k.blocks.push(...far.blocks); k.shades.push(...far.shades); far.shades = [];
   k.build(mats, group);
+  const drawn = new THREE.Group(); far.build(mats, drawn); group.add(drawn);
+  // the real models: asked for when a visitor comes near, shown once the graphics card has them ready; prepare(what) hands them to it
+  let gear = null; const load = (prepare) => { traced.load(); if (gear) return; gear = new THREE.Group(); gear.visible = false; gear.ready = false;
+    (async () => {
+      const H = await readModels(gymFile(small)), names = [...new Set(near.flatMap(([m]) => H.models[m].map((g) => g.m)))], mat = await dressModels(H, std, small, names);
+      for (const [m, g] of await gather(H, near, k.map)) { mat[m].name = "gym:" + m; const o = new THREE.Mesh(g, mat[m]); o.name = "gym:" + m; o.receiveShadow = true; gear.add(o); }
+      group.add(gear); prepare?.(gear); setTimeout(() => (gear.ready = true), small ? 900 : 500);
+    })().catch(() => {});   // nothing lost: the simple ones stay
+  };
+  const show = (d) => { if (!gear?.ready) return; gear.visible = d < (gear.visible ? 46 : 42); drawn.visible = !gear.visible; };
   for (const m of group.children) if (m.name === "frame") m.castShadow = true;
 
   // ---- on foot ----
   const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
   const indoors = (x, z) => inside(ring, x, z), porch = (x, z) => outs.some(({ m, u, n: o, w }) => { const X = x - m[0], Z = z - m[1], a = Math.abs(X * u[0] + Z * u[1]), b = X * o[0] + Z * o[1]; return b > -0.4 && b < 3.6 && a < w / 2 + 0.2; });
-  return { group, cap, load: traced.load, blocks: k.blocks, indoors, has: (x, z) => indoors(x, z) || porch(x, z), outs, size: [...k.lists].map(([a, L]) => [a, L.i.length / 3]) };
+  return { group, cap, load, show, blocks: k.blocks, indoors, has: (x, z) => indoors(x, z) || porch(x, z), outs, size: [...k.lists].map(([a, L]) => [a, L.i.length / 3]) };
 }

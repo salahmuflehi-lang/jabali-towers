@@ -1,9 +1,9 @@
 // Jabali Towers: page logic. Scroll position drives the film: the photoreal one in photo.js, or the 3D model in scene.js.
 import { createScene, TOWERS } from "./scene.js?v=2";
 import { createPhoto } from "./photo.js?v=2";
-import { createSection } from "./section.js?v=117";
+import { createSection } from "./section.js?v=120";
 import { LANGS, FONTS, MORE } from "./lang.js?v=22";
-import { REAL } from "./real360.js?v=39";
+import { REAL } from "./real360.js?v=40";
 import { PLAN_INDEX } from "./plan-index.js?v=2";
 import { sound } from "./sound.js?v=3";
 

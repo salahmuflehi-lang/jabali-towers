@@ -7,7 +7,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { Decals } from "./decal.js?v=5";
 import { fine, boxed } from "./finish.js?v=5";
-import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=6";
+import { Kit, F, dress, lightPlan, tracedLight } from "./kit.js?v=7";
 import { polished, translucent } from "./optics.js?v=2";
 
 const P = (x, y) => [x * 0.019739 - 37.429, y * 0.019728 - 8.523], m = 0.01973, PI = Math.PI;   // a point of the sheet, in metres of the site

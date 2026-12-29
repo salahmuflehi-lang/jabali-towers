@@ -19,6 +19,7 @@
 // What stays this site's own, and indicative: where a shower stands in its bathroom (the plans draw none), which
 // wardrobes are the timber ones, the curtains and ceiling lights, the lifts and lobbies, and the things added to make
 // the rooms feel lived in (pictures on the walls, plants, the printed cloth, and what lies on the tables).
+import { backOf, flush } from "./counters.js?v=1";
 import * as THREE from "./vendor/three.module.min.js";
 import { fine, boxed } from "./finish.js?v=5";
 import { pane, tvLook } from "./tvpic.js?v=1";
@@ -1064,6 +1065,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     }
     return best;
   };
+  const turns = new Map(), turnOf = (i) => { if (!turns.has(i)) turns.set(i, backOf(L.pieces, i, inWall)); return turns.get(i); };
   const one = ([kind, x, z, w, d, back0, extra0], index) => {
     if (!make[kind]) return;
     if (kind === "side" || kind === "low") {
@@ -1090,9 +1092,7 @@ export function* fitOutSteps({ L, clipped, WH, CUT_AT }) {
     if (kind === "wardrobe" && L.pieces.some(([k, ox, oz, , , ob]) => k === "tv" && Math.hypot(ox - x, oz - z) < 3.3 && [1, -1].some((sd) => { const [fx, fz] = FRONT[ob]; return ((x - ox) * fx + (z - oz) * fz) * sd > 0 && seat(ox, oz, fx * sd, fz * sd) === "bed"; }))) extra = "oak";
     let back = back0, wall = false;
     if (kind === "counter") {   // a kitchen run backs onto the wall behind it; an island has none
-      const hits = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dz]) => inWall(x + dx * (w / 2 + 0.15), z + dz * (d / 2 + 0.15)));
-      const order = w >= d ? [0, 2, 1, 3] : [1, 3, 0, 2], found = back0 ? back0 : order.find((k) => hits[k] && !hits[(k + 2) % 4]) ?? order.find((k) => hits[k]);
-      wall = found !== undefined; back = wall ? found : order[0];
+      ({ back, wall } = turnOf(index)); [x, z, w, d] = flush(L.pieces, index, turnOf);
       // The square unit at the end of a run, as the plans draw the fridge, is built tall: one in each kitchen, where the
       // floor in front of it is open. The designer's kitchens have tall units; which unit it is here is indicative.
       if (wall && !extra && Math.min(w, d) >= 0.5 && Math.max(w, d) <= 0.7 && !fridges.some(([a, c2]) => Math.hypot(a - x, c2 - z) < 3.4)) {

@@ -3,7 +3,6 @@
 // WHO: x, z in metres as in podium.js. `fig` names a figure of the atlas; `path` is walked there and back; `sway` is how much one who stands moves.
 export const WHO = {
   plaza: [
-    { fig: "swinger", swing: 0, child: true },
     { fig: "walkA", path: [[11.5, 6.2], [20, 5.6], [29, 6.4]], speed: 1.25 },
     { fig: "walkB", path: [[25, 21.6], [15.4, 21.2]], speed: 1.15, from: 0.5 },
     { fig: "walkD", path: [[24.3, 10], [24, 14], [22.6, 19.8]], speed: 1.05, from: 0.3 },

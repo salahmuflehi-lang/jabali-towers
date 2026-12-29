@@ -7,7 +7,7 @@
 import * as THREE from "./vendor/three.module.min.js";
 import { flakes } from "./optics.js?v=2";
 import { canvasTex } from "./scene.js?v=2";
-import { WHO, SHEET, FIGURES } from "./people.js?v=7";
+import { WHO, SHEET, FIGURES } from "./people.js?v=8";
 
 const V = THREE.Vector3;
 // pieces welded into one geometry: [geometry, colour] each; the colour goes on its corners

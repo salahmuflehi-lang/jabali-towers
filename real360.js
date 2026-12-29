@@ -86,7 +86,7 @@ REAL.deck = [
 REAL.plaza = [
   { id: "gf-court", name: "rCourt", pos: [20, 31.2], yaw: -1.292, out: true },
   { id: "gf-play", name: "rPlay", pos: [26.5, 11], yaw: -2.007, out: true },
-  { id: "gf-swing", name: "rSwing", pos: [12.2, 16.4], yaw: 0.821, out: true, link: "plaza:lobby" },
+  { id: "gf-swing", name: "rPlay", pos: [12.2, 16.4], yaw: 0.821, out: true, link: "plaza:lobby" },
   { id: "gf-benches", name: "rBench", pos: [30.5, 8.5], yaw: -1.961, out: true },
 ];
 

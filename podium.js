@@ -5,7 +5,7 @@
 // The look (pale stone, orange frame, ribbed wall, red lattice, terracotta shops) follows the project's own pictures.
 // Window spacing, planting, furniture and the pergolas are indicative.
 import { Herd, growTree, growShrub } from "./grow.js?v=1";
-import { buildLobby, FRONT_DOOR } from "./lobby.js?v=11";
+import { buildLobby, FRONT_DOOR } from "./lobby.js?v=12";
 import * as THREE from "./vendor/three.module.min.js";
 import { canvasTex } from "./scene.js?v=2";
 import { OUT } from "./signs.js?v=1";
@@ -15,6 +15,7 @@ import { heightOf, relief, finely, hummocks, lawnBlades } from "./fx.js?v=6";
 import { Decals } from "./decal.js?v=5";
 import { fine, boxed } from "./finish.js?v=5";
 import { skin } from "./facade.js?v=6";
+import { buildOutdoor, PLAY } from "./outkit.js?v=1";
 import { panes, roomGlass, clearGlass } from "./shopfront.js?v=3";
 
 // Positions are read off the sheets and turned into metres: x east, z south, with the origin between the towers.
@@ -111,6 +112,8 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   const add = (geo, mat, y) => { const m = lit(new THREE.Mesh(geo, mat)); if (y !== undefined) m.position.y = y; group.add(m); return m; };
   const lists = new Map(), BOX = new THREE.BoxGeometry(1, 1, 1);
   const put = (key, x, y, z, w, h, d, rot = 0, tilt = 0, roll = 0) => { if (!lists.has(key)) lists.set(key, []); lists.get(key).push([x, y, z, w, h, d, rot, tilt, roll]); };   // y is the underside
+  // what stands here as a real model once it has come (outkit.js), and the simple shapes that keep its place until then and from far off
+  const real = [], plainly = (key, ...v) => put(key + "/far", ...v), simple = [];
   const warm = (g, night, x, y, w, h, rr) => {   // a pane of glass, with a lit room behind it
     const f = g.createLinearGradient(0, y, 0, y + h);
     if (night) { const on = 0.35 + rr() * 0.65; f.addColorStop(0, `rgba(255,214,150,${on})`); f.addColorStop(1, `rgba(236,150,74,${on})`); } else { f.addColorStop(0, "#7d929c"); f.addColorStop(0.45, "#3f4e57"); f.addColorStop(1, "#564a3f"); }
@@ -400,7 +403,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     const w = new THREE.Mesh(finely(plate(POOL), small ? 0.34 : 0.13), top = waterTop(new THREE.MeshStandardMaterial({ color: "#2fb6bd", roughness: 0.05, metalness: 0.25, envMapIntensity: 1.1, transparent: true, opacity: 0.2, depthWrite: false, clippingPlanes: ribs.clippingPlanes }), wetTime, flow, wet)); w.position.y = WATER; w.userData.sheet = true; group.add(w);
     // the timber grille round the water
     for (const [a, b, n, sx, sz] of [[px - 0.1, pz, Math.round((qz - pz) / 0.07), 0, 1], [qx + 0.1, pz, Math.round((qz - pz) / 0.07), 0, 1], [px - 0.2, pz - 0.1, Math.round((qx - px + 0.4) / 0.07), 1, 0], [px - 0.2, qz + 0.1, Math.round((qx - px + 0.4) / 0.07), 1, 0]]) {
-      const l = n * 0.07; put("dark", a + (sx * l) / 2, 17.62, b + (sz * l) / 2, sx ? l : 0.2, 0.04, sz ? l : 0.2);
+      const l = n * 0.07; put("dark", a + (sx * l) / 2, 17.62, b + (sz * l) / 2, sx ? l : 0.19, 0.04, sz ? l : 0.19);   // half a centimetre back from the tiles: in one plane with them, the two flickered as a black line
       for (let i = 0; i < n; i++) put("timber", a + sx * (i + 0.5) * 0.07, 17.67, b + sz * (i + 0.5) * 0.07, sx ? 0.045 : 0.19, 0.035, sz ? 0.045 : 0.19);
     }
   }
@@ -450,7 +453,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   block(OUT.board.x, OUT.board.z, 0.5, 0.3);                                                      // the board that points the way (signs.js)
   for (const p of [BOX2]) block((p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2, p[2][0] - p[0][0], p[2][1] - p[0][1]);
   // umbrellas, loungers and two pergolas
-  const lounger = (x, y, z, rot) => { const s = Math.sin(rot), c = Math.cos(rot); put("white", x + s * 0.3, y + 0.26, z + c * 0.3, 0.66, 0.13, 1.3, rot); put("white", x - s * 0.6, y + 0.43, z - c * 0.6, 0.66, 0.12, 0.72, rot, 0.6); put("orange", x - s * 0.42, y + 0.4, z - c * 0.42, 0.46, 0.12, 0.28, rot, 0.6); put("blue", x + s * 0.72, y + 0.38, z + c * 0.72, 0.68, 0.025, 0.34, rot); put("timber", x, y + 0.19, z, 0.7, 0.07, 1.9, rot); for (const k of [-0.7, 0.7]) put("timber", x + s * k, y, z + c * k, 0.62, 0.2, 0.07, rot); block(x, z, 0.75, 1.9, rot); };
+  const lounger = (x, y, z, rot) => { const s = Math.sin(rot), c = Math.cos(rot); plainly("white", x + s * 0.3, y + 0.26, z + c * 0.3, 0.66, 0.13, 1.3, rot); plainly("white", x - s * 0.6, y + 0.43, z - c * 0.6, 0.66, 0.12, 0.72, rot, 0.6); plainly("orange", x - s * 0.42, y + 0.4, z - c * 0.42, 0.46, 0.12, 0.28, rot, 0.6); plainly("blue", x + s * 0.72, y + 0.38, z + c * 0.72, 0.68, 0.025, 0.34, rot); plainly("timber", x, y + 0.19, z, 0.7, 0.07, 1.9, rot); for (const k of [-0.7, 0.7]) plainly("timber", x + s * k, y, z + c * k, 0.62, 0.2, 0.07, rot); real.push(["sunbed", x, y, z, rot]); block(x, z, 0.75, 1.9, rot); };
   const shades = [], reds = [], discs = [];
   // round the infinity pool, as in the project's own picture of it: sunbeds along the water's edge, and four red loungers standing in
   // the east ledge with small tables between them. The picture gives no sizes: how many and where exactly is indicative.
@@ -480,10 +483,10 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   }
   for (const [x, z] of shades) posts.push([x, z, 0.06]);
   // the bar under the pergola, and low seats round a table under each umbrella of the upper deck (indicative)
-  { const [x, z] = L(1130, 560); put("timber", x, 18, z - 0.9, 5.2, 1.04, 0.66); put("pale", x, 19.04, z - 0.9, 5.5, 0.07, 0.86); block(x, z - 0.9, 5.5, 0.86); for (let i = 0; i < 5; i++) { const a = x - 2 + i; put("timber", a, 18.68, z + 0.05, 0.4, 0.08, 0.4); put("grey", a, 18, z + 0.05, 0.07, 0.68, 0.07); posts.push([a, z + 0.05, 0.2]); } }
+  { const [x, z] = L(1130, 560); put("timber", x, 18, z - 0.9, 5.2, 1.04, 0.66); put("pale", x, 19.04, z - 0.9, 5.5, 0.07, 0.86); block(x, z - 0.9, 5.5, 0.86); for (let i = 0; i < 5; i++) { const a = x - 2 + i; plainly("timber", a, 18.68, z + 0.05, 0.4, 0.08, 0.4); plainly("grey", a, 18, z + 0.05, 0.07, 0.68, 0.07); real.push(["stool", a, 18, z + 0.05, 0.3 + i]); posts.push([a, z + 0.05, 0.2]); } }
   for (const [X, Y, n] of [[870, 470, 0.2], [930, 500, -0.3], [980, 560, 0.4], [1030, 520, 0], [1230, 560, 0.1], [930, 590, 0.5]]) {
     const [x, z] = L(X, Y); put("timber", x, 18.36, z, 0.9, 0.06, 0.9, n); put("grey", x, 18, z, 0.34, 0.36, 0.34, n); posts.push([x, z, 1.35]);
-    for (let i = 0; i < 4; i++) { const a = n + (i * Math.PI) / 2, s = Math.sin(a), c = Math.cos(a); put("white", x + s * 1.1, 18.12, z + c * 1.1, 0.64, 0.26, 0.6, a); put("timber", x + s * 1.1, 18, z + c * 1.1, 0.56, 0.12, 0.52, a); put("orange", x + s * 1.36, 18.36, z + c * 1.36, 0.64, 0.34, 0.12, a); }
+    for (let i = 0; i < 4; i++) { const a = n + (i * Math.PI) / 2, s = Math.sin(a), c = Math.cos(a); real.push(["chair", x + s * 1.16, 18, z + c * 1.16, a + Math.PI]); plainly("white", x + s * 1.1, 18.12, z + c * 1.1, 0.64, 0.26, 0.6, a); plainly("timber", x + s * 1.1, 18, z + c * 1.1, 0.56, 0.12, 0.52, a); plainly("orange", x + s * 1.36, 18.36, z + c * 1.36, 0.64, 0.34, 0.12, a); }
   }
   // the ways up: a landing joins each flight to its deck, and the bar's deck steps down to the pool's
   const tr = SITE[1].rot, down = [Math.sin(tr), Math.cos(tr)], B8 = edges(BARDECK)[14], top8 = L(838, 566);
@@ -581,34 +584,27 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   }); courtTex.anisotropy = 8;
   add(plate([[COURT[0][0], COURT[0][1]], [COURT[1][0], COURT[0][1]], [COURT[1][0], COURT[1][1]], [COURT[0][0], COURT[1][1]]], (x, z) => [(x - COURT[0][0]) / cw, 1 - (z - COURT[0][1]) / cd]), boxed(dusk(clipped({ map: courtTex, roughness: 0.7 }), 0.2), "court"), Y0 + 0.02).castShadow = false;
   for (const k of [1, -1]) {   // a hoop at each end: post behind the line, arm, board, ring and net
-    const x = cx - (k * cw) / 2;
-    put("grey", x - k * 0.7, 0, cz, 0.16, 3.3, 0.16); put("grey", x - k * 0.1, 3.16, cz, 1.3, 0.12, 0.12); put("grey", x - k * 0.7, 0.06, cz, 0.7, 0.12, 0.7); gPosts.push([x - k * 0.7, cz, 0.35]);
-    put("white", x + k * 0.55, 2.9, cz, 0.05, 1.07, 1.8); put("orange", x + k * 0.585, 3.05, cz, 0.01, 0.05, 0.6); for (const e of [-0.28, 0.28]) put("orange", x + k * 0.585, 3.05, cz + e, 0.01, 0.42, 0.05); put("orange", x + k * 0.585, 3.44, cz, 0.01, 0.05, 0.6);
-    const rx = x + k * 0.9; put("orange", x + k * 0.63, 3.02, cz, 0.12, 0.03, 0.12);
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * 2 * Math.PI; put("orange", rx + Math.cos(a) * 0.23, 3.03, cz + Math.sin(a) * 0.23, 0.095, 0.025, 0.025, -a - Math.PI / 2); put("white", rx + Math.cos(a) * 0.19, 2.62, cz + Math.sin(a) * 0.19, 0.012, 0.41, 0.012); }
+    const x = cx - (k * cw) / 2; real.push(["hoop", x - k * 1.26, Y0, cz, (k * Math.PI) / 2]);
+    plainly("grey", x - k * 0.7, 0, cz, 0.16, 3.3, 0.16); plainly("grey", x - k * 0.1, 3.16, cz, 1.3, 0.12, 0.12); plainly("grey", x - k * 0.7, 0.06, cz, 0.7, 0.12, 0.7); gPosts.push([x - k * 1.26, cz, 0.24]);
+    plainly("white", x + k * 0.55, 2.9, cz, 0.05, 1.07, 1.8); plainly("orange", x + k * 0.585, 3.05, cz, 0.01, 0.05, 0.6); for (const e of [-0.28, 0.28]) plainly("orange", x + k * 0.585, 3.05, cz + e, 0.01, 0.42, 0.05); plainly("orange", x + k * 0.585, 3.44, cz, 0.01, 0.05, 0.6);
+    const rx = x + k * 0.9; plainly("orange", x + k * 0.63, 3.02, cz, 0.12, 0.03, 0.12);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * 2 * Math.PI; plainly("orange", rx + Math.cos(a) * 0.23, 3.03, cz + Math.sin(a) * 0.23, 0.095, 0.025, 0.025, -a - Math.PI / 2); plainly("white", rx + Math.cos(a) * 0.19, 2.62, cz + Math.sin(a) * 0.19, 0.012, 0.41, 0.012); }
   }
   // the seating beside the court: two long steps to sit on, between trees in boxes
   const strip = all(G, [[446, 1316], [618, 1316], [618, 1495], [446, 1495]]); add(plate(strip, planks), wood, Y0 + 0.02).castShadow = false;
   for (const [y, e] of [[1326, 1345], [1395, 1408]]) { const a = G(486, y), b = G(612, e), w = b[0] - a[0], d = b[1] - a[1], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; put("pale", x, 0, z, w, 0.4, d); put("timber", x, 0.4, z, w + 0.04, 0.06, d + 0.06); gBlock(x, z, w, d); }
-  // the playground: a soft floor with rings, a tower with a slide, one with a net to climb, and swings
-  const PLAY = all(G, [[288, 858], [428, 858], [478, 940], [400, 1114], [292, 1114], [236, 984]]), soft = wrap(canvasTex(512, 512, (g) => { const rr = rnd(9); g.fillStyle = "#b0603c"; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 5200; i++) { g.fillStyle = ["rgba(70,28,14,.35)", "rgba(236,164,116,.35)", "rgba(210,120,80,.5)"][i % 3]; g.fillRect(rr() * 512, rr() * 512, 2 + rr() * 3, 2 + rr() * 3); } }));
-  const rubber = fine(dusk(clipped({ map: soft, roughness: 0.95 }), 0.16), "soft", { per: 1.6 }); add(plate(PLAY, by(1.6)), rubber, Y0 + 0.02).castShadow = false;
-  for (const [x, y, a, c] of [[330, 960, 2.4, "blue"], [380, 1010, 1.5, "orange"], [330, 1070, 1.1, "blue"]]) for (let i = 0, n = 44, [X, Z] = G(x, y); i < n; i++) { const t = (i / n) * 2 * Math.PI; put(c, X + Math.cos(t) * a, Y0 + 0.018, Z + Math.sin(t) * a, (2 * Math.PI * a) / n + 0.02, 0.008, 0.16, -t - Math.PI / 2); }
-  { // tower with a slide
-    const [x, z] = G(326, 935); for (const i of [-0.7, 0.7]) for (const j of [-0.7, 0.7]) put("timber", x + i, 0, z + j, 0.12, 2.9, 0.12);
-    put("timber", x, 1.35, z, 1.5, 0.1, 1.5); put("redb", x, 2.85, z, 1.8, 0.1, 1.8); put("redb", x, 2.95, z, 1.1, 0.16, 1.1); for (const j of [-0.7, 0.7]) for (const y of [1.7, 2.05]) put("timber", x, y, z + j, 1.4, 0.05, 0.05);
-    for (let i = 0; i < 5; i++) put("timber", x - 0.86 - 0.05 * (4 - i), 0.2 + i * 0.27, z, 0.06, 0.05, 1); for (const j of [-0.5, 0.5]) put("timber", x - 0.92, 0, z + j, 0.07, 1.5, 0.07);
-    for (let i = 0, n = 12; i < n; i++) { const t = (i + 0.5) / n, y = 1.4 - 1.18 * t; put("orange", x + 0.75 + t * 2.4, y - 0.02, z, 0.24, 0.05, 0.6); for (const j of [-0.31, 0.31]) put("orange", x + 0.75 + t * 2.4, y, z + j, 0.24, 0.2, 0.04); }
-    gBlock(x + 1.1, z, 4.6, 1.7);
-  }
-  { // climbing net between two frames
-    const [x, z] = G(386, 1010); for (const j of [-1.1, 1.1]) for (const i of [-0.6, 0.6]) put("blue", x + i, 0, z + j, 0.1, 2.3, 0.1); for (const i of [-0.6, 0.6]) put("blue", x + i, 2.25, z, 0.1, 0.1, 2.3); for (const j of [-1.1, 1.1]) put("blue", x, 2.25, z + j, 1.3, 0.1, 0.1);
-    for (let i = 0; i < 8; i++) put("white", x - 0.6, 0.25 + i * 0.27, z, 0.03, 0.03, 2.2); for (let i = 0; i < 8; i++) put("white", x - 0.6, 0.1, z - 0.96 + i * 0.275, 0.03, 2.15, 0.03); gBlock(x, z, 1.5, 2.4);
-  }
-  { // swings
-    const [x, z] = G(318, 1066); put("redb", x, 2.3, z, 3.4, 0.1, 0.1); for (const i of [-1.65, 1.65]) for (const j of [-0.55, 0.55]) put("redb", x + i, 0, z + j, 0.09, 2.36, 0.09); for (const i of [-1.65, 1.65]) put("redb", x + i, 2.3, z, 0.09, 0.09, 1.2);
-    gBlock(x, z, 3.6, 1.4);   // the seats move: they are in life.js
-  }
+  // the playground, as the ground floor sheet draws it: a soft floor with rounded corners, a climbing frame of logs with a net, a
+  // four-legged frame with a platform of logs hung in it, and an aeroplane to climb into. Seen from above they are the sheet's own;
+  // their heights and colours are indicative.
+  const soft = wrap(canvasTex(512, 512, (g) => { const rr = rnd(9); g.fillStyle = "#b0603c"; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 5200; i++) { g.fillStyle = ["rgba(70,28,14,.35)", "rgba(236,164,116,.35)", "rgba(210,120,80,.5)"][i % 3]; g.fillRect(rr() * 512, rr() * 512, 2 + rr() * 3, 2 + rr() * 3); } }));
+  const rubber = fine(dusk(clipped({ map: soft, roughness: 0.95 }), 0.16), "soft", { per: 1.6 }); add(plate(PLAY.floor, by(1.6)), rubber, Y0 + 0.02).castShadow = false;
+  for (const name of ["climb", "teepee", "plane"]) real.push([name, PLAY[name][0], Y0 + 0.02, PLAY[name][1], PLAY[name][2] || 0]);
+  PLAY.logs.forEach(([a, b, c, d, e, f, r], i) => {
+    const [X, Z] = i < 15 ? PLAY.climb : PLAY.teepee, l = Math.hypot(d - a, e - b, f - c), flat = Math.hypot(d - a, f - c), rot = Math.atan2(d - a, f - c), x = X + (a + d) / 2, z = Z + (c + f) / 2;
+    plainly("timber", x, Y0 + 0.02 + (b + e) / 2 - r, z, r * 2, r * 2, l, rot, -Math.asin((e - b) / l)); if (i < 15) gBlock(x, z, r * 2.4, Math.max(flat, r * 2.4), rot);
+  });
+  plainly("timber", PLAY.teepee[0], Y0 + 0.45, PLAY.teepee[1], 1.6, 0.1, 1.5, 0.527); plainly("orange", PLAY.teepee[0], Y0 + 2.85, PLAY.teepee[1], 0.55, 0.14, 0.55, 0.527); gBlock(...PLAY.teepee, 1.75, 1.7, 0.527); for (const l of PLAY.logs.slice(15)) gPosts.push([PLAY.teepee[0] + l[0], PLAY.teepee[1] + l[2], 0.12]);
+  { const [X, Z, rot] = PLAY.plane, s = Math.sin(rot), c = Math.cos(rot), at = (z) => [X + z * s, Z + z * c]; for (const [k, z, y, w, h, d] of [["white", 1.05, 0.5, 0.54, 0.4, 2.8], ["blue", 0.95, 0.6, 3, 0.04, 0.62], ["blue", 2.12, 0.72, 1.26, 0.03, 0.32]]) { const [a, b] = at(z); plainly(k, a, Y0 + y, b, w, h, d, rot); } gBlock(...at(1.4), 0.6, 3.7, rot); gBlock(...at(0.92), 3.05, 0.75, rot); gBlock(...at(2.12), 1.35, 0.55, rot); }
   const asphalt = fine(dusk(clipped({ roughness: 0.95, map: speckle("#6b665f", "#5b564f", "#7d776e", 1) }), 0.12), "asphalt", { per: 5 });
   { const p = all(G, [[808, 985], [880, 985], [880, 1206], [808, 1206]]), s = all(G, [[878, 916], [1050, 916], [1050, 1036], [980, 1036], [980, 1066], [878, 1066]]); for (const v of [p, s]) add(plate(v, by(5)), asphalt, Y0 + 0.02).castShadow = false; }
   // the long curved benches
@@ -1037,10 +1033,11 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   // stone, plaster and metal get their grain and their softened edges (facade.js); wood, cloth and planting stay as they are
   const FINISH = { mazeras: { bump: 0.0016, size: 0.7, deep: 0.003, tone: 0.06, rough: 0.09, bevel: 0.012 }, pale: { bump: 0.0012, tone: 0.03, bevel: 0.01 }, white: { bump: 0.0008, tone: 0.02, bevel: 0.008 }, grey: { bump: 0.0012, tone: 0.04, bevel: 0.01 }, bronze: { bump: 0.00025, size: 0.12, tone: 0.03, bevel: 0.004 } }, GRAIN = { timber: ["veneer", { tint: 0.9, long: true }], mazeras: ["travertine", { tint: 0.7 }], pale: ["stucco", { tint: 0.9 }], white: ["stucco", { tint: 0.6 }], grey: ["concrete", { tint: 0.55 }], bronze: ["bronze", { tint: 0.7 }], mahog: ["veneer", { tint: 0.8, long: true }], dark: ["powder", { tint: 0.5 }], steel: ["brushed", { tint: 0.6, relief: 0.5 }], linen: ["fabric", { tint: 0.7 }], bed: ["lawn", { tint: 0.8 }] },
     finish = (m, k) => { if (FINISH[k]) skin(m, { ...FINISH[k], small }); return GRAIN[k] && !small ? boxed(m, GRAIN[k][0], { near: 4, far: 24, ...GRAIN[k][1] }) : m; };
-  for (const [key, list] of lists) { const [k, inside] = key.split("/"), im = each(BOX, finish(clipped({ name: "podium:" + k, color: MAT[k][0], roughness: MAT[k][1], side: THREE.DoubleSide }), k), list, ([x, y, z, w, h, d, rot, tilt, roll]) => { dummy.position.set(x, y + h / 2, z); dummy.rotation.set(tilt, rot, roll, "YXZ"); dummy.scale.set(w, h, d); }); if (inside) im.castShadow = false; }
+  for (const [key, list] of lists) { const [k, part] = key.split("/"), im = each(BOX, finish(clipped({ name: "podium:" + k, color: MAT[k][0], roughness: MAT[k][1], side: THREE.DoubleSide }), k), list, ([x, y, z, w, h, d, rot, tilt, roll]) => { dummy.position.set(x, y + h / 2, z); dummy.rotation.set(tilt, rot, roll, "YXZ"); dummy.scale.set(w, h, d); }); if (part === "in") im.castShadow = false; if (part === "far") simple.push(im); }
   each(BOX, glass, leaves, ([x, z, rot]) => { dummy.position.set(x, Y0 + 1.33, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(1.02, 2.6, 0.025); });   // the doors' leaves, slid open
-  each(new THREE.ConeGeometry(1.7, 0.6, 8, 1, true).translate(0, 2.6, 0), over(clipped({ color: "#e0a878", roughness: 0.9, side: THREE.DoubleSide }), "fabric", { tint: 0.8 }), shades, ([x, z, y], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, i, 0); });
-  each(new THREE.CylinderGeometry(0.04, 0.05, 2.7, 6).translate(0, 1.35, 0), over(clipped({ color: "#4a3a2e", roughness: 0.7, side: THREE.DoubleSide }), "powder"), shades, ([x, z, y]) => dummy.position.set(x, y, z));
+  shades.forEach(([x, z, y], i) => real.push(["umbrella", x, y, z, i]));
+  simple.push(each(new THREE.ConeGeometry(1.7, 0.6, 8, 1, true).translate(0, 2.6, 0), over(clipped({ color: "#e0a878", roughness: 0.9, side: THREE.DoubleSide }), "fabric", { tint: 0.8 }), shades, ([x, z, y], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, i, 0); }));
+  simple.push(each(new THREE.CylinderGeometry(0.04, 0.05, 2.7, 6).translate(0, 1.35, 0), over(clipped({ color: "#4a3a2e", roughness: 0.7, side: THREE.DoubleSide }), "powder"), shades, ([x, z, y]) => dummy.position.set(x, y, z)));
   { // the red loungers: one sheet of moulded plastic, curved from the feet up over the knees and up the back
     const c = new THREE.CatmullRomCurve3([[-0.78, 1], [-0.6, 0.62], [-0.38, 0.28], [-0.14, 0.15], [0.16, 0.27], [0.46, 0.14], [0.86, 0.02]].map(([u, v]) => new THREE.Vector3(0, v, u))), N = 28, M = 6, g = new THREE.PlaneGeometry(1, 1, M, N), p = g.attributes.position;
     for (let j = 0; j <= N; j++) for (let i = 0; i <= M; i++) { const q = c.getPoint(j / N), v = (i / M) * 2 - 1, up = Math.max(0, 1 - j / N / 0.35); p.setXYZ(j * (M + 1) + i, v * (0.4 - 0.03 * up), q.y + v * v * (0.03 + 0.12 * up), q.z); }
@@ -1089,7 +1086,6 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
     const xs = UPPER.map((p) => p[0]), zs = UPPER.map((p) => p[1]); for (let z = Math.ceil(Math.min(...zs) / 7.2) * 7.2; z < Math.max(...zs); z += 7.2) for (let x = Math.min(...xs); x < Math.max(...xs); x += 1.6) if (open(x - 0.8, z) && open(x + 0.8, z)) { s.add("joint", x, up, z, {}); if (Math.round((x - Math.min(...xs)) / 1.6) % 5 === 2) s.add("gully", x, up + 0.001, z + 0.45, {}); }
     trees.forEach(([x, y, z], i) => { const a = i * 2.4, X = x + Math.sin(a) * 1.5, Z = z + Math.cos(a) * 1.5; if (Math.abs(y - DECK) < 0.5 ? open(X, Z) : y < 0.5 && !greens.some((p) => inside(p, X, Z))) s.add("leaves", X, y < 0.5 ? Y0 + 0.006 : up + 0.002, Z, { rot: a, k: 1 + (i % 3) * 0.2 }); });
     for (let i = 0; i < 9; i++) { const X = cx + (((i * 0.618) % 1) - 0.5) * cw * 0.84, Z = cz + (((i * 0.382 + 0.2) % 1) - 0.5) * cd * 0.8; s.add(["balls", "scuffsL", "balls", "scuffs"][i % 4], X, Y0 + 0.024, Z, { rot: i * 1.9, a: i % 4 === 3 ? 0.4 : 0.75 }); }
-    on("hopscotch", G(430, 930), Y0 + 0.026, { rot: -0.45 });
     on("scuffs", G(835, 1100), Y0 + 0.025, { a: 0.4 }); on("scuffs", G(960, 975), Y0 + 0.025, { rot: 1.2, a: 0.4 }); on("hairline", G(300, 780), Y0 + 0.006, { rot: 2, a: 0.7 });
     for (const [n, x, y, z, o] of marks) s.add(n, x, y, z, o);
     s.build((o) => dusk(clipped(o), 0.12), group, { wet: 1 }); }
@@ -1189,7 +1185,7 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   const gRims = [...edges(PLOT).map((e) => [...e.a, ...e.b, 0.7]), ...walls.flatMap((p) => edges(p).flatMap((e) => gap([...e.a, ...e.b, 0.5]))), ...roomRims];
   const plaza = {
     ...walker({ heightAt: (x, z) => (rooms.some((r) => r.yard === "plaza" && r.has(x, z)) || inside(PLOT, x, z) && (walkIn.some((p) => inside(p, x, z)) || !walls.some((p) => inside(p, x, z))) ? Y0 : null), posts: [...gPosts, ...columns], boxes: gBoxes, rims: gRims, yard: "plaza", open: (x, z) => walkIn.some((p) => inside(p, x, z)) || rooms.some((r) => r.yard === "plaza" && r.has(x, z)) }),
-    at: { x: 24, z: 14, rot: 0 }, y: 0, levels: [Y0], rim: PLOT, start: face(G(520, 1290), G(300, 1405)), swing: G(318, 1066),
+    at: { x: 24, z: 14, rot: 0 }, y: 0, levels: [Y0], rim: PLOT, start: face(G(520, 1290), G(300, 1405)),
   };
   plaza.doors = [plaza.start, plaza.start];                                                       // the lifts' own lobbies are inside, so a visitor comes out by the court
   // where the signs hang outdoors: on the wall under the bar terrace, beside a restaurant's door, and for the restrooms of level 1
@@ -1200,7 +1196,8 @@ export function buildPodium({ plate, grow, clipped, lit, treeMat, glows, hatch, 
   };
   const ball = beachBall((map) => dusk(clipped({ map, roughness: 0.32, metalness: 0, envMapIntensity: 1.15 }), 0.09, "#cfeeee")); group.add(ball);
   const blades = lawnBlades({ clipped, small, plot: PLOT, time: wetTime, rise: RISE, lawns: [{ polys: upLawns, bare: [pathUp], y: FLAT + 0.04 }, { polys: greens, y: Y0 + 0.05 }] }); group.add(blades.mesh);
-  return { wetTime, dropNight, water: { pools: [{ poly: POOL, level: WATER, deep: WATER - BED }, { poly: [TANK[0], ...lip(3.26), ...TANK.slice(4)], level: WATER2, deep: WATER2 - BED, spill: lip(3.26) }], ball: { mesh: ball, at: [px + (qx - px) * 0.42, pz + (qz - pz) * 0.62] }, clip: ribs.clippingPlanes }, pools: { small: WATER, big: WATER2, at: [(px + qx) / 2, (pz + qz) / 2], bigAt: [0, 1].map((k) => TANK.reduce((s, p) => s + p[k], 0) / TANK.length) }, blades: (at, camera) => blades.tick(at, camera, grass.emissiveIntensity),
+  const outdoor = buildOutdoor({ group, small, list: real, simple, make: (o) => { const m = clipped(o); return m.map ? dusk(m, 0.07) : m; } });
+  return { outdoor, wetTime, dropNight, water: { pools: [{ poly: POOL, level: WATER, deep: WATER - BED }, { poly: [TANK[0], ...lip(3.26), ...TANK.slice(4)], level: WATER2, deep: WATER2 - BED, spill: lip(3.26) }], ball: { mesh: ball, at: [px + (qx - px) * 0.42, pz + (qz - pz) * 0.62] }, clip: ribs.clippingPlanes }, pools: { small: WATER, big: WATER2, at: [(px + qx) / 2, (pz + qz) / 2], bigAt: [0, 1].map((k) => TANK.reduce((s, p) => s + p[k], 0) / TANK.length) }, blades: (at, camera) => blades.tick(at, camera, grass.emissiveIntensity),
     group, caps, deck, plaza, signs, rooms, lobby,
     cutAt(h, nt = 0) { for (const c of caps.children) { c.visible = h > c.userData.a + 0.02 && h < c.userData.b; if (c.visible && c.userData.plan) { plan(); planMat.color.set(planMat.map ? "#ffffff" : "#e9decb").multiplyScalar(1 - 0.72 * nt); } } caps.position.y = h - 0.03; },
   };

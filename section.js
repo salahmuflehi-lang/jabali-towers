@@ -12,21 +12,21 @@ import { buildFrame } from "./frame.js?v=1";
 import { TOWERS as FILM, FH, shell, canvasTex } from "./scene.js?v=2";
 import { PLANS } from "./plans.js";
 import { PLAN_INDEX } from "./plan-index.js?v=2";
-import { withTVs, realDoors, showersOf } from "./tvs.js?v=12";
-import { fitOutSteps, wetRooms } from "./fitout.js?v=29";
+import { withTVs, realDoors, showersOf } from "./tvs.js?v=13";
+import { fitOutSteps, wetRooms } from "./fitout.js?v=30";
 import { skin, windows, mirrored } from "./facade.js?v=6";
 import { yard as mirrorYard } from "./shopfront.js?v=3";
 import { daylightField, daylightSteps, daylit, cornerShade, underSlabs } from "./light.js?v=14";
 import { softSun, spreadOf, realSky, buildFx, grit, buildWiden } from "./fx.js?v=6";
-import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=44";
+import { buildPodium, SITE, PLOT, DECK } from "./podium.js?v=46";
 import { buildLens, translucent } from "./optics.js?v=2";
 import { buildWater } from "./water.js?v=1";
 import { Herd, growTree } from "./grow.js?v=1";
-import { buildClub, CLUB_SPOTS } from "./club.js?v=10";
-import { LOBBY_SPOTS } from "./lobby.js?v=11";
-import { buildLife } from "./life.js?v=17";
+import { buildClub, CLUB_SPOTS } from "./club.js?v=12";
+import { LOBBY_SPOTS } from "./lobby.js?v=12";
+import { buildLife } from "./life.js?v=18";
 import { floorSigns, outdoorSigns } from "./signs.js?v=1";
-import { REAL, RENDERS, realOf, realPic, realDrop, realGlow } from "./real360.js?v=39";
+import { REAL, RENDERS, realOf, realPic, realDrop, realGlow } from "./real360.js?v=40";
 import { LEVELS } from "./levels.js?v=2";
 import { CORNER_B } from "./cornerb.js?v=1";
 import { ELEMENT } from "./element.js?v=1";
@@ -901,7 +901,7 @@ export function createSection(canvas, shade) {
     dummy.rotation.set(0, i * 1.7, 0); dummy.position.set(x, 0, z); dummy.scale.set(k * (0.92 + (i % 3) * 0.08), k, k); dummy.updateMatrix(); return dummy.matrix.clone();
   }), { group: avenue, from: small ? [9] : [3, 11] });
   // what moves by itself: the cars, and what stands among the realistic pictures
-  const life = buildLife({ grow, plot: PLOT, clipped, swing: plaza.swing, small, still: noMotion, floors: (place, x, z) => ((place === "plaza" ? plaza : podium.deck).heightAt(x, z) ?? 0) + 0.02 }), lifeEye = new THREE.Vector3();
+  const life = buildLife({ grow, plot: PLOT, clipped, small, still: noMotion, floors: (place, x, z) => ((place === "plaza" ? plaza : podium.deck).heightAt(x, z) ?? 0) + 0.02 }), lifeEye = new THREE.Vector3();
   scene.add(life.group); realG.add(life.actors);
   // the signs outdoors stand among the realistic pictures too, so they are drawn the way the people are
   const signsOut = outdoorSigns({ cast: life.cast, small, ...podium.signs });
@@ -1400,7 +1400,7 @@ export function createSection(canvas, shade) {
   // Made just before it is needed, a few milliseconds in each frame, and kept while there is room; the oldest is thrown away.
   let planData = null, planAsked = false, job = null, names = {}, wantKey = "", wantAt = 0;
   const KEEP = SMALL ? 2 : 5, used = [];
-  const loadPlans = () => { if (planAsked) return; planAsked = true; import("./plans-levels.js?v=3").then((m) => (planData = m.LEVEL_PLANS)).catch(() => (planData = {})); };
+  const loadPlans = () => { if (planAsked) return; planAsked = true; import("./plans-levels.js?v=4").then((m) => (planData = m.LEVEL_PLANS)).catch(() => (planData = {})); };
   function dropPlan(T, key) {
     const b = T.plans.get(key), mats = new Set(); T.plans.delete(key);
     const shared = (g) => g === T.floorM.geometry || g === T.ceil.geometry || g === b.floorM.geometry || g === b.ceil.geometry;
@@ -1744,9 +1744,9 @@ export function createSection(canvas, shade) {
   // drawn on the screen and once as drawn into the room's reflections. Materials are taken by how many planes cut them,
   // which the renderer only knows from what it drew last.
   let warmAt = 0, handed = false;
-  function warm() {
+  function warm(only = scene) {
     const sets = new Map();
-    scene.traverse((o) => { for (const m of [].concat(o.material || [])) { const n = m.clippingPlanes?.length || 0, k = n + (m.clipIntersection ? "i" : ""); if (!sets.has(k)) sets.set(k, { n, both: m.clipIntersection, list: [] }); sets.get(k).list.push({ o }); } });
+    only.traverse((o) => { for (const m of [].concat(o.material || [])) { const n = m.clippingPlanes?.length || 0, k = n + (m.clipIntersection ? "i" : ""); if (!sets.has(k)) sets.set(k, { n, both: m.clipIntersection, list: [] }); sets.get(k).list.push({ o }); } });
     const speck = new THREE.Scene(), geo = new THREE.PlaneGeometry(0.001, 0.001);
     for (const rt of [roomRT, null]) {
       renderer.setRenderTarget(rt, 0);
@@ -1909,7 +1909,7 @@ export function createSection(canvas, shade) {
       const done = hh >= T.H, f = floorOf(T.t, hh) - 1, y0 = T.t.ys[f + 1], inWall = hh - y0 < WH;
       T.level.visible = !done; T.level.position.y = y0;
       if (T.club) {   // the residents' floor: its rooms from near by or when the cut runs through them, the plain glass from far off
-        const cutHere = f === 5 && !done, C = T.club, close = camera.position.distanceTo(C.middle); C.on = cutHere || (close < (C.on ? 84 : 78) && !(pod && walk && yard === plaza)); if (close < 30) C.load();
+        const cutHere = f === 5 && !done, C = T.club, close = camera.position.distanceTo(C.middle); C.on = cutHere || (close < (C.on ? 84 : 78) && !(pod && walk && yard === plaza)); if (close < 30) C.load(warm); C.show(close);
         C.group.visible = C.on; C.far.visible = !C.on; C.cap.visible = cutHere; C.cap.position.y = hh - 0.012 - C.group.position.y; if (cutHere) T.level.visible = false;
       }
       if (p && mine && !pod) { const k = planAt(i, p.floor); if (k !== T.key && T.plans.has(k) && (!MATES[k] || T.plans.has(MATES[k][0])) && (done || f + 1 === p.floor)) { swapPlan(T, k); T.level.visible = !done; T.level.position.y = y0; } }
@@ -1964,6 +1964,7 @@ export function createSection(canvas, shade) {
         towers.forEach((T, i) => { if (on && T.hh < T.t.ys[5] + 0.4) towerGroups[i].visible = false; }); if (bones.group.visible) { bones.night.value = nt; bones.wind(p?.wind ?? 0.55); bones.tick(dt, noMotion); stirred = true; } } }
 
     { const L = podium.lobby, on = (pod && walk && yard === plaza) || gfPlan || camera.position.distanceTo(L.middle) < (L.on ? 66 : 60); L.on = on && !(walk && camera.position.y > 12); if (L.on) L.load(); L.group.visible = L.on; L.far.visible = !L.on; }
+    { const out = pod || (walk && camera.position.y < 70); if (out) podium.outdoor.load(warm); podium.outdoor.tick(camera.position, out); }   // the open air's furniture, as real models
 
     for (const { place, all: deckGlow, tag: deckTag } of glowsOut) {
       deckGlow.visible = pod && place === yard && bandK > 0.01;
