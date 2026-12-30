@@ -1,7 +1,7 @@
 // Jabali Towers: page logic. Scroll position drives the film: the photoreal one in photo.js, or the 3D model in scene.js.
 import { createScene, TOWERS } from "./scene.js?v=2";
 import { createPhoto } from "./photo.js?v=2";
-import { createSection } from "./section.js?v=120";
+import { createSection } from "./section.js?v=121";
 import { LANGS, FONTS, MORE } from "./lang.js?v=22";
 import { REAL } from "./real360.js?v=40";
 import { PLAN_INDEX } from "./plan-index.js?v=2";
@@ -270,8 +270,21 @@ function drawFinder() {
   $("#finder").classList.toggle("podium", pod);
   $("#finder").classList.toggle("viewing", viewing);
   $("#finder").classList.toggle("walking", walking);
-  shownFloor = -1; shownHint = "";
+  shownFloor = -1; shownHint = ""; seatSwan();
 }
+// the Swan logo keeps its corner, and rises just enough to stand clear of any control that shows there
+const SWAN = $(".swan"), BELOW = [".dock", "#sky", "#pad", "#modes", "#sides", "#planCard", "#foldUp", "#foldX"]; let swanTimer = 0;
+function putSwan() {
+  const s = SWAN.getBoundingClientRect(), foot = SWAN.offsetParent.getBoundingClientRect().bottom - parseFloat(getComputedStyle(SWAN).bottom); let top = foot;
+  for (let again = 0; again < 3; again++) for (const id of BELOW) {
+    const e = $(id); if (!e || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || +getComputedStyle(e).opacity < .05) continue;
+    const r = e.getBoundingClientRect(); if (r.width && r.left < s.right + 8 && r.right > s.left - 8 && r.top < top + 10 && r.bottom > top - s.height - 10) top = r.top - 14;
+  }
+  SWAN.style.setProperty("--lift", Math.round(foot - top) + "px"); const f = $("#floor").getBoundingClientRect(), low = f.left < s.right && f.right > s.left ? f.bottom + 12 : 0;
+  SWAN.classList.toggle("away", top - s.height < Math.max(low, innerHeight * .4));   // no room left: the controls come first
+}
+function seatSwan() { clearTimeout(swanTimer); swanTimer = setTimeout(() => { putSwan(); swanTimer = setTimeout(putSwan, 450); }, 30); }
+addEventListener("resize", seatSwan); { const o = new ResizeObserver(seatSwan); for (const id of ["#finder", ".dock", "#sky"]) o.observe($(id)); }
 $("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && "wind" in b.dataset) { windAt = +b.dataset.wind; return drawFinder(); } if (b) "place" in b.dataset ? goPlace(b.dataset.place) : goInside(+b.dataset.i); });   // choosing a home goes straight inside it
 $("#towerTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if ("frame" in b.dataset) { const on = !bones; if (onPodium()) jumpTo(homeFloor); closeHome(); bones = on; return drawFinder(); } bones = false; if ("amen" in b.dataset) { amen = !(amen || onPodium()) || onPodium(); return drawFinder(); } amen = false; tower = +b.dataset.i; fitHome(true); if (onPodium()) { jumpTo(homeFloor); if (walking) return goInside(home); } drawFinder(); });
 $("#modes").addEventListener("click", (e) => {

@@ -13,6 +13,7 @@ import { TOWERS as FILM, FH, shell, canvasTex } from "./scene.js?v=2";
 import { PLANS } from "./plans.js";
 import { PLAN_INDEX } from "./plan-index.js?v=2";
 import { withTVs, realDoors, showersOf } from "./tvs.js?v=13";
+import { tvPicture } from "./tvpic.js?v=1";
 import { fitOutSteps, wetRooms } from "./fitout.js?v=30";
 import { skin, windows, mirrored } from "./facade.js?v=6";
 import { yard as mirrorYard } from "./shopfront.js?v=3";
@@ -572,7 +573,7 @@ export function createSection(canvas, shade) {
   const C = (hex) => new THREE.Color(hex);
   const sunDay = C("#fff1dc"), sunNight = C("#9db6ea"), skyDay = C("#fff3e2"), skyNightOut = C("#33436f"), skyNightIn = C("#ffcf9c"), lampDay = C("#ffe9cf"), lampNight = C("#ffc78a"), sunDusk = C("#ff9a55"), hemiDusk = C("#e6b79e"), ceilDay = C("#ffffff"), ceilNight = C("#a98a68"), mixC = C("#000"), mixD = C("#000"), skyIn = C("#f4f6fa");   // skyIn: daylight in a room is whiter than the sun outside
   const glows = [];   // [material, strength by day, strength by night]
-  const glowing = (m, k = 2.6) => { if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0) glows.push([m, m.emissiveIntensity, m.emissiveIntensity * k]); return m; };
+  const glowing = (m, k = 2.6) => { if (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0) glows.push([m, m.emissiveIntensity, m.emissiveIntensity * (m.emissiveMap === tvPicture() ? 0.75 : k)]); return m; };   // a TV does not grow brighter after dark
   let nightK = 0, roomNight = 0;
   // inside a home, what shines reflects the room itself and the city beyond its glass: a picture of the surroundings
   // taken from where the visitor stands, and taken again when they pause somewhere new. It is drawn one side a frame,
@@ -2112,11 +2113,11 @@ export function createSection(canvas, shade) {
       }
       u.k = lerp(u.k, u.on ? 1 : 0, 0.1);
       l.position.y = T.level.position.y + WH - 0.28;
-      l.intensity = u.k * lerp(0.8, 5.2, nt) * w; l.color.lerpColors(lampDay, lampNight, nt);
+      l.intensity = u.k * lerp(0.8, 1.9, nt) * w; l.color.lerpColors(lampDay, lampNight, nt);
       cover += u.k;
     }
     // the lamp that goes with the visitor is only a fill now, and less of one where fixed lights reach
-    lamp.intensity = pod ? 1.5 * nt * w : lerp(0.4, lerp(3.4, 1.0, clamp(cover / 2)), nt) * w; lamp.color.lerpColors(lampDay, lampNight, nt);
+    lamp.intensity = pod ? 1.5 * nt * w : lerp(0.4, lerp(1.9, 0.5, clamp(cover / 2)), nt) * w; lamp.color.lerpColors(lampDay, lampNight, nt);
     dayK.value = wi * (1 - nt);
     const litK = Math.max(wi, openK * 0.9 * (1 - wo * 0.75));   // an open floor is lit from within too, so its plan still reads after dark
     hemi.intensity = lerp(0.3 + 1.4 * wi + 0.85 * wo, 0.28 + 0.62 * litK + 0.5 * wo, nt); hemi.groundColor.lerpColors(groundOut, groundIn, Math.max(w, litK * nt));

@@ -125,7 +125,13 @@ html:is([lang=ar],[lang=hi],[lang=zh]) .hint{letter-spacing:0;font-size:14px}
 .brand{font-family:"Marcellus",serif;text-decoration:none;line-height:1;display:grid;justify-items:center}
 .brand b{font-weight:400;font-size:26px;letter-spacing:.06em}
 .brand span{font-family:"Jost",sans-serif;font-size:10px;letter-spacing:.52em;margin-inline-start:.52em;margin-top:3px}
-/* the name of who made the site stays in the middle of the top bar on every page */
+/* Swan Properties in the lower corner, under the Jabali Towers name: beside the bar on a wide screen, above the controls on a small one (--lift, app.js) */
+.swan{position:absolute;inset-inline-start:var(--pad);bottom:20px;width:clamp(74px,5.8vw,96px);transform:translateY(calc(-1*var(--lift,0px)));pointer-events:auto;color:var(--paper);transition:transform .35s,opacity .3s;filter:drop-shadow(0 0 1px rgba(20,11,8,.35)) drop-shadow(0 1px 7px rgba(20,11,8,.6))}
+.swan i{display:block;aspect-ratio:898/1248;background:currentColor;-webkit-mask:url(media/swan-logo.svg?v=2) center/contain no-repeat;mask:url(media/swan-logo.svg?v=2) center/contain no-repeat}
+.swan.away{opacity:0;visibility:hidden}
+@media(max-width:760px){.swan{width:62px;bottom:12px;inset-inline-start:16px;filter:drop-shadow(0 0 1px rgba(20,11,8,.8)) drop-shadow(0 0 3px rgba(20,11,8,.6)) drop-shadow(0 1px 9px rgba(20,11,8,.75))}}
+@media(max-height:520px){.swan{width:46px;bottom:12px}}
+/* the maker's line in the middle of the top bar: taken off the page on 2026-12-30, style kept for later */
 .made{position:absolute;left:50%;transform:translateX(-50%);margin:0;display:flex;align-items:baseline;gap:10px;font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
 .made span{opacity:.72}
 .made b{font-family:Marcellus,serif;font-weight:400;font-size:16px;letter-spacing:.06em;text-transform:none;color:var(--brass)}
@@ -194,6 +200,7 @@ html:is([lang=ar],[lang=hi],[lang=zh]) #floor{letter-spacing:0;font-size:14px}
 /* home finder: a slim dock along the bottom, so the towers stay in full view. Scrolling moves a band of light from
    floor to floor; choosing a home opens that floor, its plan, and the view from its balcony */
 #finder{position:absolute;inset-inline:var(--pad);bottom:20px;margin-inline:auto;max-width:1180px;opacity:0;visibility:hidden}
+@media(min-width:1240px){#finder{max-width:min(1180px,calc(100vw - 2*(var(--pad) + clamp(74px,5.8vw,96px) + 26px)))}}
 #finder.on{visibility:visible}
 #finder.on .dock,#finder.on.opened:not(.viewing):not(.walking) #planCard,#finder.on.opened #modes,#finder.on.viewing #sides,#finder.on.walking #pad,#finder.on #foldUp,#finder.on #foldX{pointer-events:auto}
 #foldUp,#foldDown{display:none}
@@ -523,6 +530,9 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 .modal video,.modal img{max-width:100%;max-height:86svh;border-radius:14px;background:var(--paper)}
 .modal .x{position:absolute;top:18px;inset-inline-end:22px;width:46px;height:46px;border-radius:50%;border:1px solid var(--line);font-size:20px}
 @media(prefers-reduced-motion:reduce){.hint i{animation:none}}
+@media(min-width:1240px) and (max-width:1535px){#finder.opened{max-width:1180px;margin-inline:calc(clamp(74px,5.8vw,96px) + 26px) auto}}   /* the bar of an open home takes all the room beside the logo */
+@media(min-width:1240px) and (max-width:1420px){#finder.opened .dock .tabs button{padding-inline:7px;font-size:12.5px}#finder.opened .dock .tabs{gap:4px}#finder.opened .dock .row{column-gap:9px}}
+@media(max-width:380px){#time{width:100px}}   /* the light bar stays inside a small phone */
 </style>
 </head>
 <body class="photo">
@@ -535,7 +545,6 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 
 <header id="top">
   <a class="brand" href="#" data-go="0" aria-label="Jabali Towers"><b>JABALI</b><span>TOWERS</span></a>
-  <p class="made"><span data-t="madeBy">Made by</span><b dir="ltr">Salah Muflehi</b></p>
   <button id="burger" aria-haspopup="true" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i><i></i></button>
   <div id="menu" hidden>
     <nav>
@@ -583,6 +592,7 @@ footer button{text-decoration:underline;text-underline-offset:3px}
     <p class="lede" data-t="h3p">A lattice crown marks both towers on the Tatu City skyline, above shops, restaurants and gardens at street level.</p>
   </div>
 
+  <a class="swan" href="https://www.swanproperties.sa/en" target="_blank" rel="noopener" aria-label="Swan Properties"><i></i></a>
   <div id="finder" data-ch="4">
     <aside id="planCard">
       <p class="pc-k"><b id="pcType">One bedroom</b><span id="pcFloor">Floor 18</span></p>
@@ -781,6 +791,6 @@ footer button{text-decoration:underline;text-underline-offset:3px}
 <div class="modal" id="player"><button class="x" aria-label="Close">✕</button><video controls playsinline></video></div>
 <div class="modal" id="planView"><button class="x" aria-label="Close">✕</button><img alt=""></div>
 
-<script type="module" src="app.js?v=125"></script>
+<script type="module" src="app.js?v=127"></script>
 </body>
 </html>
